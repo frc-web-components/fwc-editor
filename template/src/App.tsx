@@ -3,6 +3,7 @@ import Grid from '@mui/material/Grid';
 import { AlertsPanel } from './dashboard/AlertsPanel';
 import { AutoChooserPanel } from './dashboard/AutoChooserPanel';
 import { ConnectionBar } from './dashboard/ConnectionBar';
+import { FieldPanel } from './dashboard/FieldPanel';
 import { HeadingPanel } from './dashboard/HeadingPanel';
 import { MatchPanel } from './dashboard/MatchPanel';
 import { RobotStatusPanel } from './dashboard/RobotStatusPanel';
@@ -22,13 +23,16 @@ export default function App() {
           <Grid size={{ xs: 12, md: 4 }}>
             <AutoChooserPanel />
           </Grid>
+          <Grid size={{ xs: 12, md: 8 }}>
+            <FieldPanel />
+          </Grid>
+          <Grid size={{ xs: 12, md: 4 }}>
+            <RobotStatusPanel />
+          </Grid>
           <Grid size={{ xs: 12, sm: 6, md: 4 }}>
             <HeadingPanel />
           </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-            <RobotStatusPanel />
-          </Grid>
-          <Grid size={{ xs: 12, md: 4 }}>
+          <Grid size={{ xs: 12, sm: 6, md: 8 }}>
             <AlertsPanel />
           </Grid>
         </Grid>

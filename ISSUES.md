@@ -36,7 +36,9 @@ The tests ran in Node, which doesn't enforce CORS, so this is unverified. Check 
 The template avoids both: it imports each component from its own path (`@frc-web-components/react/components/Gyro`) and builds the FMS panel with MUI. If `BasicFmsInfo` imported only what it needs, it could be used directly.
 
 ### `Field` images aren't shipped
-`Field` loads its background from relative URLs such as `./field-images/2026-field.jpg`, and neither package includes those files. The field renders with no background unless the app serves them at that path. In the editor's preview (an `iframe srcdoc`), relative URLs don't resolve at all. Shipping the images as package assets, or letting the image URL be passed in, would make `Field` usable in the template.
+`Field` loads its background from relative URLs such as `./field-images/2026-field.jpg`, and neither package includes those files. Every app has to copy the images into its own `public/field-images/`, and the template does this. In the editor's preview, those relative URLs only work because the preview runtime maps them to the project's `public/` files.
+
+The image can't be passed in either. `Field` has no `image` property, and its list of games isn't exported, so there's no way to use a custom or newer field image. Shipping the images as package assets and adding an `image` property would remove the copying and allow custom fields.
 
 ### three.js version conflict
 `@frc-web-components/fwc@3.2.1` depends on `three@^0.151.3`, but its dependency `urdf-loader@0.12.7` declares a peer on `three@>=0.152.0`. The editor's installer warns (`Conflicting versions of three`) and keeps 0.151.3, and the offline registry carries both 0.151.3 and 0.187.0. The dashboard doesn't bundle three.js, so it isn't affected. Raising fwc's three range to `>=0.152` would fix it.

@@ -147,8 +147,15 @@ class Workspace {
 
   async newProject(name: string, files?: Record<string, FileContent>) {
     const versions = Object.fromEntries(this.state.available.map((p) => [p.name, p.versions]));
+    if (!files) {
+      try {
+        files = await starterFiles(name, versions);
+      } catch (e) {
+        return this.notify('error', `Could not create the project: ${errorMessage(e)}`);
+      }
+    }
     const id = randomId();
-    await storage.saveProject({ id, name, updatedAt: Date.now(), files: files ?? starterFiles(name, versions) });
+    await storage.saveProject({ id, name, updatedAt: Date.now(), files });
     this.set({ projects: await storage.listProjects() });
     await this.openProject(id);
   }

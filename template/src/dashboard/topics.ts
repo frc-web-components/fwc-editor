@@ -7,6 +7,10 @@ export const TOPICS = {
   autoChooser: '/SmartDashboard/Auto Chooser',
   /** Seconds left in the current period: SmartDashboard.putNumber("Match Time", DriverStation.getMatchTime()). */
   matchTime: '/SmartDashboard/Match Time',
+  /** A WPILib Field2d: SmartDashboard.putData("Field", field). */
+  field: '/SmartDashboard/Field',
+  /** Field image to draw, by game name (see the Field component's game list). */
+  fieldGame: 'Rebuilt',
   /** Robot heading in degrees. */
   heading: '/SmartDashboard/Heading',
   batteryVoltage: '/SmartDashboard/Battery Voltage',

@@ -33,7 +33,7 @@ Users can also add packages without rebuilding the site. In **Packages → Impor
 
 ## Starter template
 
-New projects start from `template/`, an example FRC competition dashboard: a standalone Vite + React + TypeScript app built with Material UI, `@frc-web-components/react` and the NT4 client in `template/src/store/`. A switch in its title bar connects it to a simulated robot (`localhost`) or a real one (by team number, at `10.TE.AM.2`). The NetworkTables keys it reads are in `template/src/dashboard/topics.ts`. Work on it like any other project:
+New projects start from `template/`, an example FRC competition dashboard: a standalone Vite + React + TypeScript app built with Material UI, `@frc-web-components/react` and the NT4 client in `template/src/store/`. A switch in its title bar connects it to a simulated robot (`localhost`) or a real one (by team number, at `10.TE.AM.2`). Its field view draws a WPILib `Field2d` over the field images in `template/public/field-images/`, copied from the frc-web-components repository. The NetworkTables keys it reads are in `template/src/dashboard/topics.ts`. Work on it like any other project:
 
 ```sh
 cd template
@@ -41,7 +41,7 @@ npm install
 npm run dev     # or: npm run build
 ```
 
-`src/template.ts` embeds the folder into the editor at build time. The in-browser copy leaves out tests (`*.test.*`, `*.spec.*`), `vite.config.*`, dotfiles, `package-lock.json` and the `scripts` field. It also drops dependencies the editor's registry can't install, such as vite, and pins the rest to the newest version available. When you add a runtime dependency to the template, also add it to `registry.config.json`, or new projects won't get it. Only text files are supported.
+`src/template.ts` embeds the folder into the editor at build time. The in-browser copy leaves out tests (`*.test.*`, `*.spec.*`), `vite.config.*`, dotfiles, `package-lock.json` and the `scripts` field. It also drops dependencies the editor's registry can't install, such as vite, and pins the rest to the newest version available. When you add a runtime dependency to the template, also add it to `registry.config.json`, or new projects won't get it. Text files are built into the editor's JS. Binary files (images, fonts, audio, video, `.wasm`, `.pdf`) are emitted as separate assets and fetched when a project is created.
 
 ## Architecture
 
@@ -74,7 +74,7 @@ These constraints come from serving over plain HTTP:
 | `crypto.randomUUID`, `crypto.subtle` | `crypto.getRandomValues` |
 
 - The exported site uses IIFE bundles loaded with `<script defer>`, not ES modules, so it also works from `file://`. The JS and CSS sit next to `index.html`, and imported assets go in `assets/`.
-- Files in the project's `public/` folder are copied to the root of the exported zip.
+- Files in the project's `public/` folder are copied to the root of the exported zip. In the preview they're served as data URLs: references in `index.html` are inlined, and the preview runtime maps relative and root-relative URLs (such as `./images/logo.png`) when code loads them through image, media or link `src`/`href`, `fetch` or `XMLHttpRequest`. URLs in CSS and `srcset` aren't mapped.
 
 ### Limitations
 - Package install scripts never run, and packages with native or Node-only code won't work in the browser. Node built-ins resolve to empty modules, with a warning.
