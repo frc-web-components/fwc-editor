@@ -41,9 +41,11 @@ function baseHtml(files: Map<string, FileContent>): string {
   return html.replace(SCRIPT_RE, (tag, src: string) => (files.has(normalize(src.replace(/^\.\//, '/'))) ? '' : tag));
 }
 
+// Insertions use replacer functions: with a replacement string, `$&`, `` $` `` and `$'`
+// in bundled code (React and stylis have them) would expand into parts of the page.
 function inject(html: string, head: string, bodyEnd: string): string {
   html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + head) : head + html;
-  return /<\/body>/i.test(html) ? html.replace(/<\/body>/i, bodyEnd + '</body>') : html + bodyEnd;
+  return /<\/body>/i.test(html) ? html.replace(/<\/body>/i, (m) => bodyEnd + m) : html + bodyEnd;
 }
 
 const escapeScript = (s: string) => s.replace(/<\/(script)/gi, '<\\/$1');
@@ -83,5 +85,5 @@ export function exportDocument(files: Map<string, FileContent>, jsPath: string, 
   // `defer` (not type="module") so the page also works when opened from file://.
   const tags = (cssPath ? `  <link rel="stylesheet" href="./${cssPath}" />\n` : '') + `    <script defer src="./${jsPath}"></script>\n  `;
   const html = baseHtml(files);
-  return /<\/head>/i.test(html) ? html.replace(/<\/head>/i, tags + '</head>') : inject(html, tags, '');
+  return /<\/head>/i.test(html) ? html.replace(/<\/head>/i, (m) => tags + m) : inject(html, tags, '');
 }

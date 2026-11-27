@@ -35,6 +35,14 @@ function findVisible<T>(tree: Map<string, T>, from: string, name: string): [stri
   }
 }
 
+/** "npm:pkg@range" installs pkg under another name. Returns the package and range to resolve. */
+function parseAlias(name: string, range: string): { pkgName: string; range: string } {
+  if (!range.startsWith('npm:')) return { pkgName: name, range };
+  const spec = range.slice(4);
+  const at = spec.indexOf('@', 1);
+  return at === -1 ? { pkgName: spec, range: '*' } : { pkgName: spec.slice(0, at), range: spec.slice(at + 1) || '*' };
+}
+
 function assertSupportedRange(name: string, range: string) {
   if (/^(npm:|git(\+\w+)?:|github:|https?:|file:|link:|workspace:)/.test(range) || range.includes('/')) {
     throw new Error(`${name}@${range}: only registry versions and ranges are supported`);
@@ -85,13 +93,16 @@ export async function resolveTree(
 
   while (queue.length) {
     const job = queue.shift()!;
-    assertSupportedRange(job.name, job.range);
+    const { pkgName, range } = parseAlias(job.name, job.range);
+    assertSupportedRange(job.name, range);
     const visible = findVisible(tree, job.from, job.name);
-    if (visible && semver.satisfies(visible[1].meta.version, job.range, { includePrerelease: true })) continue;
+    if (visible && visible[1].meta.name === pkgName && semver.satisfies(visible[1].meta.version, range, { includePrerelease: true })) {
+      continue;
+    }
 
     progress(`Resolving ${job.name}@${job.range}`);
-    const pack = await registry.getPackument(job.name);
-    const version = pack && pickVersion(pack, job.range, preferred.get(job.name));
+    const pack = await registry.getPackument(pkgName);
+    const version = pack && pickVersion(pack, range, preferred.get(job.name));
     if (!pack || !version) {
       if (job.optional) continue;
       const have = pack ? Object.keys(pack.versions).join(', ') : 'none';

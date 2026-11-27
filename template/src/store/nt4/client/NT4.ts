@@ -171,16 +171,20 @@ export class NT4_Client {
     let result: Response | null = null;
     const requestStart = new Date().getTime();
     try {
+      // no-cors: the dashboard page is on another origin than the NT server, which
+      // sends no CORS headers. The response is then opaque, but it still proves the
+      // server is reachable; an unreachable server makes fetch reject.
       result = await fetch(
         'http://' + this.serverBaseAddr + ':' + this.PORT.toString(),
         {
+          mode: 'no-cors',
           signal: AbortSignal.timeout(250),
         },
       );
     } catch {
       //
     }
-    if (result === null || !result.ok) {
+    if (result === null || !(result.ok || result.type === 'opaque')) {
       const requestLength = new Date().getTime() - requestStart;
       setTimeout(() => this.connectOnAlive(), 350 - requestLength);
     } else {
@@ -478,7 +482,7 @@ export class NT4_Client {
   private ws_sendBinary(data: Uint8Array, rttWs = false) {
     const ws = rttWs ? this.rttWs : this.ws;
     if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(data);
+      ws.send(data as Uint8Array<ArrayBuffer>);
     }
   }
 

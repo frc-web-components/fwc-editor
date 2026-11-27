@@ -146,7 +146,7 @@ class Workspace {
   // ---- projects --------------------------------------------------------------
 
   async newProject(name: string, files?: Record<string, FileContent>) {
-    const versions = Object.fromEntries(this.state.available.map((p) => [p.name, p.latest]));
+    const versions = Object.fromEntries(this.state.available.map((p) => [p.name, p.versions]));
     const id = randomId();
     await storage.saveProject({ id, name, updatedAt: Date.now(), files: files ?? starterFiles(name, versions) });
     this.set({ projects: await storage.listProjects() });

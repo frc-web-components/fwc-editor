@@ -62,6 +62,11 @@ const selected = new Map();
 const warnings = [];
 
 async function addPackage(name, range, { optional = false, via = '(config)' } = {}) {
+  // "npm:pkg@range" aliases install pkg under another name; the registry only needs pkg.
+  if (range.startsWith('npm:')) {
+    const target = parseSpec(range.slice(4));
+    return addPackage(target.name, target.range, { optional, via });
+  }
   const pack = await getPackument(name);
   if (!pack) {
     if (!optional) warnings.push(`${name}@${range} not found (required by ${via})`);

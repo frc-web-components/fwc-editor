@@ -33,7 +33,7 @@ Users can also add packages without rebuilding the site. In **Packages → Impor
 
 ## Starter template
 
-New projects start from `template/`, a standalone Vite + React + TypeScript app. Work on it like any other project:
+New projects start from `template/`, an example FRC competition dashboard: a standalone Vite + React + TypeScript app built with Material UI, `@frc-web-components/react` and the NT4 client in `template/src/store/`. A switch in its title bar connects it to a simulated robot (`localhost`) or a real one (by team number, at `10.TE.AM.2`). The NetworkTables keys it reads are in `template/src/dashboard/topics.ts`. Work on it like any other project:
 
 ```sh
 cd template
@@ -78,7 +78,7 @@ These constraints come from serving over plain HTTP:
 
 ### Limitations
 - Package install scripts never run, and packages with native or Node-only code won't work in the browser. Node built-ins resolve to empty modules, with a warning.
-- Only registry versions and ranges are supported (no git, URL or `npm:` alias dependencies).
+- Only registry versions, ranges and `npm:` aliases are supported (no git or URL dependencies).
 - Builds are IIFE, so top-level `await` isn't supported in project code.
 - Preview code runs in an opaque origin, so `localStorage` and `IndexedDB` throw inside the preview. `fetch` and WebSocket work.
 - `navigator.clipboard` is unavailable on HTTP. Copy and paste in the editor still work with keyboard shortcuts.

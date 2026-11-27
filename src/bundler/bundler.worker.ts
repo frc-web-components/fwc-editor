@@ -35,6 +35,19 @@ function loaderFor(path: string, mode: BuildMode): esbuild.Loader {
   return 'text';
 }
 
+const SOURCE_MAP_COMMENT = /\n\/\/# sourceMappingURL=(?!data:)[^\n]*\s*$/;
+const textDecoder = new TextDecoder();
+
+/**
+ * With sourcemaps on, esbuild follows a dependency's `//# sourceMappingURL=x.js.map`
+ * by reading the file itself, which esbuild-wasm can't do in the browser, so every
+ * such dependency file produced a "Cannot read file" warning. Inline maps still work.
+ */
+function dropSourceMapComment(contents: Uint8Array | string): Uint8Array | string {
+  const text = typeof contents === 'string' ? contents : textDecoder.decode(contents);
+  return SOURCE_MAP_COMMENT.test(text) ? text.replace(SOURCE_MAP_COMMENT, '\n') : contents;
+}
+
 const vfsPlugin = (mode: BuildMode): esbuild.Plugin => ({
   name: 'fwc-vfs',
   setup(build) {
@@ -59,9 +72,11 @@ const vfsPlugin = (mode: BuildMode): esbuild.Plugin => ({
     });
 
     build.onLoad({ filter: /.*/, namespace: 'vfs' }, (args) => {
-      const contents = files.get(args.path);
+      let contents = files.get(args.path);
       if (contents === undefined) return { errors: [{ text: `File not found: ${args.path}` }] };
-      return { contents, loader: loaderFor(args.path, mode), resolveDir: dirname(args.path) };
+      const loader = loaderFor(args.path, mode);
+      if (mode === 'development' && args.path.startsWith('/node_modules/') && loader === 'js') contents = dropSourceMapComment(contents);
+      return { contents, loader, resolveDir: dirname(args.path) };
     });
 
     build.onLoad({ filter: /.*/, namespace: 'empty' }, () => ({ contents: 'module.exports = {};', loader: 'js' }));
