@@ -36,6 +36,14 @@ const binary = import.meta.glob<string>(
   { query: '?url', import: 'default', eager: true },
 );
 
+// Files only the standalone toolchain uses. They're left out of new projects and
+// added back when a project is exported.
+const toolingFiles = import.meta.glob<string>(['/template/vite.config.*', '/template/.gitignore'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+
 const projectPath = (p: string) => p.slice('/template'.length);
 
 type DepMap = Record<string, string>;
@@ -55,6 +63,74 @@ function editorDeps(deps: DepMap | undefined, versions: Record<string, string[]>
     else if (!haveRegistry && (runtime || name.startsWith('@types/'))) out[name] = range;
   }
   return out;
+}
+
+const templatePkg = () => JSON.parse(text['/template/package.json']) as { scripts?: DepMap; devDependencies?: DepMap };
+
+/**
+ * The template's build tooling (vite, its React plugin, typescript, ...): the
+ * devDependencies new projects leave out because the editor can't install them.
+ */
+function toolingDeps(versions: Record<string, string[]>): DepMap {
+  const all = templatePkg().devDependencies ?? {};
+  const kept = editorDeps(all, versions, false) ?? {};
+  return Object.fromEntries(Object.entries(all).filter(([name]) => !(name in kept)));
+}
+
+/** A JSON object, or undefined when `text` isn't one (left for npm to report). */
+function parseObject(text: string | Uint8Array | undefined): Record<string, any> | undefined {
+  if (typeof text !== 'string') return undefined;
+  try {
+    const v = JSON.parse(text);
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const sortKeys = (deps: DepMap) => Object.fromEntries(Object.entries(deps).sort(([a], [b]) => a.localeCompare(b)));
+
+/**
+ * Adds back what new projects leave out so an exported project runs with
+ * `npm install && npm run dev`: the template's scripts, build tooling and config
+ * files. Anything the project already has is kept as it is.
+ */
+export function withStandaloneTooling(
+  files: Record<string, string | Uint8Array>,
+  versions: Record<string, string[]>,
+): Record<string, string | Uint8Array> {
+  const out = { ...files };
+  const pkg = parseObject(out['/package.json']);
+  if (pkg) {
+    const scripts = { ...templatePkg().scripts, ...pkg.scripts };
+    pkg.devDependencies = sortKeys({ ...toolingDeps(versions), ...pkg.devDependencies });
+    // Put "scripts" before the dependencies, where npm projects usually have it.
+    const ordered: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(pkg)) {
+      if (key === 'scripts') continue;
+      if (/^(dependencies|devDependencies)$/.test(key) && !('scripts' in ordered)) ordered.scripts = scripts;
+      ordered[key] = value;
+    }
+    ordered.scripts ??= scripts;
+    out['/package.json'] = JSON.stringify(ordered, null, 2) + '\n';
+  }
+  const hasViteConfig = Object.keys(out).some((p) => /^\/vite\.config\.[cm]?[jt]s$/.test(p));
+  for (const [path, content] of Object.entries(toolingFiles)) {
+    const p = projectPath(path);
+    if (p.startsWith('/vite.config.') ? !hasViteConfig : !(p in out)) out[p] = content;
+  }
+  return out;
+}
+
+/**
+ * Removes the template's build tooling from an imported package.json (as exported
+ * by withStandaloneTooling), since the editor can't install it.
+ */
+export function withoutStandaloneTooling(packageJson: string, versions: Record<string, string[]>): string {
+  const pkg = parseObject(packageJson);
+  if (!pkg?.devDependencies) return packageJson;
+  for (const name of Object.keys(toolingDeps(versions))) delete pkg.devDependencies[name];
+  return JSON.stringify(pkg, null, 2) + '\n';
 }
 
 async function fetchBinary(path: string, url: string): Promise<Uint8Array> {

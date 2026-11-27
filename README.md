@@ -6,7 +6,7 @@ A browser-based React + TypeScript editor that runs as a static site served over
 - Ctrl+S saves, rebuilds with esbuild-wasm, and reloads the preview beside the editor.
 - An npm package manager in the browser. It installs from an offline registry bundled into the site, from `.tgz` files you import, and, if you turn it on, from registry.npmjs.org.
 - **Download site** gives a zip with `index.html` and its static assets. The page works from any web server and also opens from `file://`.
-- **Export project** / **Import project**: a source zip with an npm-compatible `package.json` and `package-lock.json`, laid out like a Vite app.
+- **Export project** / **Import project**: a source zip laid out like a Vite app that runs on its own with `npm install` then `npm run dev` or `npm run build`. Export adds the template's `scripts`, build tooling (vite, `@vitejs/plugin-react`, typescript), `vite.config.ts` and `.gitignore` wherever the project has none. The `package-lock.json` pins what the editor installed; `npm install` adds the tooling to it, so use `npm install` rather than `npm ci` the first time. Import removes the tooling again, since the editor can't install it.
 - Projects are stored in IndexedDB in each user's browser.
 
 ## Build and deploy
@@ -41,7 +41,7 @@ npm install
 npm run dev     # or: npm run build
 ```
 
-`src/template.ts` embeds the folder into the editor at build time. The in-browser copy leaves out tests (`*.test.*`, `*.spec.*`), `vite.config.*`, dotfiles, `package-lock.json` and the `scripts` field. It also drops dependencies the editor's registry can't install, such as vite, and pins the rest to the newest version available. When you add a runtime dependency to the template, also add it to `registry.config.json`, or new projects won't get it. Text files are built into the editor's JS. Binary files (images, fonts, audio, video, `.wasm`, `.pdf`) are emitted as separate assets and fetched when a project is created.
+`src/template.ts` embeds the folder into the editor at build time. The in-browser copy leaves out tests (`*.test.*`, `*.spec.*`), `vite.config.*`, dotfiles, `package-lock.json` and the `scripts` field. It also drops dependencies the editor's registry can't install, such as vite. Export project adds the scripts, tooling and config back. The remaining dependencies are pinned to the newest version available. When you add a runtime dependency to the template, also add it to `registry.config.json`, or new projects won't get it. Text files are built into the editor's JS. Binary files (images, fonts, audio, video, `.wasm`, `.pdf`) are emitted as separate assets and fetched when a project is created.
 
 ## Architecture
 

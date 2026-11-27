@@ -18,7 +18,7 @@ import { Registry, type AvailablePackage } from './npm/registry';
 import { extractTree, installedVersions, lockMatches, resolveTree } from './npm/install';
 import type { Lockfile, PackageJson } from './npm/types';
 import { disposeAllModels, disposeModel, getModel, revealPosition, setNodeModulesTypes, upsertModel } from './editor/monaco';
-import { starterFiles } from './template';
+import { starterFiles, withStandaloneTooling, withoutStandaloneTooling } from './template';
 
 export type ConsoleLevel = 'log' | 'info' | 'warn' | 'error' | 'debug' | 'system';
 export interface ConsoleEntry {
@@ -145,11 +145,15 @@ class Workspace {
 
   // ---- projects --------------------------------------------------------------
 
+  /** Versions the editor can install, by package name. */
+  private availableVersions(): Record<string, string[]> {
+    return Object.fromEntries(this.state.available.map((p) => [p.name, p.versions]));
+  }
+
   async newProject(name: string, files?: Record<string, FileContent>) {
-    const versions = Object.fromEntries(this.state.available.map((p) => [p.name, p.versions]));
     if (!files) {
       try {
-        files = await starterFiles(name, versions);
+        files = await starterFiles(name, this.availableVersions());
       } catch (e) {
         return this.notify('error', `Could not create the project: ${errorMessage(e)}`);
       }
@@ -544,12 +548,17 @@ class Workspace {
     }
   }
 
-  /** Source zip; package.json and package-lock.json are npm-compatible. */
+  /**
+   * Source zip that runs on its own with `npm install && npm run dev` (or `npm run build`):
+   * the template's scripts, build tooling and vite config are added where the project
+   * has none. package-lock.json pins what the editor installed; npm adds the tooling.
+   */
   async exportProject() {
     if (this.state.dirty.length) await this.save();
     const root = slug(this.state.projectName);
+    const files = withStandaloneTooling(Object.fromEntries(this.files), this.availableVersions());
     const zip: Record<string, Uint8Array> = {};
-    for (const [p, c] of this.files) zip[root + p] = asBytes(c);
+    for (const [p, c] of Object.entries(files)) zip[root + p] = asBytes(c);
     download(zipSync(zip, { level: 6 }), `${root}-project.zip`);
   }
 
@@ -566,6 +575,8 @@ class Workspace {
         files[path] = isTextPath(path) ? decoder.decode(data) : data;
       }
       if (!files[PKG] && !files['/index.html']) throw new Error('No package.json or index.html found in the zip');
+      // An exported project lists build tooling (vite, ...) that can't be installed here.
+      if (typeof files[PKG] === 'string') files[PKG] = withoutStandaloneTooling(files[PKG], this.availableVersions());
       let name = file.name.replace(/(-project)?\.zip$/i, '');
       try {
         name = (JSON.parse(asText(files[PKG])) as PackageJson).name || name;
