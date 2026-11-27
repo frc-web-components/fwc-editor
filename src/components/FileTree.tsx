@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
 import { dirname } from '../lib/path';
 import { workspace } from '../workspace';
@@ -31,13 +31,23 @@ export function FileTree() {
   const paths = useStore(workspace.store, (s) => s.paths);
   const active = useStore(workspace.store, (s) => s.activePath);
   const dirty = useStore(workspace.store, (s) => s.dirty);
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  // Folders start collapsed. The folders above the active file are expanded so it stays visible.
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [selectedDir, setSelectedDir] = useState('/src');
   const upload = useRef<HTMLInputElement>(null);
   const tree = useMemo(() => buildTree(paths), [paths]);
 
+  useEffect(() => {
+    if (!active) return;
+    setExpanded((s) => {
+      const n = new Set(s);
+      for (let d = dirname(active); d !== '/' && d !== ''; d = dirname(d)) n.add(d);
+      return n.size === s.size ? s : n;
+    });
+  }, [active]);
+
   const toggle = (p: string) =>
-    setCollapsed((s) => {
+    setExpanded((s) => {
       const n = new Set(s);
       if (n.has(p)) n.delete(p);
       else n.add(p);
@@ -62,7 +72,7 @@ export function FileTree() {
   const render = (node: TreeNode, depth: number): React.ReactNode =>
     sortNodes(node.children!).map((n) => {
       const isDir = !!n.children;
-      const open = isDir && !collapsed.has(n.path);
+      const open = isDir && expanded.has(n.path);
       return (
         <div key={n.path}>
           <div
