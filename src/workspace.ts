@@ -347,6 +347,7 @@ class Workspace {
     this.set({ installing: true, installError: undefined, installMessage: 'Reading package.json' });
     const progress = (installMessage: string) => this.set({ installMessage });
     try {
+      if (!this.state.available.length) await this.refreshAvailable(); // the registry index failed to load earlier
       const pkg = this.readPackageJson();
       let lock = this.readLock();
       let warnings: string[] = this.state.installWarnings;

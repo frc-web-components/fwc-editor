@@ -20,16 +20,48 @@ async function fetchWithTimeout(url: string, init: RequestInit = {}, ms = 8000) 
   }
 }
 
+const RETRY_DELAYS_MS = [500, 2000, 5000];
+const retryableStatus = (s: number) => s === 408 || s === 429 || s >= 500;
+
+class HttpError extends Error {
+  constructor(public status: number) {
+    super(`HTTP ${status}`);
+  }
+}
+
+/**
+ * Downloads `url` and reads it with `read`, retrying network errors, timeouts and
+ * transient statuses (408, 429, 5xx). A first install downloads hundreds of files, so a
+ * single dropped request shouldn't fail it. Other statuses throw an HttpError at once.
+ */
+async function fetchRetry<T>(url: string | URL, read: (r: Response) => Promise<T>, timeoutMs = 120000): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetchWithTimeout(String(url), {}, timeoutMs);
+      if (!res.ok) throw new HttpError(res.status);
+      return await read(res);
+    } catch (e) {
+      const retryable = !(e instanceof HttpError) || retryableStatus(e.status);
+      if (!retryable || attempt >= RETRY_DELAYS_MS.length) throw e;
+    }
+    await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt]));
+  }
+}
+
+const readBytes = async (r: Response) => new Uint8Array(await r.arrayBuffer());
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
 class BundledSource implements RegistrySource {
   id = 'bundled' as const;
   private index?: Promise<Record<string, Packument>>;
 
   private load() {
-    return (this.index ??= fetch(new URL('registry/index.json', document.baseURI))
-      .then((r) => (r.ok ? r.json() : { packages: {} }))
-      .then((j: { packages: Record<string, Packument> }) => j.packages ?? {})
+    return (this.index ??= fetchRetry(new URL('registry/index.json', document.baseURI), (r) => r.json())
+      .then((j: { packages?: Record<string, Packument> }) => j.packages ?? {})
       .catch((e): Record<string, Packument> => {
         console.warn('[registry] bundled registry unavailable', e);
+        // A site built without a registry has none; otherwise try again next time.
+        if (!(e instanceof HttpError && e.status === 404)) this.index = undefined;
         return {};
       }));
   }
@@ -40,9 +72,11 @@ class BundledSource implements RegistrySource {
 
   async getTarball(meta: VersionMeta) {
     if (!meta.file) throw new Error(`${tarballKey(meta)} has no bundled tarball`);
-    const res = await fetch(new URL('registry/' + meta.file, document.baseURI));
-    if (!res.ok) throw new Error(`Bundled tarball missing: ${meta.file} (${res.status})`);
-    return new Uint8Array(await res.arrayBuffer());
+    try {
+      return await fetchRetry(new URL('registry/' + meta.file, document.baseURI), readBytes);
+    } catch (e) {
+      throw new Error(`Could not download ${tarballKey(meta)} from the bundled registry (${errorText(e)})`);
+    }
   }
 
   async list() {
@@ -107,9 +141,11 @@ class OnlineSource implements RegistrySource {
 
   async getTarball(meta: VersionMeta) {
     if (!meta.tarball) throw new Error(`No tarball URL for ${tarballKey(meta)}`);
-    const r = await fetchWithTimeout(meta.tarball, {}, 60000);
-    if (!r.ok) throw new Error(`Download failed for ${tarballKey(meta)} (${r.status})`);
-    return new Uint8Array(await r.arrayBuffer());
+    try {
+      return await fetchRetry(meta.tarball, readBytes);
+    } catch (e) {
+      throw new Error(`Download failed for ${tarballKey(meta)} (${errorText(e)})`);
+    }
   }
 
   async list() {

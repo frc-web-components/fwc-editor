@@ -180,14 +180,27 @@ export async function resolveTree(
 export async function extractTree(lock: Lockfile, registry: Registry, progress: Progress): Promise<Map<string, Uint8Array>> {
   const files = new Map<string, Uint8Array>();
   const entries = Object.entries(lock.packages).filter(([loc]) => loc) as [string, LockEntry][];
-  let n = 0;
-  for (const [loc, entry] of entries) {
-    const name = entry.name ?? loc.slice(loc.lastIndexOf('node_modules/') + 13);
-    progress(`Extracting ${name}@${entry.version} (${++n}/${entries.length})`);
-    const tgz = await registry.getTarball({ name, version: entry.version, tarball: entry.resolved, integrity: entry.integrity });
-    for (const f of untgz(tgz)) files.set(`/${loc}/${f.path}`, f.data);
-    await new Promise((r) => setTimeout(r)); // keep the UI responsive
-  }
+  // Download a few tarballs at a time: a first install fetches hundreds of them.
+  const CONCURRENCY = 6;
+  let next = 0;
+  let done = 0;
+  let failed = false;
+  const worker = async () => {
+    while (!failed && next < entries.length) {
+      const [loc, entry] = entries[next++];
+      const name = entry.name ?? loc.slice(loc.lastIndexOf('node_modules/') + 13);
+      try {
+        const tgz = await registry.getTarball({ name, version: entry.version, tarball: entry.resolved, integrity: entry.integrity });
+        for (const f of untgz(tgz)) files.set(`/${loc}/${f.path}`, f.data);
+      } catch (e) {
+        failed = true; // stop the other workers; the downloads so far stay cached for a retry
+        throw e;
+      }
+      progress(`Extracted ${name}@${entry.version} (${++done}/${entries.length})`);
+      await new Promise((r) => setTimeout(r)); // keep the UI responsive
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, entries.length) }, worker));
   return files;
 }
 

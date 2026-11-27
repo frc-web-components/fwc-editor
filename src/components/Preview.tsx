@@ -13,6 +13,7 @@ export function Preview() {
   const key = useStore(workspace.store, (s) => s.previewKey);
   const errors = useStore(workspace.store, (s) => s.buildErrors);
   const building = useStore(workspace.store, (s) => s.building);
+  const installError = useStore(workspace.store, (s) => (s.installing ? undefined : s.installError));
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
@@ -41,16 +42,25 @@ export function Preview() {
       </div>
       <div className="preview-body">
         {doc && <iframe key={key} ref={frame} title="Preview" sandbox={SANDBOX} srcDoc={doc} />}
-        {errors.length > 0 && <BuildErrors errors={errors} />}
+        {(errors.length > 0 || installError) && <BuildErrors errors={errors} installError={installError} />}
       </div>
     </div>
   );
 }
 
-function BuildErrors({ errors }: { errors: BuildMessage[] }) {
+function BuildErrors({ errors, installError }: { errors: BuildMessage[]; installError?: string }) {
   return (
     <div className="build-errors" role="alert">
-      <h3>Build failed</h3>
+      {installError && (
+        <>
+          <h3>Package install failed</h3>
+          <div className="build-error">
+            <pre>{installError}</pre>
+            <button onClick={() => void workspace.install()}>Retry install</button>
+          </div>
+        </>
+      )}
+      {errors.length > 0 && <h3>Build failed</h3>}
       {errors.map((e, i) => (
         <div key={i} className="build-error">
           {e.file ? (
