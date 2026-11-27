@@ -116,7 +116,12 @@ pre {
 }
 .brand {
   font-weight: 600;
+}
+.app-version {
   margin-right: 6px;
+  font-size: 11px;
+  opacity: 0.6;
+  cursor: default;
 }
 .toolbar select {
   max-width: 200px;

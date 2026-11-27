@@ -1,6 +1,15 @@
 import { useRef } from 'react';
 import { useStore } from '../lib/store';
 import { workspace } from '../workspace';
+import { APP_BUILD_DATE, APP_COMMIT, APP_VERSION } from '../version';
+
+const buildInfo = [
+  `FWC Editor ${APP_VERSION}`,
+  APP_COMMIT && `Commit ${APP_COMMIT}`,
+  `Built ${new Date(APP_BUILD_DATE).toLocaleString()}`,
+]
+  .filter(Boolean)
+  .join('\n');
 
 export function Toolbar() {
   const projects = useStore(workspace.store, (s) => s.projects);
@@ -13,6 +22,7 @@ export function Toolbar() {
   return (
     <header className="toolbar">
       <span className="brand">FWC Editor</span>
+      <span className="app-version" title={buildInfo}>v{APP_VERSION}</span>
       <select value={projectId ?? ''} onChange={(e) => void workspace.openProject(e.target.value)} aria-label="Project">
         {projects.map((p) => (
           <option key={p.id} value={p.id}>{p.id === projectId ? projectName : p.name}</option>
