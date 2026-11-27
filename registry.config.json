@@ -1,0 +1,13 @@
+{
+  "$comment": "Packages bundled into the offline registry (public/registry). Run `npm run registry` on a machine with internet after editing. Each entry is name or name@range; all dependencies and required peers are included automatically. With autoTypes, @types/* is added for packages that ship no .d.ts files.",
+  "registry": "https://registry.npmjs.org",
+  "autoTypes": true,
+  "packages": [
+    "react@^19",
+    "react-dom@^19",
+    "@types/react@^19",
+    "@types/react-dom@^19",
+    "clsx@^2",
+    "zustand@^5"
+  ]
+}

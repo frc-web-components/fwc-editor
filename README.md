@@ -1,0 +1,72 @@
+# FWC Editor
+
+A browser-based React + TypeScript editor that runs as a static site served over **plain HTTP** with **no backend** and **no internet access**.
+
+- Monaco editor with TypeScript IntelliSense; types come from the installed packages.
+- Ctrl+S saves, rebuilds with esbuild-wasm, and reloads the preview beside the editor.
+- An npm package manager in the browser. It installs from an offline registry bundled into the site, from `.tgz` files you import, and, if you turn it on, from registry.npmjs.org.
+- **Download site** gives a zip with `index.html` and its static assets. The page works from any web server and also opens from `file://`.
+- **Export project** / **Import project**: a source zip with an npm-compatible `package.json` and `package-lock.json`, laid out like a Vite app.
+- Projects are stored in IndexedDB in each user's browser.
+
+## Build and deploy
+
+```sh
+npm install
+npm run registry   # needs internet: downloads the offline packages into public/registry/
+npm run build      # outputs dist/
+```
+
+Copy `dist/` to any static file server. Any sub-path works and no rewrite rules are needed. The server only has to serve files; the `.wasm` MIME type doesn't matter.
+`npm run dev` starts a dev server, and `npm run preview -- --host` serves the built `dist/` on your LAN.
+
+## Choosing the offline packages
+
+Edit `registry.config.json`, then run `npm run registry` on a machine with internet. Each entry is `name` or `name@range`. The script adds:
+
+- every dependency and required peer dependency,
+- the matching `@types/*` package for packages that ship no `.d.ts` (when `autoTypes` is on).
+
+It verifies tarball integrity and is incremental. Ship the resulting `public/registry/` inside the site. It is gitignored because it is generated.
+
+Users can also add packages without rebuilding the site. In **Packages → Import .tgz files…**, pick the files from `npm pack <name>` (or downloaded from the registry). They're stored in that browser's IndexedDB. Import the package's dependencies too.
+
+## Architecture
+
+```
+src/
+  workspace.ts           central controller: files, models, save/build/install/export
+  bundler/
+    bundler.worker.ts    esbuild-wasm in a Web Worker, holding an in-memory copy of the files
+    resolve.ts           Node-style resolution (exports/imports conditions, browser field)
+    html.ts              index.html -> preview srcdoc / exported page
+  npm/
+    registry.ts          package sources: bundled, imported (IndexedDB), online (opt-in)
+    install.ts           dependency resolution (npm-style hoisting) + lockfile + extraction
+    tar.ts               .tgz reader
+  editor/monaco.ts       Monaco workers, TS options, node_modules .d.ts -> extra libs
+  preview/runtime.ts     console/error forwarding injected into the preview iframe
+  components/            React UI
+scripts/build-registry.mjs   builds public/registry/ at build time
+```
+
+### Why it is built this way
+
+These constraints come from serving over plain HTTP:
+
+| Not available on HTTP (insecure context) | Used instead |
+| --- | --- |
+| Service Workers | Preview is an `iframe srcdoc` (sandboxed, no `allow-same-origin`) that talks to the editor with `postMessage` |
+| SharedArrayBuffer (WebContainers) | esbuild-wasm on a single thread in a Worker |
+| OPFS | IndexedDB (`idb-keyval`) |
+| `crypto.randomUUID`, `crypto.subtle` | `crypto.getRandomValues` |
+
+- The exported site uses IIFE bundles loaded with `<script defer>`, not ES modules, so it also works from `file://`. The JS and CSS sit next to `index.html`, and imported assets go in `assets/`.
+- Files in the project's `public/` folder are copied to the root of the exported zip.
+
+### Limitations
+- Package install scripts never run, and packages with native or Node-only code won't work in the browser. Node built-ins resolve to empty modules, with a warning.
+- Only registry versions and ranges are supported (no git, URL or `npm:` alias dependencies).
+- Builds are IIFE, so top-level `await` isn't supported in project code.
+- Preview code runs in an opaque origin, so `localStorage` and `IndexedDB` throw inside the preview. `fetch` and WebSocket work.
+- `navigator.clipboard` is unavailable on HTTP. Copy and paste in the editor still work with keyboard shortcuts.
