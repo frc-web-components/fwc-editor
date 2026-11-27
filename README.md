@@ -31,6 +31,18 @@ It verifies tarball integrity and is incremental. Ship the resulting `public/reg
 
 Users can also add packages without rebuilding the site. In **Packages → Import .tgz files…**, pick the files from `npm pack <name>` (or downloaded from the registry). They're stored in that browser's IndexedDB. Import the package's dependencies too.
 
+## Starter template
+
+New projects start from `template/`, a standalone Vite + React + TypeScript app. Work on it like any other project:
+
+```sh
+cd template
+npm install
+npm run dev     # or: npm run build
+```
+
+`src/template.ts` embeds the folder into the editor at build time. The in-browser copy leaves out tests (`*.test.*`, `*.spec.*`), `vite.config.*`, dotfiles, `package-lock.json` and the `scripts` field. It also drops dependencies the editor's registry can't install, such as vite, and pins the rest to the newest version available. When you add a runtime dependency to the template, also add it to `registry.config.json`, or new projects won't get it. Only text files are supported.
+
 ## Architecture
 
 ```

@@ -8,6 +8,12 @@
     "@types/react@^19",
     "@types/react-dom@^19",
     "clsx@^2",
-    "zustand@^5"
+    "zustand@^5",
+    "@msgpack/msgpack@^3",
+    "events@^3",
+    "@types/events@^3",
+    "immer@^11",
+    "protobufjs@^7",
+    "strict-event-emitter-types@^2"
   ]
 }
