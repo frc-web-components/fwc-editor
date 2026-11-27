@@ -1,15 +1,37 @@
 import { useRef } from 'react';
 import { useStore } from '../lib/store';
 import { workspace } from '../workspace';
-import { APP_BUILD_DATE, APP_COMMIT, APP_VERSION } from '../version';
+import { APP_BUILD_DATE, APP_COMMIT, APP_COMMIT_URL, APP_VERSION } from '../version';
 
-const buildInfo = [
-  `FWC Editor ${APP_VERSION}`,
-  APP_COMMIT && `Commit ${APP_COMMIT}`,
-  `Built ${new Date(APP_BUILD_DATE).toLocaleString()}`,
-]
-  .filter(Boolean)
-  .join('\n');
+/**
+ * The version, with a card of build details that opens on hover or focus. The card
+ * stays open while the pointer is over it, so its commit link can be clicked.
+ */
+function VersionInfo() {
+  return (
+    <span className="app-version" tabIndex={0} aria-label={`FWC Editor version ${APP_VERSION}`}>
+      <span className="app-version-label">v{APP_VERSION}</span>
+      <span className="app-version-popover">
+        <span className="app-version-card">
+          <strong>FWC Editor {APP_VERSION}</strong>
+          {APP_COMMIT && (
+            <span>
+              Commit{' '}
+              {APP_COMMIT_URL ? (
+                <a href={APP_COMMIT_URL} target="_blank" rel="noopener noreferrer">
+                  {APP_COMMIT}
+                </a>
+              ) : (
+                APP_COMMIT
+              )}
+            </span>
+          )}
+          <span>Built {new Date(APP_BUILD_DATE).toLocaleString()}</span>
+        </span>
+      </span>
+    </span>
+  );
+}
 
 export function Toolbar() {
   const projects = useStore(workspace.store, (s) => s.projects);
@@ -22,7 +44,7 @@ export function Toolbar() {
   return (
     <header className="toolbar">
       <span className="brand">FWC Editor</span>
-      <span className="app-version" title={buildInfo}>v{APP_VERSION}</span>
+      <VersionInfo />
       <select value={projectId ?? ''} onChange={(e) => void workspace.openProject(e.target.value)} aria-label="Project">
         {projects.map((p) => (
           <option key={p.id} value={p.id}>{p.id === projectId ? projectName : p.name}</option>

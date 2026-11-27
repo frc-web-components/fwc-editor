@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Offline, backend-free React + TypeScript editor that runs in the browser",
+  "homepage": "https://github.com/frc-web-components/fwc-editor",
   "type": "module",
   "scripts": {
     "registry": "node scripts/build-registry.mjs",

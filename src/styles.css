@@ -118,10 +118,55 @@ pre {
   font-weight: 600;
 }
 .app-version {
+  position: relative;
   margin-right: 6px;
   font-size: 11px;
-  opacity: 0.6;
   cursor: default;
+  outline: none;
+}
+.app-version-label {
+  color: var(--text-dim);
+}
+.app-version:hover .app-version-label,
+.app-version:focus-visible .app-version-label {
+  color: var(--text);
+}
+/* Starts at the label's bottom edge; its transparent top padding bridges the gap to the
+   card, so moving the pointer from the label onto the card keeps it open. */
+.app-version-popover {
+  position: absolute;
+  top: 100%;
+  left: -8px;
+  z-index: 1000;
+  padding-top: 8px;
+  visibility: hidden;
+  opacity: 0;
+  /* Hide after a short delay, so a brief slip off the card doesn't close it. */
+  transition: opacity 120ms ease 150ms, visibility 0s linear 270ms;
+}
+/* Keyboard focus also opens it; mouse focus (e.g. after clicking the link) doesn't keep it open. */
+.app-version:hover .app-version-popover,
+.app-version:focus-visible .app-version-popover,
+.app-version:has(:focus-visible) .app-version-popover {
+  visibility: visible;
+  opacity: 1;
+  transition-delay: 0s;
+}
+.app-version-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+.app-version-card a {
+  color: #4fc1ff;
 }
 .toolbar select {
   max-width: 200px;
