@@ -55,6 +55,13 @@ Any `.tsx` or `.jsx` file with a default export can be shown on its own. Open th
 
 The template's `src/dashboard/NumberCard.tsx` is an example to try it on.
 
+## NetworkTables topics
+
+The **Topics** tab in the sidebar shows the topics the preview sees as a tree, grouped by the parts of their names, with each topic's current value (or its type, for values without a short form). It works for the whole app and for a previewed component, in projects with the template's `src/store/useNt4Store.ts`. Type in the filter box to find a topic.
+
+- Drag a topic onto a prop in the **Props** panel to bind the prop to it. While dragging, the props the topic fits are outlined, and the others are dimmed and refuse it.
+- Drag a topic into code to insert its name: as is inside a string, as in `useNTValue('')`, and in quotes elsewhere.
+
 ## Architecture
 
 ```
@@ -69,9 +76,11 @@ src/
     install.ts           dependency resolution (npm-style hoisting) + lockfile + extraction
     tar.ts               .tgz reader
   editor/monaco.ts       Monaco workers, TS options, node_modules .d.ts -> extra libs
+  editor/drop.ts         inserts text and topics dropped into the code editor
   preview/runtime.ts     console/error forwarding injected into the preview iframe
   preview/props.ts       reads a component's props through Monaco's TypeScript worker
-  preview/harness.ts     entry point that renders one component with props from the editor
+  preview/harness.ts     entry points: one component with props from the editor, or the app;
+                         both report NetworkTables topics to the editor
   preview/codegen.ts     prop bindings -> generated component source
   components/            React UI
 scripts/build-registry.mjs   builds public/registry/ at build time

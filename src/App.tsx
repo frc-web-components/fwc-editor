@@ -5,12 +5,20 @@ import { workspace } from './workspace';
 import { CodeEditor, EditorTabs } from './components/CodeEditor';
 import { FileTree } from './components/FileTree';
 import { PackagesPanel } from './components/PackagesPanel';
+import { TopicsPanel } from './components/TopicsPanel';
 import { ConsolePanel, Preview } from './components/Preview';
 import { Notice, StatusBar, Toolbar } from './components/Toolbar';
 
+type SideTab = 'files' | 'topics' | 'packages';
+const SIDE_TABS: [SideTab, string][] = [
+  ['files', 'Files'],
+  ['topics', 'Topics'],
+  ['packages', 'Packages'],
+];
+
 export function App() {
   const ready = useStore(workspace.store, (s) => s.ready);
-  const [sideTab, setSideTab] = useState<'files' | 'packages'>('files');
+  const [sideTab, setSideTab] = useState<SideTab>('files');
 
   useEffect(() => {
     // Ctrl+S works even when the focus is outside the editor.
@@ -30,14 +38,15 @@ export function App() {
       <Group orientation="horizontal" className="main">
         <Panel defaultSize="20%" minSize={180} className="sidebar">
           <div className="side-tabs" role="tablist">
-            <button role="tab" aria-selected={sideTab === 'files'} className={sideTab === 'files' ? 'active' : ''} onClick={() => setSideTab('files')}>
-              Files
-            </button>
-            <button role="tab" aria-selected={sideTab === 'packages'} className={sideTab === 'packages' ? 'active' : ''} onClick={() => setSideTab('packages')}>
-              Packages
-            </button>
+            {SIDE_TABS.map(([tab, label]) => (
+              <button key={tab} role="tab" aria-selected={sideTab === tab} className={sideTab === tab ? 'active' : ''} onClick={() => setSideTab(tab)}>
+                {label}
+              </button>
+            ))}
           </div>
-          <div className="side-body">{sideTab === 'files' ? <FileTree /> : <PackagesPanel />}</div>
+          <div className="side-body">
+            {sideTab === 'files' ? <FileTree /> : sideTab === 'packages' ? <PackagesPanel /> : <TopicsPanel />}
+          </div>
         </Panel>
         <Separator className="separator" />
         <Panel defaultSize="45%" minSize={240} className="editor-pane">

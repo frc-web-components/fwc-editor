@@ -6,6 +6,9 @@
 //   editor ◀──{ type: 'ready' }───── harness: asks for the current bindings
 //   editor ◀──{ type: 'topics' }──── harness: the NetworkTables topics the project's store sees
 //
+// When the whole app is previewed, APP_PATH is built instead of the app's entry: it
+// runs the app and only sends 'topics'.
+//
 // Bindings change without a rebuild. Topic values come from the project's own
 // NetworkTables store (the template's src/store/useNt4Store.ts), the same one
 // `useNTValue` reads in the generated code.
@@ -37,6 +40,41 @@ interface HarnessDeps {
   store?: unknown;
   bindings: Record<string, HarnessBinding>;
   path: string;
+  reportTopics: typeof reportTopics;
+}
+
+// Tells the editor which topics the store has, with their types and a short text of
+// their values, at most a few times a second. Runs in the preview iframe, from its
+// source text, so it may only use its arguments and browser globals.
+function reportTopics(store: NtStore) {
+  if (typeof store !== 'function' || typeof store.getState !== 'function') return;
+  const show = (v: unknown): string => {
+    if (Array.isArray(v)) return `[${v.length}]`;
+    if (typeof v === 'number') return String(Math.round(v * 1000) / 1000);
+    if (typeof v === 'string') return v.length > 40 ? JSON.stringify(v.slice(0, 40) + '…') : JSON.stringify(v);
+    if (typeof v === 'boolean') return String(v);
+    if (v instanceof Uint8Array) return `${v.length} bytes`;
+    return v === undefined || v === null ? '' : '…';
+  };
+  let last = '';
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const report = () => {
+    timer = undefined;
+    const s = store.getState();
+    const topics = Object.keys(s.topics)
+      .sort()
+      .map((key) => [key, s.topics[key].type, show(s.topics[key].value)]);
+    const message = { connected: !!s.isConnected, address: String(s.address ?? ''), topics };
+    const text = JSON.stringify(message);
+    if (text !== last) {
+      last = text;
+      parent.postMessage({ __fwc: 1, type: 'topics', ...message }, '*');
+    }
+  };
+  store.subscribe(() => {
+    if (timer === undefined) timer = setTimeout(report, 300);
+  });
+  report();
 }
 
 // Runs in the preview iframe, from its source text, so it may only use its arguments
@@ -62,29 +100,7 @@ function harness(deps: HarnessDeps) {
   const store = typeof raw === 'function' && typeof raw.getState === 'function' ? raw : undefined;
   const noTopics: Record<string, TopicState> = {};
   const useTopics = store ? () => store((s) => s.topics) : () => noTopics;
-
-  // Tells the editor which topics exist, at most a few times a second.
-  if (store) {
-    let last = '';
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const report = () => {
-      timer = undefined;
-      const s = store.getState();
-      const topics = Object.keys(s.topics)
-        .sort()
-        .map((key) => [key, s.topics[key].type]);
-      const message = { connected: !!s.isConnected, address: String(s.address ?? ''), topics };
-      const text = JSON.stringify(message);
-      if (text !== last) {
-        last = text;
-        send('topics', message);
-      }
-    };
-    store.subscribe(() => {
-      if (timer === undefined) timer = setTimeout(report, 300);
-    });
-    report();
-  }
+  if (store) deps.reportTopics(store);
 
   const box = { padding: 16, margin: 0, font: '13px/1.45 ui-monospace, Consolas, monospace', whiteSpace: 'pre-wrap' as const };
 
@@ -162,7 +178,21 @@ export function harnessEntry(o: HarnessOptions): string {
     o.wrapperPath ? `import Wrapper from ${q(o.wrapperPath)};` : `const Wrapper = undefined;`,
     o.storePath ? `import store from ${q(o.storePath)};` : `const store = undefined;`,
     '',
-    `(${harness.toString()})({ React, createRoot, target, Wrapper, store, bindings: ${q(o.bindings)}, path: ${q(o.componentPath)} });`,
+    `(${harness.toString()})({ React, createRoot, target, Wrapper, store, bindings: ${q(o.bindings)}, path: ${q(o.componentPath)}, reportTopics: ${reportTopics.toString()} });`,
+    '',
+  ].join('\n');
+}
+
+/** Built instead of the app's entry, so the editor sees the app's topics too. */
+export const APP_PATH = '/__fwc__/app-entry.ts';
+
+export function appEntry(entryPath: string, storePath: string): string {
+  const q = JSON.stringify;
+  return [
+    `import ${q(entryPath)};`,
+    `import store from ${q(storePath)};`,
+    '',
+    `(${reportTopics.toString()})(store);`,
     '',
   ].join('\n');
 }

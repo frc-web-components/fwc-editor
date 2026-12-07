@@ -20,7 +20,7 @@ import type { Lockfile, PackageJson } from './npm/types';
 import { disposeAllModels, disposeModel, getModel, revealPosition, setNodeModulesTypes, upsertModel } from './editor/monaco';
 import { starterFiles, withStandaloneTooling, withoutStandaloneTooling } from './template';
 import { readComponentProps, type ComponentPropsInfo } from './preview/props';
-import { HARNESS_PATH, harnessEntry } from './preview/harness';
+import { APP_PATH, HARNESS_PATH, appEntry, harnessEntry } from './preview/harness';
 import { defaultTargetPath, emptyValue, generateComponent, harnessBindings, type Binding, type Bindings, type HarnessBinding } from './preview/codegen';
 
 export type ConsoleLevel = 'log' | 'info' | 'warn' | 'error' | 'debug' | 'system';
@@ -66,9 +66,14 @@ export interface WorkspaceState {
   bindings: Bindings;
   /** Whether the project has the template's NetworkTables store and hooks, which topic bindings use. */
   ntAvailable: boolean;
-  /** NetworkTables as the previewed component sees it: [topic, type] pairs. */
-  nt?: { connected: boolean; address: string; topics: [string, string][] };
+  /** NetworkTables as the preview sees it. */
+  nt?: { connected: boolean; address: string; topics: NtTopic[] };
+  /** The topic being dragged from the topics tree, so props it fits can show it. */
+  dragTopic?: NtTopic;
 }
+
+/** A NetworkTables topic: its name, its NT4 type, and a short text of its value. */
+export type NtTopic = [key: string, type: string, value: string];
 
 /** Project files the component preview builds on, without their extension. */
 const NT_STORE = '/src/store/useNt4Store';
@@ -328,7 +333,10 @@ class Workspace {
     const component = this.state.componentPreview;
     const ntAvailable = !!this.projectFile(NT_STORE) && !!this.projectFile(NT_HOOKS);
     if (ntAvailable !== this.state.ntAvailable) this.set({ ntAvailable });
-    const entry = component ? HARNESS_PATH : findEntry(this.files);
+    const appEntryPath = findEntry(this.files);
+    const storePath = ntAvailable ? this.projectFile(NT_STORE) : undefined;
+    // The app is built from a wrapper that also reports its topics to the editor.
+    const entry = component ? HARNESS_PATH : appEntryPath && storePath ? APP_PATH : appEntryPath;
     if (!entry) {
       this.set({ buildErrors: [{ text: 'No entry point. Add <script type="module" src="/src/main.tsx"> to index.html or create src/main.tsx.' }] });
       return;
@@ -340,10 +348,12 @@ class Workspace {
         const source = harnessEntry({
           componentPath: component,
           wrapperPath: this.projectFile(PREVIEW_WRAPPER),
-          storePath: ntAvailable ? this.projectFile(NT_STORE) : undefined,
+          storePath,
           bindings: this.previewBindings(),
         });
         await this.bundler.write([[HARNESS_PATH, source]]);
+      } else if (entry === APP_PATH) {
+        await this.bundler.write([[APP_PATH, appEntry(appEntryPath!, storePath!)]]);
       }
       const r = await this.bundler.build(entry, 'development');
       const patch: Partial<WorkspaceState> = { buildErrors: r.errors, buildWarnings: r.warnings, buildTimeMs: r.timeMs };
@@ -426,6 +436,10 @@ class Workspace {
 
   setNt(nt: WorkspaceState['nt']) {
     this.set({ nt });
+  }
+
+  setDragTopic(dragTopic: NtTopic | undefined) {
+    if (dragTopic !== this.state.dragTopic) this.set({ dragTopic });
   }
 
   /** Where "Save as file" suggests putting the generated component. */

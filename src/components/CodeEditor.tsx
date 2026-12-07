@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { monaco, getModel, setActiveEditor } from '../editor/monaco';
+import { handleDrops } from '../editor/drop';
 import { useStore } from '../lib/store';
 import { basename, extname } from '../lib/path';
 import { workspace } from '../workspace';
@@ -27,12 +28,16 @@ export function CodeEditor() {
       scrollBeyondLastLine: false,
       fixedOverflowWidgets: true,
       'semanticHighlighting.enabled': true,
+      // Dropped text is inserted by handleDrops.
+      dropIntoEditor: { enabled: false },
     });
+    const drops = handleDrops(ed);
     ed.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => void workspace.save());
     editor.current = ed;
     setActiveEditor(ed);
     return () => {
       setActiveEditor(undefined);
+      drops.dispose();
       ed.dispose();
     };
   }, []);

@@ -1,9 +1,11 @@
-import { useEffect, useId, useState, type InputHTMLAttributes } from 'react';
+import { useEffect, useId, useState, type DragEvent, type InputHTMLAttributes } from 'react';
 import { useStore } from '../lib/store';
 import { dirname } from '../lib/path';
-import { workspace, type WorkspaceState } from '../workspace';
+import { workspace, type NtTopic, type WorkspaceState } from '../workspace';
 import { componentNameFor, emptyValue, topicFits, type Binding } from '../preview/codegen';
 import type { PropInfo, PropKind } from '../preview/props';
+import { TOPIC_MIME } from '../lib/drag';
+import { NtStatus } from './TopicsPanel';
 
 const KIND_LABEL: Record<PropKind, string> = {
   string: 'text',
@@ -16,7 +18,7 @@ const KIND_LABEL: Record<PropKind, string> = {
   other: '',
 };
 
-type Topics = [string, string][];
+type Topics = NtTopic[];
 const NO_TOPICS: Topics = [];
 
 /** Copies text. navigator.clipboard needs a secure context, which plain HTTP is not. */
@@ -104,26 +106,6 @@ export function PropsPanel() {
   );
 }
 
-function NtStatus({ available, nt }: { available: boolean; nt: WorkspaceState['nt'] }) {
-  if (!available) {
-    return (
-      <span className="nt-status" title="Topics are read with src/store/useNt4Store.ts and src/store/useNetworktables.tsx, as in the FRC dashboard template.">
-        No NetworkTables store
-      </span>
-    );
-  }
-  if (!nt) return <span className="nt-status">Connecting…</span>;
-  return nt.connected ? (
-    <span className="nt-status ok" title={`${nt.topics.length} topics`}>
-      ● {nt.address} · {nt.topics.length} topics
-    </span>
-  ) : (
-    <span className="nt-status warn" title="Start the robot simulator, or run the app and pick a robot in its title bar">
-      ○ Not connected to {nt.address || 'a robot'}
-    </span>
-  );
-}
-
 interface RowProps {
   prop: PropInfo;
   binding?: Binding;
@@ -141,8 +123,35 @@ function PropRow({ prop, binding, topics, nt, ntAvailable }: RowProps) {
   };
   const type = prop.kind === 'enum' ? prop.options!.map((o) => JSON.stringify(o)).join(' | ') : KIND_LABEL[prop.kind];
 
+  // A topic dragged from the topics tree can be dropped on the props it fits.
+  const drag = useStore(workspace.store, (s) => s.dragTopic);
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    if (!drag) setOver(false);
+  }, [drag]);
+  const fits = !!drag && ntAvailable && topicFits(prop.kind, drag[1]);
+  const onDragOver = (e: DragEvent) => {
+    if (!drag) return;
+    // Also for props it doesn't fit, so their text inputs don't take the topic's name.
+    e.preventDefault();
+    e.dataTransfer.dropEffect = fits ? 'copy' : 'none';
+    if (fits) setOver(true);
+  };
+  const onDragLeave = (e: DragEvent) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+  };
+  const onDrop = (e: DragEvent) => {
+    const topic = e.dataTransfer.getData(TOPIC_MIME) || drag?.[0];
+    e.preventDefault();
+    setOver(false);
+    workspace.setDragTopic(undefined);
+    if (fits && topic) workspace.setBinding(prop.name, { mode: 'topic', topic });
+  };
+  const dropClass = !drag ? '' : !fits ? 'drop-no' : over ? 'drop-ok drop-over' : 'drop-ok';
+  const dropTitle = drag && !fits ? `${drag[0]} is a ${drag[1]}, which ${prop.name} can't show` : undefined;
+
   return (
-    <tr>
+    <tr className={dropClass} title={dropTitle} onDragOver={onDragOver} onDragEnter={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
       <th title={prop.doc}>
         <span className="prop-name">{prop.name}</span>
         {!prop.optional && (
