@@ -19,7 +19,7 @@ export function AutoChooserPanel() {
   return (
     <Panel title="Autonomous">
       {options.length === 0 ? (
-        <Typography color="text.secondary">
+        <Typography color="textSecondary">
           No chooser at <code>{TOPICS.autoChooser}</code>
         </Typography>
       ) : (

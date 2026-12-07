@@ -11,7 +11,7 @@ function Indicator({ label, topic }: { label: string; topic: string }) {
   return (
     <Box sx={{ textAlign: 'center' }}>
       <BooleanBox value={value} trueColor="#43a047" falseColor="#3a3f47" style={{ width: '100%', height: 56, borderRadius: 8 }} />
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" color="textSecondary">
         {label}
       </Typography>
     </Box>
@@ -24,7 +24,7 @@ export function RobotStatusPanel() {
 
   return (
     <Panel title="Robot">
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" color="textSecondary">
         Battery
       </Typography>
       <VoltageView value={voltage} min={8} max={13} numTickMarks={6} style={{ width: '100%' }} />

@@ -63,7 +63,7 @@ export function MatchPanel() {
           <Typography variant="h4" component="p">
             {matchLabel}
           </Typography>
-          <Typography color="text.secondary">{eventName || 'No event'}</Typography>
+          <Typography color="textSecondary">{eventName || 'No event'}</Typography>
         </Box>
         <Typography variant="h2" component="p" sx={{ fontVariantNumeric: 'tabular-nums' }} aria-label="Match time">
           {formatMatchTime(matchTime)}

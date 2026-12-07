@@ -48,7 +48,7 @@ export function FieldPanel() {
           ))}
         </Field>
         {objects.length === 0 && (
-          <Typography color="text.secondary" variant="body2" sx={{ mt: 1 }}>
+          <Typography color="textSecondary" variant="body2" sx={{ mt: 1 }}>
             No Field2d at <code>{TOPICS.field}</code>
           </Typography>
         )}

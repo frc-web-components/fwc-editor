@@ -12,7 +12,7 @@ export function Panel({ title, children }: PanelProps) {
   return (
     <Card variant="outlined" sx={{ height: '100%' }}>
       <CardContent>
-        <Typography variant="overline" color="text.secondary" component="h2" gutterBottom>
+        <Typography variant="overline" color="textSecondary" component="h2" gutterBottom>
           {title}
         </Typography>
         {children}
