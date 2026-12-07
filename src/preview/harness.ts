@@ -3,6 +3,7 @@
 // if there is one, with props from the editor's props panel:
 //
 //   editor ──{ type: 'bindings' }──▶ harness: props are fixed values or topic names
+//   editor ──{ type: 'connect' }───▶ harness: the robot address, from the Topics tab
 //   editor ◀──{ type: 'ready' }───── harness: asks for the current bindings
 //   editor ◀──{ type: 'topics' }──── harness: the NetworkTables topics the project's store sees
 //
@@ -24,6 +25,7 @@ interface NtState {
   topics: Record<string, TopicState>;
   isConnected?: boolean;
   address?: string;
+  connect?: (address: string) => void;
 }
 /** The parts of a zustand store hook the harness uses. */
 interface NtStore {
@@ -39,6 +41,8 @@ interface HarnessDeps {
   Wrapper?: unknown;
   store?: unknown;
   bindings: Record<string, HarnessBinding>;
+  /** The robot to connect to, chosen in the editor. */
+  address: string;
   path: string;
   reportTopics: typeof reportTopics;
 }
@@ -86,21 +90,34 @@ function harness(deps: HarnessDeps) {
 
   let bindings = deps.bindings;
   const listeners = new Set<() => void>();
-  addEventListener('message', (e: MessageEvent) => {
-    if (e.source !== parent || e.data?.__fwc !== 1 || e.data.type !== 'bindings') return;
-    bindings = e.data.bindings;
-    for (const l of listeners) l();
-  });
-  const subscribe = (l: () => void) => {
-    listeners.add(l);
-    return () => void listeners.delete(l);
-  };
 
   const raw = deps.store as NtStore | undefined;
   const store = typeof raw === 'function' && typeof raw.getState === 'function' ? raw : undefined;
   const noTopics: Record<string, TopicState> = {};
   const useTopics = store ? () => store((s) => s.topics) : () => noTopics;
   if (store) deps.reportTopics(store);
+
+  // The editor picks the robot, so the project's own connection code isn't needed here.
+  let address: string | undefined;
+  const connect = (to: string) => {
+    const c = store?.getState().connect;
+    if (to === address || typeof c !== 'function') return;
+    address = to;
+    c(to);
+  };
+  connect(deps.address);
+
+  addEventListener('message', (e: MessageEvent) => {
+    if (e.source !== parent || e.data?.__fwc !== 1) return;
+    if (e.data.type === 'bindings') {
+      bindings = e.data.bindings;
+      for (const l of listeners) l();
+    } else if (e.data.type === 'connect') connect(String(e.data.address));
+  });
+  const subscribe = (l: () => void) => {
+    listeners.add(l);
+    return () => void listeners.delete(l);
+  };
 
   const box = { padding: 16, margin: 0, font: '13px/1.45 ui-monospace, Consolas, monospace', whiteSpace: 'pre-wrap' as const };
 
@@ -167,6 +184,8 @@ export interface HarnessOptions {
   /** The project's NetworkTables store (src/store/useNt4Store.ts). */
   storePath?: string;
   bindings: Record<string, HarnessBinding>;
+  /** The robot to connect to: "localhost", a team number or an address. */
+  address: string;
 }
 
 export function harnessEntry(o: HarnessOptions): string {
@@ -178,7 +197,7 @@ export function harnessEntry(o: HarnessOptions): string {
     o.wrapperPath ? `import Wrapper from ${q(o.wrapperPath)};` : `const Wrapper = undefined;`,
     o.storePath ? `import store from ${q(o.storePath)};` : `const store = undefined;`,
     '',
-    `(${harness.toString()})({ React, createRoot, target, Wrapper, store, bindings: ${q(o.bindings)}, path: ${q(o.componentPath)}, reportTopics: ${reportTopics.toString()} });`,
+    `(${harness.toString()})({ React, createRoot, target, Wrapper, store, bindings: ${q(o.bindings)}, address: ${q(o.address)}, path: ${q(o.componentPath)}, reportTopics: ${reportTopics.toString()} });`,
     '',
   ].join('\n');
 }

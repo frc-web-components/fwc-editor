@@ -49,7 +49,7 @@ Any `.tsx` or `.jsx` file with a default export can be shown on its own. Open th
 
 - The **Props** panel under the preview lists the component's props, read from its TypeScript types: text, numbers, true/false, string unions and lists of those. Set each prop to a fixed **Value** or to a NetworkTables **Topic**. The topic list shows only topics of a matching type, as published to the preview. Props of other types (callbacks, `children`, objects) can only be set in code. Required props start with a value.
 - **Copy code** and **Save as file…** turn the settings into a new component that renders this one, reading topics with `useNTValue`. The new component takes no props, so it can be previewed and used anywhere. Generating is one way: after you edit the new file, the panel doesn't read it back.
-- If the project has `src/preview.tsx`, its default export wraps the component, for example to apply the app's theme. The template's version also adds the title bar that picks the simulator or the robot.
+- If the project has `src/preview.tsx`, its default export wraps the component, for example to apply the app's theme. It shouldn't connect to a robot: the editor connects the preview to the robot picked in the **Topics** tab.
 - Topic bindings use the template's NetworkTables store: `src/store/useNt4Store.ts` (topic values and types for the preview) and `src/store/useNetworktables.tsx` (`useNTValue`, for the generated code). Projects without them can still set fixed values.
 - Prop values and topics are remembered for each file in that browser. Changing them doesn't rebuild. Saving the file rebuilds and reads its props again.
 
@@ -58,6 +58,8 @@ The template's `src/dashboard/NumberCard.tsx` is an example to try it on.
 ## NetworkTables topics
 
 The **Topics** tab in the sidebar shows the topics the preview sees as a tree, grouped by the parts of their names, with each topic's current value (or its type, for values without a short form). It works for the whole app and for a previewed component, in projects with the template's `src/store/useNt4Store.ts`. Type in the filter box to find a topic.
+
+While a component is previewed, the tab also picks the robot it connects to: **Simulation** (`localhost`) or **Robot**, by team number. The choice is remembered and changing it doesn't rebuild. The whole app picks its robot in its own title bar.
 
 - Drag a topic onto a prop in the **Props** panel to bind the prop to it. While dragging, the props the topic fits are outlined, and the others are dimmed and refuse it.
 - Drag a topic into code to insert its name: as is inside a string, as in `useNTValue('')`, and in quotes elsewhere.

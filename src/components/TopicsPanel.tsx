@@ -1,8 +1,8 @@
-import { useMemo, useState, type DragEvent } from 'react';
+import { useEffect, useMemo, useState, type DragEvent } from 'react';
 import { useStore } from '../lib/store';
 import { prefs } from '../lib/storage';
 import { TOPIC_MIME } from '../lib/drag';
-import { workspace, type NtTopic, type WorkspaceState } from '../workspace';
+import { workspace, type NtTopic, type RobotTarget, type WorkspaceState } from '../workspace';
 import { componentNameFor } from '../preview/codegen';
 
 interface TopicNode {
@@ -109,6 +109,8 @@ export function TopicsPanel() {
         <span className="panel-title">Topics</span>
         <NtStatus available={ntAvailable} nt={nt} />
       </div>
+      {ntAvailable &&
+        (component ? <RobotPicker /> : <p className="muted small robot-note">The app picks its robot in its own title bar.</p>)}
       <div className="topics-filter">
         <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter topics" aria-label="Filter topics" />
       </div>
@@ -131,7 +133,7 @@ function TopicsMessage({ ntAvailable, nt, shown, filtered }: { ntAvailable: bool
   let text: string | undefined;
   if (!ntAvailable) text = 'This project has no NetworkTables store. Topics are read with src/store/useNt4Store.ts, as in the FRC dashboard template.';
   else if (!nt) text = 'Waiting for the preview…';
-  else if (!nt.connected && !nt.topics.length) text = 'Start the robot simulator, or pick a robot in the title bar of the app.';
+  else if (!nt.connected && !nt.topics.length) text = 'Start the robot simulator, or connect to a robot.';
   else if (!nt.topics.length) text = 'Nothing is published yet.';
   else if (!shown && filtered) text = 'No topic matches the filter.';
   return text ? <p className="props-message muted">{text}</p> : null;
@@ -147,12 +149,73 @@ export function NtStatus({ available, nt }: { available: boolean; nt: WorkspaceS
   }
   if (!nt) return <span className="nt-status">Connecting…</span>;
   return nt.connected ? (
-    <span className="nt-status ok" title={`Connected to ${nt.address}, ${nt.topics.length} topics`}>
-      ● {nt.address} · {nt.topics.length} topics
+    <span className="nt-status ok" title={`Connected to ${showAddress(nt.address)}, ${nt.topics.length} topics`}>
+      ● {showAddress(nt.address)} · {nt.topics.length} topics
     </span>
   ) : (
-    <span className="nt-status warn" title="Start the robot simulator, or run the app and pick a robot in its title bar">
-      ○ Not connected to {nt.address || 'a robot'}
+    <span className="nt-status warn" title="Start the robot simulator, or pick a robot in the Topics tab">
+      ○ Not connected to {nt.address ? showAddress(nt.address) : 'a robot'}
     </span>
+  );
+}
+
+/** The NT4 client takes a team number for the team's robot. */
+const showAddress = (address: string) => (/^\d+$/.test(address) ? `team ${address}` : address);
+
+/** FRC team numbers are positive and (so far) at most five digits. */
+function parseTeam(text: string): number | null {
+  if (!/^\d{1,5}$/.test(text.trim())) return null;
+  const n = Number(text);
+  return n > 0 ? n : null;
+}
+
+/** Picks the robot a previewed component connects to: the simulator, or a team's robot. */
+function RobotPicker() {
+  const robot = useStore(workspace.store, (s) => s.robot);
+  // The team number is applied on Enter or blur, so the client doesn't connect to each partial number.
+  const [draft, setDraft] = useState(robot.team?.toString() ?? '');
+  useEffect(() => setDraft(robot.team?.toString() ?? ''), [robot.team]);
+  const draftTeam = parseTeam(draft);
+  const invalid = draft.trim() !== '' && draftTeam === null;
+  const set = (r: RobotTarget) => workspace.setRobot(r);
+  // Entering a team number switches to that team's robot.
+  const applyTeam = () => {
+    if (draftTeam !== null && draftTeam !== robot.team) set({ mode: 'robot', team: draftTeam });
+  };
+
+  return (
+    <div className="robot-picker">
+      <div className="segmented" role="group" aria-label="Robot to connect to">
+        <button
+          className={robot.mode === 'simulation' ? 'active' : ''}
+          aria-pressed={robot.mode === 'simulation'}
+          onClick={() => set({ ...robot, mode: 'simulation' })}
+          title="The robot simulator on this computer (localhost)"
+        >
+          Simulation
+        </button>
+        <button
+          className={robot.mode === 'robot' ? 'active' : ''}
+          aria-pressed={robot.mode === 'robot'}
+          disabled={robot.team === null}
+          onClick={() => set({ ...robot, mode: 'robot' })}
+          title={robot.team === null ? 'Enter a team number first' : `Team ${robot.team}'s robot`}
+        >
+          Robot
+        </button>
+      </div>
+      <input
+        className={'team-input' + (invalid ? ' invalid' : '')}
+        value={draft}
+        placeholder="Team"
+        inputMode="numeric"
+        maxLength={5}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={applyTeam}
+        onKeyDown={(e) => e.key === 'Enter' && applyTeam()}
+        aria-label="Team number"
+        title="Your team number, to connect to your robot: 10.TE.AM.2, USB or roboRIO-TEAM-FRC.local"
+      />
+    </div>
   );
 }

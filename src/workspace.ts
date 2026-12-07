@@ -70,7 +70,19 @@ export interface WorkspaceState {
   nt?: { connected: boolean; address: string; topics: NtTopic[] };
   /** The topic being dragged from the topics tree, so props it fits can show it. */
   dragTopic?: NtTopic;
+  /** The robot a previewed component connects to, chosen in the Topics tab. */
+  robot: RobotTarget;
 }
+
+/** The simulator on this computer, or a team's robot. */
+export interface RobotTarget {
+  mode: 'simulation' | 'robot';
+  /** Kept when switching to the simulator, so switching back needs no typing. */
+  team: number | null;
+}
+
+/** The address the NT4 client is given: "localhost", or a team number it turns into the robot's addresses. */
+export const robotAddress = (r: RobotTarget) => (r.mode === 'robot' && r.team !== null ? String(r.team) : 'localhost');
 
 /** A NetworkTables topic: its name, its NT4 type, and a short text of its value. */
 export type NtTopic = [key: string, type: string, value: string];
@@ -125,6 +137,7 @@ class Workspace {
     installed: {},
     bindings: {},
     ntAvailable: false,
+    robot: prefs.get<RobotTarget>('robot', { mode: 'simulation', team: null }),
   });
 
   private files = new Map<string, FileContent>();
@@ -350,6 +363,7 @@ class Workspace {
           wrapperPath: this.projectFile(PREVIEW_WRAPPER),
           storePath,
           bindings: this.previewBindings(),
+          address: robotAddress(this.state.robot),
         });
         await this.bundler.write([[HARNESS_PATH, source]]);
       } else if (entry === APP_PATH) {
@@ -436,6 +450,13 @@ class Workspace {
 
   setNt(nt: WorkspaceState['nt']) {
     this.set({ nt });
+  }
+
+  /** Changes the robot a previewed component connects to, without a rebuild. */
+  setRobot(robot: RobotTarget) {
+    if (robot.mode === 'robot' && robot.team === null) return;
+    this.set({ robot });
+    prefs.set('robot', robot);
   }
 
   setDragTopic(dragTopic: NtTopic | undefined) {

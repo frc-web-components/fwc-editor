@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Group, Panel, Separator } from 'react-resizable-panels';
 import { useStore } from '../lib/store';
-import { hasDefaultExport, workspace, type ConsoleLevel } from '../workspace';
+import { hasDefaultExport, robotAddress, workspace, type ConsoleLevel } from '../workspace';
 import type { BuildMessage } from '../bundler/protocol';
 import { componentNameFor } from '../preview/codegen';
 import { PropsPanel } from './PropsPanel';
@@ -29,6 +29,7 @@ export function Preview() {
   const component = useStore(workspace.store, (s) => s.componentPreview);
   const bindings = useStore(workspace.store, (s) => s.bindings);
   const props = useStore(workspace.store, (s) => s.componentProps);
+  const address = useStore(workspace.store, (s) => robotAddress(s.robot));
   const previewable = usePreviewableFile();
 
   useEffect(() => {
@@ -36,7 +37,10 @@ export function Preview() {
       if (e.source !== frame.current?.contentWindow || !e.data?.__fwc) return;
       if (e.data.type === 'console') workspace.log(e.data.level as ConsoleLevel, String(e.data.text));
       else if (e.data.type === 'clear') workspace.clearConsole();
-      else if (e.data.type === 'ready') sendBindings();
+      else if (e.data.type === 'ready') {
+        sendBindings();
+        sendAddress();
+      }
       else if (e.data.type === 'topics') {
         const { connected, address, topics } = e.data;
         workspace.setNt({ connected: !!connected, address: String(address), topics: Array.isArray(topics) ? topics : [] });
@@ -51,6 +55,12 @@ export function Preview() {
     if (workspace.state.componentPreview) frame.current?.contentWindow?.postMessage({ __fwc: 1, type: 'bindings', bindings: workspace.previewBindings() }, '*');
   };
   useEffect(sendBindings, [bindings, props]);
+
+  // The app picks its robot itself, in its title bar.
+  const sendAddress = () => {
+    if (workspace.state.componentPreview) frame.current?.contentWindow?.postMessage({ __fwc: 1, type: 'connect', address: robotAddress(workspace.state.robot) }, '*');
+  };
+  useEffect(sendAddress, [address]);
 
   const popOut = () => {
     const url = URL.createObjectURL(new Blob([doc], { type: 'text/html' }));
