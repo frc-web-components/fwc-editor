@@ -19,6 +19,9 @@ import { extractTree, installedVersions, lockMatches, resolveTree } from './npm/
 import type { Lockfile, PackageJson } from './npm/types';
 import { disposeAllModels, disposeModel, getModel, revealPosition, setNodeModulesTypes, upsertModel } from './editor/monaco';
 import { starterFiles, withStandaloneTooling, withoutStandaloneTooling } from './template';
+import { readComponentProps, type ComponentPropsInfo } from './preview/props';
+import { HARNESS_PATH, harnessEntry } from './preview/harness';
+import { defaultTargetPath, emptyValue, generateComponent, harnessBindings, type Binding, type Bindings, type HarnessBinding } from './preview/codegen';
 
 export type ConsoleLevel = 'log' | 'info' | 'warn' | 'error' | 'debug' | 'system';
 export interface ConsoleEntry {
@@ -54,7 +57,27 @@ export interface WorkspaceState {
   packageJson: PackageJson;
   installed: Record<string, string>;
   notice?: { kind: 'info' | 'error'; text: string };
+  /** The file whose default export the preview shows, instead of the app. */
+  componentPreview?: string;
+  /** Its props, once read; undefined while reading. */
+  componentProps?: ComponentPropsInfo;
+  componentPropsError?: string;
+  /** What each of its props is set to in the props panel. */
+  bindings: Bindings;
+  /** Whether the project has the template's NetworkTables store and hooks, which topic bindings use. */
+  ntAvailable: boolean;
+  /** NetworkTables as the previewed component sees it: [topic, type] pairs. */
+  nt?: { connected: boolean; address: string; topics: [string, string][] };
 }
+
+/** Project files the component preview builds on, without their extension. */
+const NT_STORE = '/src/store/useNt4Store';
+const NT_HOOKS = '/src/store/useNetworktables';
+const PREVIEW_WRAPPER = '/src/preview';
+const SOURCE_EXT = ['.tsx', '.ts', '.jsx', '.js'];
+
+/** Whether a file's source has a default export, so its component can be previewed. */
+export const hasDefaultExport = (source: string) => /\bexport\s+default\b|\bexport\s*\{[^}]*\bas\s+default\b/.test(source);
 
 const PKG = '/package.json';
 const LOCK = '/package-lock.json';
@@ -95,6 +118,8 @@ class Workspace {
     available: [],
     packageJson: {},
     installed: {},
+    bindings: {},
+    ntAvailable: false,
   });
 
   private files = new Map<string, FileContent>();
@@ -105,6 +130,7 @@ class Workspace {
   private registry = new Registry(() => this.state.allowOnline);
   private buildQueued = false;
   private consoleId = 0;
+  private propsRequest = 0;
 
   get state() {
     return this.store.get();
@@ -188,6 +214,11 @@ class Workspace {
       console: [],
       installError: undefined,
       installWarnings: [],
+      componentPreview: undefined,
+      componentProps: undefined,
+      componentPropsError: undefined,
+      bindings: {},
+      nt: undefined,
     });
     await this.install();
   }
@@ -291,7 +322,13 @@ class Workspace {
       this.buildQueued = true;
       return;
     }
-    const entry = findEntry(this.files);
+    if (this.state.componentPreview && !this.files.has(this.state.componentPreview)) {
+      this.set({ componentPreview: undefined, componentProps: undefined, componentPropsError: undefined, bindings: {}, nt: undefined });
+    }
+    const component = this.state.componentPreview;
+    const ntAvailable = !!this.projectFile(NT_STORE) && !!this.projectFile(NT_HOOKS);
+    if (ntAvailable !== this.state.ntAvailable) this.set({ ntAvailable });
+    const entry = component ? HARNESS_PATH : findEntry(this.files);
     if (!entry) {
       this.set({ buildErrors: [{ text: 'No entry point. Add <script type="module" src="/src/main.tsx"> to index.html or create src/main.tsx.' }] });
       return;
@@ -299,6 +336,15 @@ class Workspace {
     this.set({ building: true });
     try {
       await this.bundler.ready;
+      if (component) {
+        const source = harnessEntry({
+          componentPath: component,
+          wrapperPath: this.projectFile(PREVIEW_WRAPPER),
+          storePath: ntAvailable ? this.projectFile(NT_STORE) : undefined,
+          bindings: this.previewBindings(),
+        });
+        await this.bundler.write([[HARNESS_PATH, source]]);
+      }
       const r = await this.bundler.build(entry, 'development');
       const patch: Partial<WorkspaceState> = { buildErrors: r.errors, buildWarnings: r.warnings, buildTimeMs: r.timeMs };
       if (r.ok && r.js) {
@@ -314,10 +360,97 @@ class Workspace {
     } finally {
       this.set({ building: false });
     }
+    // Props are read again after each build, since saving may have changed them.
+    if (component) void this.readProps(component);
     if (this.buildQueued) {
       this.buildQueued = false;
       await this.rebuild();
     }
+  }
+
+  // ---- component preview ----------------------------------------------------
+
+  /** The project file at `base` plus a source extension, if there is one. */
+  private projectFile(base: string): string | undefined {
+    return SOURCE_EXT.map((ext) => base + ext).find((p) => this.files.has(p));
+  }
+
+  private bindingsKey(path: string) {
+    return `bindings:${this.state.projectId}:${path}`;
+  }
+
+  /** Previews the default export of `path`, or the whole app when `path` is undefined. */
+  async previewComponent(path: string | undefined) {
+    if (path === this.state.componentPreview) return;
+    this.set({
+      componentPreview: path,
+      componentProps: undefined,
+      componentPropsError: undefined,
+      bindings: path ? prefs.get<Bindings>(this.bindingsKey(path), {}) : {},
+      nt: undefined,
+    });
+    await this.rebuild();
+  }
+
+  private async readProps(path: string) {
+    const request = ++this.propsRequest;
+    try {
+      const info = await readComponentProps(path);
+      if (request !== this.propsRequest || path !== this.state.componentPreview) return;
+      const first = !this.state.componentProps;
+      this.set({ componentProps: info, componentPropsError: undefined });
+      // Required props start with a value, so the component can render.
+      if (first) for (const p of info.props) if (!p.optional && !this.state.bindings[p.name]) this.setBinding(p.name, { mode: 'value', value: emptyValue(p) });
+    } catch (e) {
+      if (request === this.propsRequest && path === this.state.componentPreview) {
+        this.set({ componentPropsError: `Could not read the props: ${errorMessage(e)}` });
+      }
+    }
+  }
+
+  /** Sets what a prop of the previewed component is bound to; undefined unsets it. */
+  setBinding(name: string, binding: Binding | undefined) {
+    const path = this.state.componentPreview;
+    if (!path) return;
+    const bindings = { ...this.state.bindings };
+    if (binding) bindings[name] = binding;
+    else delete bindings[name];
+    this.set({ bindings });
+    prefs.set(this.bindingsKey(path), bindings);
+  }
+
+  /** The bindings in the form the preview harness reads. */
+  previewBindings(): Record<string, HarnessBinding> {
+    return harnessBindings(this.state.bindings, this.state.componentProps?.props);
+  }
+
+  setNt(nt: WorkspaceState['nt']) {
+    this.set({ nt });
+  }
+
+  /** Where "Save as file" suggests putting the generated component. */
+  suggestedComponentPath(): string | undefined {
+    const path = this.state.componentPreview;
+    return path && defaultTargetPath(path, (p) => this.files.has(p));
+  }
+
+  /** The previewed component with its bindings, as a component to save at `targetPath`. */
+  componentCode(targetPath = this.suggestedComponentPath()): string {
+    const { componentPreview, componentProps, bindings } = this.state;
+    if (!componentPreview || !componentProps || !targetPath) return '';
+    return generateComponent({
+      componentPath: componentPreview,
+      targetPath,
+      props: componentProps.props,
+      bindings,
+      hooksPath: this.projectFile(NT_HOOKS) ?? NT_HOOKS,
+    });
+  }
+
+  async saveComponentCode(rawPath: string) {
+    const path = normalize(rawPath);
+    if (!/\.[jt]sx$/.test(path)) return this.notify('error', 'Give the file a .tsx name');
+    await this.createFile(path, this.componentCode(path));
   }
 
   // ---- packages -------------------------------------------------------------
@@ -501,6 +634,11 @@ class Workspace {
       openTabs,
       activePath: map.get(this.state.activePath ?? '') ?? this.state.activePath,
     });
+    const previewed = map.get(this.state.componentPreview ?? '');
+    if (previewed) {
+      this.set({ componentPreview: previewed });
+      prefs.set(this.bindingsKey(previewed), this.state.bindings);
+    }
     await this.persist();
     await this.bundler.write(writes);
     await this.rebuild();

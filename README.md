@@ -43,6 +43,18 @@ npm run dev     # or: npm run build
 
 `src/template.ts` embeds the folder into the editor at build time. The in-browser copy leaves out tests (`*.test.*`, `*.spec.*`), `vite.config.*`, dotfiles, `package-lock.json` and the `scripts` field. It also drops dependencies the editor's registry can't install, such as vite. Export project adds the scripts, tooling and config back. The remaining dependencies are pinned to the newest version available. When you add a runtime dependency to the template, also add it to `registry.config.json`, or new projects won't get it. Text files are built into the editor's JS. Binary files (images, fonts, audio, video, `.wasm`, `.pdf`) are emitted as separate assets and fetched when a project is created.
 
+## Previewing a component
+
+Any `.tsx` or `.jsx` file with a default export can be shown on its own. Open the file and press **▶ Preview _Name_** above the preview. **Show app** goes back to the whole app.
+
+- The **Props** panel under the preview lists the component's props, read from its TypeScript types: text, numbers, true/false, string unions and lists of those. Set each prop to a fixed **Value** or to a NetworkTables **Topic**. The topic list shows only topics of a matching type, as published to the preview. Props of other types (callbacks, `children`, objects) can only be set in code. Required props start with a value.
+- **Copy code** and **Save as file…** turn the settings into a new component that renders this one, reading topics with `useNTValue`. The new component takes no props, so it can be previewed and used anywhere. Generating is one way: after you edit the new file, the panel doesn't read it back.
+- If the project has `src/preview.tsx`, its default export wraps the component, for example to apply the app's theme. The template's version also adds the title bar that picks the simulator or the robot.
+- Topic bindings use the template's NetworkTables store: `src/store/useNt4Store.ts` (topic values and types for the preview) and `src/store/useNetworktables.tsx` (`useNTValue`, for the generated code). Projects without them can still set fixed values.
+- Prop values and topics are remembered for each file in that browser. Changing them doesn't rebuild. Saving the file rebuilds and reads its props again.
+
+The template's `src/dashboard/NumberCard.tsx` is an example to try it on.
+
 ## Architecture
 
 ```
@@ -58,6 +70,9 @@ src/
     tar.ts               .tgz reader
   editor/monaco.ts       Monaco workers, TS options, node_modules .d.ts -> extra libs
   preview/runtime.ts     console/error forwarding injected into the preview iframe
+  preview/props.ts       reads a component's props through Monaco's TypeScript worker
+  preview/harness.ts     entry point that renders one component with props from the editor
+  preview/codegen.ts     prop bindings -> generated component source
   components/            React UI
 scripts/build-registry.mjs   builds public/registry/ at build time
 ```

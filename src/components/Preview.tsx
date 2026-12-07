@@ -1,11 +1,23 @@
 import { useEffect, useRef } from 'react';
+import { Group, Panel, Separator } from 'react-resizable-panels';
 import { useStore } from '../lib/store';
-import { workspace, type ConsoleLevel } from '../workspace';
+import { hasDefaultExport, workspace, type ConsoleLevel } from '../workspace';
 import type { BuildMessage } from '../bundler/protocol';
+import { componentNameFor } from '../preview/codegen';
+import { PropsPanel } from './PropsPanel';
 
 // No allow-same-origin: user code runs in an opaque origin and cannot reach the
 // editor's IndexedDB/localStorage. fetch and WebSocket still work, using CORS.
 const SANDBOX = 'allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-pointer-lock';
+
+/** The active file, if its default export can be previewed on its own. */
+function usePreviewableFile(): string | undefined {
+  const active = useStore(workspace.store, (s) => s.activePath);
+  useStore(workspace.store, (s) => s.previewKey); // re-check after each build
+  if (!active || !/\.[jt]sx$/.test(active)) return undefined;
+  const content = workspace.fileContent(active);
+  return typeof content === 'string' && hasDefaultExport(content) ? active : undefined;
+}
 
 export function Preview() {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -14,16 +26,31 @@ export function Preview() {
   const errors = useStore(workspace.store, (s) => s.buildErrors);
   const building = useStore(workspace.store, (s) => s.building);
   const installError = useStore(workspace.store, (s) => (s.installing ? undefined : s.installError));
+  const component = useStore(workspace.store, (s) => s.componentPreview);
+  const bindings = useStore(workspace.store, (s) => s.bindings);
+  const props = useStore(workspace.store, (s) => s.componentProps);
+  const previewable = usePreviewableFile();
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frame.current?.contentWindow || !e.data?.__fwc) return;
       if (e.data.type === 'console') workspace.log(e.data.level as ConsoleLevel, String(e.data.text));
       else if (e.data.type === 'clear') workspace.clearConsole();
+      else if (e.data.type === 'ready') sendBindings();
+      else if (e.data.type === 'topics') {
+        const { connected, address, topics } = e.data;
+        workspace.setNt({ connected: !!connected, address: String(address), topics: Array.isArray(topics) ? topics : [] });
+      }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, []);
+
+  // The previewed component gets new props without a rebuild.
+  const sendBindings = () => {
+    if (workspace.state.componentPreview) frame.current?.contentWindow?.postMessage({ __fwc: 1, type: 'bindings', bindings: workspace.previewBindings() }, '*');
+  };
+  useEffect(sendBindings, [bindings, props]);
 
   const popOut = () => {
     const url = URL.createObjectURL(new Blob([doc], { type: 'text/html' }));
@@ -31,19 +58,50 @@ export function Preview() {
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };
 
+  const body = (
+    <div className="preview-body">
+      {doc && <iframe key={key} ref={frame} title="Preview" sandbox={SANDBOX} srcDoc={doc} />}
+      {(errors.length > 0 || installError) && <BuildErrors errors={errors} installError={installError} />}
+    </div>
+  );
+
   return (
     <div className="preview">
       <div className="panel-toolbar">
         <span className="panel-title">Preview</span>
+        {component && (
+          <span className="preview-target" title={component}>
+            {componentNameFor(component)}
+          </span>
+        )}
         {building && <span className="muted small">building…</span>}
         <span className="spacer" />
+        {previewable && previewable !== component && (
+          <button onClick={() => void workspace.previewComponent(previewable)} title={`Show only the component in ${previewable}, and set its props`}>
+            ▶ Preview {componentNameFor(previewable)}
+          </button>
+        )}
+        {component && (
+          <button onClick={() => void workspace.previewComponent(undefined)} title="Show the whole app">
+            Show app
+          </button>
+        )}
         <button onClick={() => void workspace.rebuild()} title="Rebuild and reload">⟳ Reload</button>
         <button onClick={popOut} disabled={!doc} title="Open in a new tab">↗</button>
       </div>
-      <div className="preview-body">
-        {doc && <iframe key={key} ref={frame} title="Preview" sandbox={SANDBOX} srcDoc={doc} />}
-        {(errors.length > 0 || installError) && <BuildErrors errors={errors} installError={installError} />}
-      </div>
+      {component ? (
+        <Group orientation="vertical" className="preview-split">
+          <Panel id="preview-frame" defaultSize="55%" minSize={80}>
+            {body}
+          </Panel>
+          <Separator className="separator horizontal" />
+          <Panel id="preview-props" defaultSize="45%" minSize={80}>
+            <PropsPanel />
+          </Panel>
+        </Group>
+      ) : (
+        body
+      )}
     </div>
   );
 }

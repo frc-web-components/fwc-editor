@@ -514,6 +514,113 @@ pre {
   color: #ddd;
 }
 
+/* component preview */
+.preview-target {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.preview-split {
+  flex: 1;
+  min-height: 0;
+}
+.preview-split .preview-body {
+  height: 100%;
+}
+.props-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--bg);
+}
+.props-panel .panel-title {
+  margin-right: 0;
+}
+.nt-status {
+  font-size: 12px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nt-status.ok {
+  color: var(--ok);
+}
+.nt-status.warn {
+  color: var(--warn);
+}
+.props-scroll {
+  flex: 1;
+  overflow: auto;
+  padding: 4px 8px 12px;
+}
+.props-message {
+  margin: 8px 0;
+}
+.props-message code {
+  color: var(--text);
+}
+.props-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.props-table th,
+.props-table td {
+  padding: 5px 4px;
+  border-bottom: 1px solid #2a2a2a;
+  vertical-align: top;
+  text-align: left;
+}
+.props-table th {
+  font-weight: normal;
+  width: 35%;
+  word-break: break-word;
+}
+.prop-name {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+}
+.prop-required {
+  color: var(--error);
+  margin-left: 2px;
+}
+.prop-type,
+.prop-hint {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.prop-hint {
+  margin-top: 3px;
+  color: var(--warn);
+}
+.props-table select,
+.props-table input:not([type='checkbox']) {
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 2px 4px;
+}
+.prop-input input:not([type='checkbox']),
+.prop-input select {
+  width: 100%;
+}
+.props-code {
+  margin-top: 10px;
+}
+.props-code summary {
+  cursor: pointer;
+  color: var(--text-dim);
+}
+.props-code pre {
+  margin: 6px 0 0;
+  padding: 8px;
+  overflow: auto;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  font: 12px/1.45 ui-monospace, 'Cascadia Code', Consolas, monospace;
+  user-select: text;
+}
+
 /* console */
 .console-scroll {
   flex: 1;

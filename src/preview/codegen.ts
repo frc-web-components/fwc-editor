@@ -1,0 +1,188 @@
+// Bindings from a previewed component's props to fixed values or NetworkTables topics,
+// and the React code they turn into. The generated component takes no props, so it
+// can itself be previewed and used in other components.
+import { basename, dirname } from '../lib/path';
+import type { PropInfo, PropKind } from './props';
+
+export type Binding = { mode: 'value'; value: unknown } | { mode: 'topic'; topic: string };
+export type Bindings = Record<string, Binding>;
+
+/** What the preview harness receives for one prop. */
+export type HarnessBinding = { value: unknown } | { topic: string; fallback: unknown };
+
+// NetworkTables (NT4) topic types, and the prop kinds that can show them.
+const NT_KINDS: Record<string, PropKind[]> = {
+  boolean: ['boolean'],
+  double: ['number'],
+  float: ['number'],
+  int: ['number'],
+  string: ['string', 'enum'],
+  'boolean[]': ['boolean[]'],
+  'double[]': ['number[]'],
+  'float[]': ['number[]'],
+  'int[]': ['number[]'],
+  'string[]': ['string[]'],
+};
+
+export const topicFits = (kind: PropKind, ntType: string) => NT_KINDS[ntType]?.includes(kind) ?? false;
+
+/** The value shown until a topic has one, also the default in generated code. */
+export function emptyValue(p: PropInfo): unknown {
+  switch (p.kind) {
+    case 'number':
+      return 0;
+    case 'boolean':
+      return false;
+    case 'string':
+      return '';
+    case 'enum':
+      return p.options?.[0] ?? '';
+    default:
+      return [];
+  }
+}
+
+const isComplete = (b: Binding | undefined): b is Binding =>
+  !!b && (b.mode === 'value' ? b.value !== undefined : b.topic.trim() !== '');
+
+/**
+ * The bindings to send to the preview harness. Until the props have been read, every
+ * binding is sent, without fallbacks; after that, only bindings of props the component has.
+ */
+export function harnessBindings(bindings: Bindings, props?: PropInfo[]): Record<string, HarnessBinding> {
+  const out: Record<string, HarnessBinding> = {};
+  for (const [name, b] of Object.entries(bindings)) {
+    if (!isComplete(b)) continue;
+    const prop = props?.find((p) => p.name === name);
+    if (props && !prop) continue;
+    out[name] = b.mode === 'value' ? { value: b.value } : { topic: b.topic.trim(), fallback: prop ? emptyValue(prop) : undefined };
+  }
+  return out;
+}
+
+// ---- names and paths --------------------------------------------------------
+
+const RESERVED = new Set(
+  'break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof let new null return super switch this throw true try typeof var void while with yield await implements interface package private protected public static'.split(
+    ' ',
+  ),
+);
+
+const words = (s: string) => s.split(/[^A-Za-z0-9]+/).filter(Boolean);
+const upperFirst = (w: string) => w[0].toUpperCase() + w.slice(1);
+
+function pascalCase(s: string): string {
+  const name = words(s).map(upperFirst).join('');
+  return /^[A-Za-z]/.test(name) ? name : 'Component' + name;
+}
+
+/** The component name for a file: its name, or its folder's for index files. */
+export function componentNameFor(path: string): string {
+  const base = basename(path).replace(/\.[^.]+$/, '');
+  return pascalCase(base === 'index' ? basename(dirname(path)) : base);
+}
+
+/** An import specifier for `to`, from a file at `from`, without the extension. */
+export function relativeImport(from: string, to: string): string {
+  const fromDir = dirname(from).split('/').filter(Boolean);
+  const target = to.replace(/\.[cm]?[jt]sx?$/, '').split('/').filter(Boolean);
+  let i = 0;
+  while (i < fromDir.length && i < target.length - 1 && fromDir[i] === target[i]) i++;
+  const up = fromDir.length - i;
+  return (up ? '../'.repeat(up) : './') + target.slice(i).join('/');
+}
+
+/** Where "Save as file" suggests putting the generated component. */
+export function defaultTargetPath(componentPath: string, exists: (path: string) => boolean): string {
+  const dir = dirname(componentPath);
+  const base = `${dir === '/' ? '' : dir}/${componentNameFor(componentPath)}Live`;
+  let path = `${base}.tsx`;
+  for (let n = 2; exists(path); n++) path = `${base}${n}.tsx`;
+  return path;
+}
+
+// ---- code -------------------------------------------------------------------
+
+const quote = (s: string) =>
+  "'" + s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\r/g, '\\r') + "'";
+
+function literal(v: unknown): string {
+  if (typeof v === 'string') return quote(v);
+  if (Array.isArray(v)) return `[${v.map(literal).join(', ')}]`;
+  return String(v);
+}
+
+/** The prop's value type, written for `useNTValue<...>`. */
+function typeOf(p: PropInfo): string {
+  return p.kind === 'enum' ? (p.options ?? []).map(quote).join(' | ') : p.kind;
+}
+
+/** A variable name for a topic's value, from the topic's last path segment. */
+function variableFor(topic: string, prop: string, used: Set<string>): string {
+  const segment = topic.split('/').filter(Boolean).pop() ?? '';
+  let name = words(segment).map((w, i) => (i ? upperFirst(w) : w[0].toLowerCase() + w.slice(1))).join('');
+  if (!/^[A-Za-z]/.test(name)) name = words(prop).map((w, i) => (i ? upperFirst(w) : w)).join('') || 'value';
+  if (RESERVED.has(name)) name += 'Value';
+  let unique = name;
+  for (let n = 2; used.has(unique); n++) unique = name + n;
+  used.add(unique);
+  return unique;
+}
+
+function attribute(p: PropInfo, b: Binding, variable?: string): string {
+  if (b.mode === 'topic') return p.kind.endsWith('[]') ? `${p.name}={[...${variable}]}` : `${p.name}={${variable}}`;
+  const v = b.value;
+  if (typeof v === 'string') return /["&\\\n\r{}<>]/.test(v) ? `${p.name}={${quote(v)}}` : `${p.name}="${v}"`;
+  if (v === true) return p.name;
+  return `${p.name}={${literal(v)}}`;
+}
+
+export interface CodeOptions {
+  /** The previewed component's file. */
+  componentPath: string;
+  /** Where the generated file will be; imports are relative to it. */
+  targetPath: string;
+  props: PropInfo[];
+  bindings: Bindings;
+  /** The project file that exports `useNTValue`. */
+  hooksPath: string;
+}
+
+/** A component that renders the previewed one with its bindings, as TSX source. */
+export function generateComponent(o: CodeOptions): string {
+  const name = componentNameFor(o.targetPath);
+  let imported = componentNameFor(o.componentPath);
+  if (imported === name) imported += 'Base';
+
+  const bound = o.props.flatMap((p) => (isComplete(o.bindings[p.name]) ? [{ p, b: o.bindings[p.name] }] : []));
+  const used = new Set([name, imported, 'useNTValue']);
+  const variables = new Map<string, string>(); // `${topic} ${type}` -> variable
+  const hooks: string[] = [];
+  const attrs = bound.map(({ p, b }) => {
+    if (b.mode !== 'topic') return attribute(p, b);
+    const topic = b.topic.trim();
+    const key = `${topic} ${typeOf(p)}`;
+    let variable = variables.get(key);
+    if (!variable) {
+      variable = variableFor(topic, p.name, used);
+      variables.set(key, variable);
+      hooks.push(`  const [${variable} = ${literal(emptyValue(p))}] = useNTValue<${typeOf(p)}>(${quote(topic)});`);
+    }
+    return attribute(p, b, variable);
+  });
+
+  const oneLine = `<${imported}${attrs.map((a) => ' ' + a).join('')} />`;
+  const jsx =
+    oneLine.length <= 80
+      ? [`  return ${oneLine};`]
+      : ['  return (', `    <${imported}`, ...attrs.map((a) => `      ${a}`), '    />', '  );'];
+
+  const lines: string[] = [];
+  if (hooks.length) lines.push(`import { useNTValue } from ${quote(relativeImport(o.targetPath, o.hooksPath))};`);
+  lines.push(`import ${imported} from ${quote(relativeImport(o.targetPath, o.componentPath))};`, '');
+  lines.push(`/** ${imported}${hooks.length ? ' showing values from NetworkTables' : ' with its props set'}. */`);
+  lines.push(`export default function ${name}() {`);
+  if (hooks.length) lines.push(...hooks, '');
+  lines.push(...jsx, '}', '');
+  return lines.join('\n');
+}

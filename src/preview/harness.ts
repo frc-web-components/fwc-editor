@@ -1,0 +1,168 @@
+// The entry point built instead of the app when one file's component is previewed.
+// It renders the file's default export, inside the project's src/preview.tsx wrapper
+// if there is one, with props from the editor's props panel:
+//
+//   editor ──{ type: 'bindings' }──▶ harness: props are fixed values or topic names
+//   editor ◀──{ type: 'ready' }───── harness: asks for the current bindings
+//   editor ◀──{ type: 'topics' }──── harness: the NetworkTables topics the project's store sees
+//
+// Bindings change without a rebuild. Topic values come from the project's own
+// NetworkTables store (the template's src/store/useNt4Store.ts), the same one
+// `useNTValue` reads in the generated code.
+import type { HarnessBinding } from './codegen';
+
+export const HARNESS_PATH = '/__fwc__/preview-entry.ts';
+
+interface TopicState {
+  value: unknown;
+  type: string;
+}
+interface NtState {
+  topics: Record<string, TopicState>;
+  isConnected?: boolean;
+  address?: string;
+}
+/** The parts of a zustand store hook the harness uses. */
+interface NtStore {
+  <U>(select: (s: NtState) => U): U;
+  getState(): NtState;
+  subscribe(listener: () => void): () => void;
+}
+
+interface HarnessDeps {
+  React: typeof import('react');
+  createRoot: typeof import('react-dom/client').createRoot;
+  target: { default?: unknown };
+  Wrapper?: unknown;
+  store?: unknown;
+  bindings: Record<string, HarnessBinding>;
+  path: string;
+}
+
+// Runs in the preview iframe, from its source text, so it may only use its arguments
+// and browser globals. No JSX: it isn't compiled for the project's React.
+function harness(deps: HarnessDeps) {
+  const React = deps.React;
+  const h = React.createElement;
+  const send = (type: string, data: Record<string, unknown>) => parent.postMessage({ __fwc: 1, type, ...data }, '*');
+
+  let bindings = deps.bindings;
+  const listeners = new Set<() => void>();
+  addEventListener('message', (e: MessageEvent) => {
+    if (e.source !== parent || e.data?.__fwc !== 1 || e.data.type !== 'bindings') return;
+    bindings = e.data.bindings;
+    for (const l of listeners) l();
+  });
+  const subscribe = (l: () => void) => {
+    listeners.add(l);
+    return () => void listeners.delete(l);
+  };
+
+  const raw = deps.store as NtStore | undefined;
+  const store = typeof raw === 'function' && typeof raw.getState === 'function' ? raw : undefined;
+  const noTopics: Record<string, TopicState> = {};
+  const useTopics = store ? () => store((s) => s.topics) : () => noTopics;
+
+  // Tells the editor which topics exist, at most a few times a second.
+  if (store) {
+    let last = '';
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const report = () => {
+      timer = undefined;
+      const s = store.getState();
+      const topics = Object.keys(s.topics)
+        .sort()
+        .map((key) => [key, s.topics[key].type]);
+      const message = { connected: !!s.isConnected, address: String(s.address ?? ''), topics };
+      const text = JSON.stringify(message);
+      if (text !== last) {
+        last = text;
+        send('topics', message);
+      }
+    };
+    store.subscribe(() => {
+      if (timer === undefined) timer = setTimeout(report, 300);
+    });
+    report();
+  }
+
+  const box = { padding: 16, margin: 0, font: '13px/1.45 ui-monospace, Consolas, monospace', whiteSpace: 'pre-wrap' as const };
+
+  interface BoundaryProps {
+    resetKey: string;
+    children?: import('react').ReactNode;
+  }
+  interface BoundaryState {
+    error?: unknown;
+    resetKey: string;
+  }
+  // Shows a render error in place of the component, until the bindings change.
+  class Boundary extends React.Component<BoundaryProps, BoundaryState> {
+    constructor(props: BoundaryProps) {
+      super(props);
+      this.state = { resetKey: props.resetKey };
+    }
+    static getDerivedStateFromError(error: unknown) {
+      return { error };
+    }
+    static getDerivedStateFromProps(props: BoundaryProps, state: BoundaryState) {
+      return props.resetKey !== state.resetKey ? { error: undefined, resetKey: props.resetKey } : null;
+    }
+    render() {
+      const e = this.state.error;
+      if (e === undefined) return this.props.children;
+      return h('pre', { style: { ...box, color: '#b00020' } }, e instanceof Error ? e.stack || e.message : String(e));
+    }
+  }
+
+  const Target = deps.target.default as import('react').ComponentType<Record<string, unknown>> | undefined;
+  const isComponent = typeof Target === 'function' || (typeof Target === 'object' && Target !== null && '$$typeof' in Target);
+
+  function Live() {
+    const current = React.useSyncExternalStore(subscribe, () => bindings);
+    const topics = useTopics();
+    const props: Record<string, unknown> = {};
+    for (const [name, b] of Object.entries(current)) {
+      if ('topic' in b) {
+        const v = topics[b.topic]?.value;
+        props[name] = v === undefined ? b.fallback : Array.isArray(v) ? v.slice() : v;
+      } else props[name] = b.value;
+    }
+    if (!isComponent) return h('pre', { style: box }, `The default export of ${deps.path} is not a React component.`);
+    return h(Boundary, { resetKey: JSON.stringify(current) }, h(Target!, props));
+  }
+
+  const Wrapper = deps.Wrapper as import('react').ComponentType<{ children?: import('react').ReactNode }> | undefined;
+  let root = document.getElementById('root');
+  if (!root) {
+    root = document.createElement('div');
+    document.body.append(root);
+  }
+  deps
+    .createRoot(root)
+    .render(h(React.StrictMode, null, h(Boundary, { resetKey: '' }, Wrapper ? h(Wrapper, null, h(Live)) : h(Live))));
+  send('ready', {});
+}
+
+export interface HarnessOptions {
+  componentPath: string;
+  /** The project's src/preview.tsx, whose default export wraps the component. */
+  wrapperPath?: string;
+  /** The project's NetworkTables store (src/store/useNt4Store.ts). */
+  storePath?: string;
+  bindings: Record<string, HarnessBinding>;
+}
+
+export function harnessEntry(o: HarnessOptions): string {
+  const q = JSON.stringify;
+  return [
+    `import * as React from 'react';`,
+    `import { createRoot } from 'react-dom/client';`,
+    `import * as target from ${q(o.componentPath)};`,
+    o.wrapperPath ? `import Wrapper from ${q(o.wrapperPath)};` : `const Wrapper = undefined;`,
+    o.storePath ? `import store from ${q(o.storePath)};` : `const store = undefined;`,
+    '',
+    `(${harness.toString()})({ React, createRoot, target, Wrapper, store, bindings: ${q(o.bindings)}, path: ${q(o.componentPath)} });`,
+    '',
+  ].join('\n');
+}
