@@ -316,11 +316,26 @@ pre {
 .tree-row:hover .tree-actions {
   display: flex;
 }
-.tree-actions button {
-  padding: 0 4px;
+.tree-actions button,
+.tree-row .tree-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
   background: none;
   border: none;
-  font-size: 12px;
+  font-size: 14px;
+  color: var(--text-dim);
+}
+.tree-actions button:hover:not(:disabled),
+.tree-row .tree-preview:hover:not(:disabled) {
+  background: #3a3d41;
+  color: var(--text);
+}
+.tree-actions button.danger:hover {
+  color: var(--error);
 }
 
 /* packages */
@@ -791,19 +806,12 @@ pre {
 
 /* component preview buttons and menu */
 .tree-row .tree-preview {
-  padding: 0 4px;
-  background: none;
-  border: none;
-  font-size: 10px;
-  color: var(--text-dim);
+  font-size: 12px;
   opacity: 0.6;
 }
 .tree-row:hover .tree-preview,
 .tree-row .tree-preview[aria-expanded='true'] {
   opacity: 1;
-}
-.tree-row .tree-preview:hover {
-  color: #fff;
 }
 .tree-row .tree-preview.on {
   color: var(--ok);

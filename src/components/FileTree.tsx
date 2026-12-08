@@ -3,6 +3,7 @@ import { useStore } from '../lib/store';
 import { dirname } from '../lib/path';
 import { workspace } from '../workspace';
 import { PreviewButton } from './PreviewButton';
+import { PencilIcon, PlayIcon, TrashIcon } from './icons';
 
 interface TreeNode {
   name: string;
@@ -93,15 +94,20 @@ export function FileTree() {
           >
             <span className="tree-icon">{isDir ? (open ? '▾' : '▸') : ''}</span>
             <span className={'tree-name' + (dirty.includes(n.path) ? ' dirty' : '')}>{n.name}</span>
+            {/* The actions show on hover, left of the preview button, so it doesn't move. */}
+            <span className="tree-actions">
+              <button title="Rename / move" onClick={(e) => (e.stopPropagation(), rename(n.path))}>
+                <PencilIcon />
+              </button>
+              <button className="danger" title="Delete" onClick={(e) => (e.stopPropagation(), remove(n.path, isDir))}>
+                <TrashIcon />
+              </button>
+            </span>
             {!isDir && workspace.componentsIn(n.path).length > 0 && (
               <PreviewButton path={n.path} className={'tree-preview' + (previewed === n.path ? ' on' : '')} title="Preview a component in this file">
-                ▶
+                <PlayIcon />
               </PreviewButton>
             )}
-            <span className="tree-actions">
-              <button title="Rename / move" onClick={(e) => (e.stopPropagation(), rename(n.path))}>✎</button>
-              <button title="Delete" onClick={(e) => (e.stopPropagation(), remove(n.path, isDir))}>🗑</button>
-            </span>
           </div>
           {open && render(n, depth + 1)}
         </div>
