@@ -96,6 +96,20 @@ export function setNodeModulesTypes(files: Map<string, Uint8Array>) {
   ts.javascriptDefaults.setExtraLibs(libs);
 }
 
+/**
+ * Lets Go to Definition, Ctrl+click and the references list open other files. On its
+ * own, the standalone editor only follows them within the file it shows. `open`
+ * returns whether it could open the file.
+ */
+export function registerFileOpener(open: (path: string, line?: number, column?: number) => boolean): monaco.IDisposable {
+  return monaco.editor.registerEditorOpener({
+    openCodeEditor(_source, resource, at) {
+      if (!at) return open(resource.path);
+      return 'startLineNumber' in at ? open(resource.path, at.startLineNumber, at.startColumn) : open(resource.path, at.lineNumber, at.column);
+    },
+  });
+}
+
 // ---- The single editor instance, so other modules can jump to a location ----
 
 let activeEditor: monaco.editor.IStandaloneCodeEditor | undefined;

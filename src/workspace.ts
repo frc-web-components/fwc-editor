@@ -308,12 +308,17 @@ class Workspace {
 
   // ---- tabs -----------------------------------------------------------------
 
-  openFile(path: string, line?: number, column?: number) {
-    if (!this.files.has(path)) return;
+  /**
+   * Opens a project file, or a file in node_modules that the editor has loaded, such as
+   * the .d.ts of a definition, read-only. Returns whether it could.
+   */
+  openFile(path: string, line?: number, column?: number): boolean {
+    if (!this.files.has(path) && !(isNodeModules(path) && getModel(path))) return false;
     const openTabs = this.state.openTabs.includes(path) ? this.state.openTabs : [...this.state.openTabs, path];
     this.set({ openTabs, activePath: path });
     prefs.set(`tabs:${this.state.projectId}`, openTabs);
     if (line) setTimeout(() => revealPosition(line, column), 0);
+    return true;
   }
 
   closeTab(path: string) {
@@ -327,6 +332,8 @@ class Workspace {
     const activePath = this.state.activePath === path ? openTabs[Math.min(i, openTabs.length - 1)] : this.state.activePath;
     this.set({ openTabs, activePath });
     prefs.set(`tabs:${this.state.projectId}`, openTabs);
+    // A node_modules file's model is a copy TypeScript also reads; it's made again when needed.
+    if (isNodeModules(path)) disposeModel(path);
   }
 
   // ---- save / build ---------------------------------------------------------

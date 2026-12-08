@@ -2,7 +2,7 @@
 
 A browser-based React + TypeScript editor that runs as a static site served over **plain HTTP** with **no backend** and **no internet access**.
 
-- Monaco editor with TypeScript IntelliSense; types come from the installed packages.
+- Monaco editor with TypeScript IntelliSense; types come from the installed packages. Go to Definition (F12 or Ctrl+click) opens the file it leads to, and a package's types open read-only.
 - Ctrl+S saves, rebuilds with esbuild-wasm, and reloads the preview beside the editor.
 - An npm package manager in the browser. It installs from an offline registry bundled into the site, from `.tgz` files you import, and, if you turn it on, from registry.npmjs.org.
 - **Download site** gives a zip with `index.html` and its static assets. The page works from any web server and also opens from `file://`.

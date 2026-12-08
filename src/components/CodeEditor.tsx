@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { monaco, getModel, setActiveEditor } from '../editor/monaco';
+import { monaco, getModel, registerFileOpener, setActiveEditor } from '../editor/monaco';
 import { handleDrops } from '../editor/drop';
 import { registerPreviewLenses } from '../editor/codelens';
 import { useStore } from '../lib/store';
-import { basename, extname } from '../lib/path';
+import { basename, extname, isNodeModules } from '../lib/path';
 import { workspace } from '../workspace';
 
 const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.ico', '.bmp']);
@@ -34,6 +34,7 @@ export function CodeEditor() {
     });
     const drops = handleDrops(ed);
     const lenses = registerPreviewLenses();
+    const opener = registerFileOpener((path, line, column) => workspace.openFile(path, line, column));
     ed.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => void workspace.save());
     editor.current = ed;
     setActiveEditor(ed);
@@ -41,6 +42,7 @@ export function CodeEditor() {
       setActiveEditor(undefined);
       drops.dispose();
       lenses.dispose();
+      opener.dispose();
       ed.dispose();
     };
   }, []);
@@ -51,6 +53,7 @@ export function CodeEditor() {
     if (current.current && ed.getModel()) viewStates.current.set(current.current, ed.saveViewState());
     const model = activePath ? getModel(activePath) : null;
     ed.setModel(model);
+    ed.updateOptions({ readOnly: !!activePath && isNodeModules(activePath) });
     current.current = activePath;
     const vs = activePath && viewStates.current.get(activePath);
     if (vs) ed.restoreViewState(vs);
@@ -73,7 +76,8 @@ export function CodeEditor() {
 
   return (
     <div className="editor-host">
-      <div ref={host} className="monaco" style={{ visibility: activePath && !isBinary ? 'visible' : 'hidden' }} />
+      {/* monaco-component: Monaco's theme colors apply to it, and so to the context menu it puts in here. */}
+      <div ref={host} className="monaco monaco-component" style={{ visibility: activePath && !isBinary ? 'visible' : 'hidden' }} />
       {!activePath && <div className="editor-empty">Open a file from the sidebar</div>}
       {isBinary && (
         <div className="editor-empty">
