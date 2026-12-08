@@ -397,6 +397,18 @@ pre {
   padding: 6px 0;
   border-bottom: 1px solid #2f2f2f;
 }
+.pkg-row .pkg-preview {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  max-height: 24px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.pkg-row .pkg-preview:hover:not(:disabled),
+.pkg-row .pkg-preview[aria-expanded='true'] {
+  color: var(--ok);
+}
 .pkg-main {
   flex: 1;
   min-width: 0;
@@ -859,6 +871,14 @@ pre {
   border: 1px solid var(--border);
   border-radius: 4px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+.menu-items {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.menu input.menu-filter {
+  margin: 0 6px 4px;
 }
 .menu-title,
 .menu-empty {

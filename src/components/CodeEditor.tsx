@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { monaco, getModel, registerFileOpener, setActiveEditor } from '../editor/monaco';
 import { handleDrops } from '../editor/drop';
 import { registerPreviewLenses } from '../editor/codelens';
+import { registerPreviewAction } from '../editor/previewAction';
 import { useStore } from '../lib/store';
 import { basename, extname, isNodeModules } from '../lib/path';
 import { workspace } from '../workspace';
@@ -35,6 +36,7 @@ export function CodeEditor() {
     const drops = handleDrops(ed);
     const lenses = registerPreviewLenses();
     const opener = registerFileOpener((path, line, column) => workspace.openFile(path, line, column));
+    const previewAction = registerPreviewAction(ed);
     ed.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => void workspace.save());
     editor.current = ed;
     setActiveEditor(ed);
@@ -43,6 +45,7 @@ export function CodeEditor() {
       drops.dispose();
       lenses.dispose();
       opener.dispose();
+      previewAction.dispose();
       ed.dispose();
     };
   }, []);

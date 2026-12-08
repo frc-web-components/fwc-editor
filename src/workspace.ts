@@ -19,9 +19,9 @@ import { extractTree, installedVersions, lockMatches, resolveTree } from './npm/
 import type { Lockfile, PackageJson } from './npm/types';
 import { disposeAllModels, disposeModel, getModel, revealPosition, setNodeModulesTypes, upsertModel } from './editor/monaco';
 import { starterFiles, withStandaloneTooling, withoutStandaloneTooling } from './template';
-import { readComponentProps, type ComponentPropsInfo } from './preview/props';
+import { findComponentExports, readComponentProps, type ComponentPropsInfo } from './preview/props';
 import { APP_PATH, HARNESS_PATH, appEntry, harnessEntry } from './preview/harness';
-import { canHoldComponents, componentLabel, findComponents, type FoundComponent } from './preview/components';
+import { canHoldComponents, componentLabel, findComponents, findImports, isComponentName, isPackagePath, type FoundComponent } from './preview/components';
 import { defaultTargetPath, emptyValue, generateComponent, harnessBindings, type Binding, type Bindings, type HarnessBinding } from './preview/codegen';
 
 export type ConsoleLevel = 'log' | 'info' | 'warn' | 'error' | 'debug' | 'system';
@@ -73,6 +73,8 @@ export interface WorkspaceState {
   dragTopic?: NtTopic;
   /** The robot a previewed component connects to, chosen in the Topics tab. */
   robot: RobotTarget;
+  /** The components of the packages looked at so far: their names, or why they couldn't be listed. Empty while looking. */
+  packageComponents: Record<string, { names?: string[]; error?: string }>;
 }
 
 /** The simulator on this computer, or a team's robot. */
@@ -85,7 +87,10 @@ export interface RobotTarget {
 /** The address the NT4 client is given: "localhost", or a team number it turns into the robot's addresses. */
 export const robotAddress = (r: RobotTarget) => (r.mode === 'robot' && r.team !== null ? String(r.team) : 'localhost');
 
-/** A component to preview: its file, and its name there ('default' for an unnamed default export). */
+/**
+ * A component to preview: its file and its name there ('default' for an unnamed default
+ * export), or a package such as '@mui/material' and the name it exports it as.
+ */
 export interface PreviewTarget {
   path: string;
   name: string;
@@ -149,6 +154,7 @@ class Workspace {
     bindings: {},
     ntAvailable: false,
     robot: prefs.get<RobotTarget>('robot', { mode: 'simulation', team: null }),
+    packageComponents: {},
   });
 
   private files = new Map<string, FileContent>();
@@ -360,12 +366,15 @@ class Workspace {
       this.buildQueued = true;
       return;
     }
-    if (this.state.componentPreview && !this.files.has(this.state.componentPreview.path)) {
+    const previewed = this.state.componentPreview;
+    if (previewed && !isPackagePath(previewed.path) && !this.files.has(previewed.path)) {
       this.set({ componentPreview: undefined, componentProps: undefined, componentPropsError: undefined, bindings: {}, nt: undefined });
     }
     const component = this.state.componentPreview;
     let found: FoundComponent | undefined;
-    if (component) {
+    // A package's component is imported by the name it's exported as; the build says if there's none.
+    if (component && isPackagePath(component.path)) found = this.found(component);
+    else if (component) {
       // Built from the saved file, like the rest of the preview.
       const saved = asText(this.files.get(component.path)!);
       found = findComponents(saved).find((c) => c.name === component.name);
@@ -455,8 +464,9 @@ class Workspace {
     return this.found(t)?.exportName === 'default';
   }
 
-  /** The components a file declares, as the editor shows it now, saved or not. */
+  /** The components a file declares, as the editor shows it now, saved or not, or those a package exports, once looked up. */
   componentsIn(path: string): FoundComponent[] {
+    if (isPackagePath(path)) return (this.state.packageComponents[path]?.names ?? []).map((name) => ({ name, exportName: name, line: 0 }));
     const content = this.files.get(path);
     if (!canHoldComponents(path) || content === undefined) return [];
     return findComponents(getModel(path)?.getValue() ?? asText(content));
@@ -464,7 +474,59 @@ class Workspace {
 
   /** The component as the file in the editor declares it now. */
   found(t: PreviewTarget): FoundComponent | undefined {
+    if (isPackagePath(t.path)) return { name: t.name, exportName: t.name, line: 0 };
     return this.componentsIn(t.path).find((c) => c.name === t.name);
+  }
+
+  /** Whether an installed package can export React components: React itself, or a package that depends on it. */
+  mayHaveComponents(name: string): boolean {
+    if (name === 'react') return true;
+    const data = this.nodeModules.get(`/node_modules/${name}/package.json`);
+    if (!data) return false;
+    try {
+      const pkg = JSON.parse(decoder.decode(data)) as { dependencies?: Record<string, string>; peerDependencies?: Record<string, string> };
+      return !!(pkg.dependencies?.react ?? pkg.peerDependencies?.react);
+    } catch {
+      return false;
+    }
+  }
+
+  /** Looks up the components a package exports, for componentsIn, once per install. */
+  async loadPackageComponents(specifier: string) {
+    if (this.state.packageComponents[specifier]) return;
+    const set = (v: { names?: string[]; error?: string }) => this.set({ packageComponents: { ...this.state.packageComponents, [specifier]: v } });
+    set({});
+    try {
+      const names = await findComponentExports(specifier);
+      set(names.length ? { names } : { error: `Found no components in ${specifier}. Components are read from a package's types, so a package without them has none.` });
+    } catch (e) {
+      set({ error: errorMessage(e) });
+    }
+  }
+
+  /**
+   * The component that `name` stands for in a file: one declared there, or one imported
+   * from another file or from a package.
+   */
+  componentNamed(path: string, name: string): PreviewTarget | undefined {
+    if (!isComponentName(name)) return undefined;
+    const content = this.files.get(path);
+    if (content === undefined) return undefined;
+    const source = getModel(path)?.getValue() ?? asText(content);
+    if (canHoldComponents(path) && findComponents(source).some((c) => c.name === name)) return { path, name };
+    const imported = findImports(source).find((i) => i.local === name);
+    if (!imported) return undefined;
+    if (!/^[./]/.test(imported.from)) return { path: imported.from, name: imported.imported };
+    const file = this.resolveImport(path, imported.from);
+    const c = file && this.componentsIn(file).find((c) => c.exportName === imported.imported);
+    return file && c ? { path: file, name: c.name } : undefined;
+  }
+
+  /** The project file a relative import in `from` refers to. */
+  private resolveImport(from: string, specifier: string): string | undefined {
+    const base = normalize((specifier.startsWith('/') ? '' : dirname(from) + '/') + specifier);
+    const candidates = [base, ...SOURCE_EXT.map((ext) => base + ext), ...SOURCE_EXT.map((ext) => `${base}/index${ext}`)];
+    return candidates.find((p) => this.files.has(p) && canHoldComponents(p));
   }
 
   /** Previews a component, or the whole app when `target` is undefined. */
@@ -538,7 +600,8 @@ class Workspace {
   /** Where "Save as file" suggests putting the generated component. */
   suggestedComponentPath(): string | undefined {
     const t = this.state.componentPreview;
-    return t && defaultTargetPath(t.path, componentLabel(t.path, t.name), (p) => this.files.has(p));
+    // A package's component is wrapped in a file in src.
+    return t && defaultTargetPath(isPackagePath(t.path) ? '/src/index.tsx' : t.path, componentLabel(t.path, t.name), (p) => this.files.has(p));
   }
 
   /** The previewed component with its bindings, as a component to save at `targetPath`. */
@@ -606,6 +669,7 @@ class Workspace {
         this.extractedLock = lockText;
         progress('Loading type definitions');
         setNodeModulesTypes(this.nodeModules);
+        this.set({ packageComponents: {} });
       }
       await this.bundler.write([...this.files, ...this.nodeModules], true);
       this.set({ packageJson: pkg, installed: installedVersions(lock), installWarnings: warnings });

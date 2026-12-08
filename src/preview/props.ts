@@ -8,13 +8,14 @@
 //   const props: ComponentProps<typeof Component> = { | }   names, and which are optional
 //   const kinds: Kinds = { | }                               each prop's kind, as a string literal
 //
-// An exported component is imported into the probe. One that isn't exported can't be,
-// so the probe starts with a copy of its file instead.
+// An exported component, or one from a package, is imported into the probe. One that
+// isn't exported can't be, so the probe starts with a copy of its file instead.
 //
 // `Kinds` sorts each prop's type into a kind in the type system itself, so type aliases
 // (`type Color = 'red' | 'blue'`) don't have to be parsed from text.
 import { getModel, monaco } from '../editor/monaco';
 import { basename, dirname } from '../lib/path';
+import { isComponentName, isPackagePath } from './components';
 
 /** What the props panel can set a prop to. 'other' props (callbacks, children, objects) are set in code. */
 export type PropKind = 'string' | 'number' | 'boolean' | 'enum' | 'string[]' | 'number[]' | 'boolean[]' | 'other';
@@ -82,6 +83,7 @@ async function completions(worker: Worker, file: string, offset: number): Promis
 }
 
 export interface ComponentRef {
+  /** Its file, or a package such as '@mui/material'. */
   path: string;
   /** Its name in the file, or 'default' for an unnamed default export. */
   name: string;
@@ -91,8 +93,9 @@ export interface ComponentRef {
 
 /** The props of a component. Throws if TypeScript can't be asked. */
 export async function readComponentProps(c: ComponentRef): Promise<ComponentPropsInfo> {
-  const dir = dirname(c.path);
-  const spec = JSON.stringify('./' + basename(c.path).replace(/\.[cm]?[jt]sx?$/, ''));
+  const pkg = isPackagePath(c.path);
+  const dir = pkg ? '/' : dirname(c.path);
+  const spec = JSON.stringify(pkg ? c.path : './' + basename(c.path).replace(/\.[cm]?[jt]sx?$/, ''));
   const probeUri = monaco.Uri.file(`${dir === '/' ? '' : dir}/__fwc_props_${++probeCount}__.tsx`);
   const file = probeUri.toString();
 
@@ -110,7 +113,8 @@ export async function readComponentProps(c: ComponentRef): Promise<ComponentProp
     `import type { ComponentProps as __ComponentProps, HTMLAttributes as __HTMLAttributes } from 'react';`,
     `type __Props = __ComponentProps<typeof ${component}>;`,
     KIND_TYPE,
-    `type __Kinds = { [K in keyof __Props]-?: __Kind<Exclude<__Props[K], undefined | null>> };`,
+    // Children that can be text, such as ReactNode, are set as text.
+    `type __Kinds = { [K in keyof __Props]-?: K extends 'children' ? ([string] extends [Exclude<__Props[K], undefined | null>] ? 'string' : __Kind<Exclude<__Props[K], undefined | null>>) : __Kind<Exclude<__Props[K], undefined | null>> };`,
   ];
   const first = withHoles(prefix, [
     ...head,
@@ -124,7 +128,9 @@ export async function readComponentProps(c: ComponentRef): Promise<ComponentProp
     const [propsAt, kindsAt, htmlAt] = first.at;
 
     if (!htmlAttributes?.size) htmlAttributes = new Set((await completions(worker, file, htmlAt)).map((e) => e.name));
-    let entries = (await completions(worker, file, propsAt)).filter((e) => !IGNORED.has(e.name) && !e.name.startsWith('_'));
+    // Methods are left out too: they come from a web component's class (render, connectedCallback), not
+    // its props. Callback props are properties: `onChange?: () => void`.
+    let entries = (await completions(worker, file, propsAt)).filter((e) => e.kind !== 'method' && !IGNORED.has(e.name) && !e.name.startsWith('_'));
     // Components that pass HTML attributes through (`...props: HTMLAttributes`) would list
     // hundreds of them. Keep only their own props.
     const html = htmlAttributes;
@@ -160,6 +166,29 @@ export async function readComponentProps(c: ComponentRef): Promise<ComponentProp
     return { props: details.filter(settable), other: details.filter((p) => !settable(p)).map((p) => p.name) };
   } finally {
     // Opening another project disposes every model, this one included.
+    if (!model.isDisposed()) model.dispose();
+  }
+}
+
+/**
+ * The components a package module exports, such as '@mui/material': exports React can
+ * render, with PascalCase names, and 'default' if it's one. Read from the package's types,
+ * so a package without types has none.
+ */
+export async function findComponentExports(specifier: string): Promise<string[]> {
+  const probeUri = monaco.Uri.file(`/__fwc_exports_${++probeCount}__.tsx`);
+  const { text, at } = withHoles(`import * as __m from ${JSON.stringify(specifier)};\n`, [
+    `import type { JSXElementConstructor as __C } from 'react';`,
+    `type __M = typeof __m;`,
+    // Only the keys whose values are components.
+    `const __c: { [K in keyof __M as __M[K] extends __C<any> ? K : never]: 0 } = { };`,
+  ]);
+  const model = monaco.editor.createModel(text, 'typescript', probeUri);
+  try {
+    const worker = await (await monaco.typescript.getTypeScriptWorker())(probeUri);
+    const names = (await completions(worker, probeUri.toString(), at[0])).map((e) => e.name);
+    return names.filter((n) => n === 'default' || isComponentName(n)).sort((a, b) => a.localeCompare(b));
+  } finally {
     if (!model.isDisposed()) model.dispose();
   }
 }

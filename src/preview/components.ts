@@ -20,9 +20,13 @@ export const componentLabel = (path: string, name: string) => (name === 'default
 /** Whether a file can hold components: JSX needs a .jsx or .tsx file. */
 export const canHoldComponents = (path: string) => /\.[jt]sx$/.test(path);
 
+/** Whether a preview target's path is a package, such as `@mui/material/Box`, instead of a project file. */
+export const isPackagePath = (path: string) => !path.startsWith('/');
+
 const ID = '[A-Za-z_$][\\w$]*';
 // PascalCase with a lowercase letter, so constants such as COLORS aren't taken for components.
 const COMPONENT_NAME = /^[A-Z][\w$]*[a-z][\w$]*$/;
+export const isComponentName = (name: string) => COMPONENT_NAME.test(name);
 const FUNCTION = new RegExp(`^(export\\s+(default\\s+)?)?(async\\s+)?function\\s*(${ID})?\\s*[<(]`);
 const CLASS = new RegExp(`^(export\\s+(default\\s+)?)?(abstract\\s+)?class\\s*(${ID})?[^{]*\\bextends\\s+(React\\.)?(Pure)?Component\\b`);
 const CONST = new RegExp(`^(export\\s+)?(const|let|var)\\s+(${ID})\\s*(:[^=]+)?=\\s*(.*)$`);
@@ -74,6 +78,36 @@ export function findComponents(source: string): FoundComponent[] {
     const c = byName.get(local);
     // A component exported twice, such as `export { Card }` and `export default Card`, is imported by name.
     if (c && (!c.exportName || c.exportName === 'default')) c.exportName = exported === 'default' && c.exportName ? c.exportName : exported;
+  }
+  return found;
+}
+
+export interface FoundImport {
+  /** The name in the importing file. */
+  local: string;
+  /** The name it's exported as: 'default' or a name. */
+  imported: string;
+  /** The module specifier, such as './Card' or '@mui/material'. */
+  from: string;
+}
+
+// `import X, { A, B as C } from 'x'`, over several lines too. Not `import type`, or `* as ns`.
+const IMPORT = /^[ \t]*import\s+(?!type\s)([\w$\s{},*]+?)\s*from\s*['"]([^'"]+)['"]/gm;
+
+/** The values a file imports by name. */
+export function findImports(source: string): FoundImport[] {
+  const found: FoundImport[] = [];
+  for (const m of withoutBlockComments(source).matchAll(IMPORT)) {
+    const [, clause, from] = m;
+    const named = /\{([^}]*)\}/.exec(clause);
+    const first = clause.replace(/\{[^}]*\}/, '').split(',')[0].trim();
+    if (new RegExp(`^${ID}$`).test(first)) found.push({ local: first, imported: 'default', from });
+    for (const part of named?.[1].split(',') ?? []) {
+      const p = part.trim();
+      if (!p || p.startsWith('type ')) continue;
+      const [imported, local = imported] = p.split(/\s+as\s+/);
+      found.push({ local, imported, from });
+    }
   }
   return found;
 }

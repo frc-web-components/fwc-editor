@@ -138,7 +138,7 @@ function attribute(p: PropInfo, b: Binding, variable?: string): string {
 }
 
 export interface CodeOptions {
-  /** The previewed component's file. */
+  /** The previewed component's file, or its package, such as '@mui/material'. */
   componentPath: string;
   /** The previewed component's name. */
   componentName: string;
@@ -164,8 +164,15 @@ export function generateComponent(o: CodeOptions): string {
   const used = new Set([name, imported, 'useNTValue']);
   const variables = new Map<string, string>(); // `${topic} ${type}` -> variable
   const hooks: string[] = [];
-  const attrs = bound.map(({ p, b }) => {
-    if (b.mode !== 'topic') return attribute(p, b);
+  // Children go between the tags, as text or the topic's value.
+  let children: string | undefined;
+  const attrs = bound.flatMap(({ p, b }) => {
+    if (p.name === 'children' && b.mode === 'value') {
+      const text = String(b.value);
+      children = /^[^{}<>&\n\r]+$/.test(text) && text.trim() === text ? text : `{${literal(text)}}`;
+      return [];
+    }
+    if (b.mode !== 'topic') return [attribute(p, b)];
     const topic = b.topic.trim();
     const key = `${topic} ${typeOf(p)}`;
     let variable = variables.get(key);
@@ -174,18 +181,26 @@ export function generateComponent(o: CodeOptions): string {
       variables.set(key, variable);
       hooks.push(`  const [${variable} = ${literal(emptyValue(p))}] = useNTValue<${typeOf(p)}>(${quote(topic)});`);
     }
-    return attribute(p, b, variable);
+    if (p.name === 'children') {
+      children = `{${variable}}`;
+      return [];
+    }
+    return [attribute(p, b, variable)];
   });
 
-  const oneLine = `<${imported}${attrs.map((a) => ' ' + a).join('')} />`;
+  const open = `<${imported}${attrs.map((a) => ' ' + a).join('')}`;
+  const oneLine = children === undefined ? `${open} />` : `${open}>${children}</${imported}>`;
   const jsx =
     oneLine.length <= 80
       ? [`  return ${oneLine};`]
-      : ['  return (', `    <${imported}`, ...attrs.map((a) => `      ${a}`), '    />', '  );'];
+      : children === undefined
+        ? ['  return (', `    <${imported}`, ...attrs.map((a) => `      ${a}`), '    />', '  );']
+        : ['  return (', `    <${imported}`, ...attrs.map((a) => `      ${a}`), '    >', `      ${children}`, `    </${imported}>`, '  );'];
 
   const lines: string[] = [];
   if (hooks.length) lines.push(`import { useNTValue } from ${quote(relativeImport(o.targetPath, o.hooksPath))};`);
-  lines.push(`import ${importClause} from ${quote(relativeImport(o.targetPath, o.componentPath))};`, '');
+  const from = o.componentPath.startsWith('/') ? relativeImport(o.targetPath, o.componentPath) : o.componentPath;
+  lines.push(`import ${importClause} from ${quote(from)};`, '');
   lines.push(`/** ${imported}${hooks.length ? ' showing values from NetworkTables' : ' with its props set'}. */`);
   lines.push(`export default function ${name}() {`);
   if (hooks.length) lines.push(...hooks, '');

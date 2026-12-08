@@ -3,6 +3,8 @@ import semver from 'semver';
 import { errorMessage, useStore } from '../lib/store';
 import { workspace } from '../workspace';
 import type { AvailablePackage } from '../npm/registry';
+import { PreviewButton } from './PreviewButton';
+import { PlayIcon } from './icons';
 
 export function PackagesPanel() {
   const s = useStore(workspace.store, (st) => st);
@@ -61,6 +63,11 @@ export function PackagesPanel() {
                   {d.range} {installed ? `→ ${installed}` : <span className="error-text">not installed</span>}
                 </div>
               </div>
+              {installed && workspace.mayHaveComponents(d.name) && (
+                <PreviewButton path={d.name} className="pkg-preview" disabled={busy} title={`Preview a component from ${d.name}`}>
+                  <PlayIcon />
+                </PreviewButton>
+              )}
               {canUpdate && (
                 <button disabled={busy} title={`Update to ${latest}`} onClick={() => void workspace.addPackage(d.name, `^${latest}`, d.dev)}>
                   ↑ {latest}

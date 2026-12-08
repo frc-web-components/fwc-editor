@@ -45,17 +45,19 @@ npm run dev     # or: npm run build
 
 ## Previewing a component
 
-Any React component in a `.tsx` or `.jsx` file can be shown on its own, exported or not. Start a preview in any of three places:
+Any React component in a `.tsx` or `.jsx` file can be shown on its own, exported or not, and so can the components of installed packages, such as MUI's `Button`. Start a preview in any of these places:
 
 - **▶ Preview _Name_** above each component in the code editor. Above the previewed one it reads **● Previewing _Name_ · Show app**.
+- **Preview Component** in the code editor's right-click menu, on a component's name wherever it's used (`<Button`, or the name in its import). It previews the component the name stands for: one in the same file, in another file, or in a package.
 - **▶** at the end of the file's row in the file tree.
 - **▶ Preview** above the preview, for the open file.
+- **▶** on a package in the **Packages** tab, for packages that depend on React. It lists the components the package exports, found from its types, with a filter box.
 
-When a file has more than one component, the last two list them to pick from. **Show app** goes back to the whole app.
+When a file has more than one component, the file tree and preview buttons list them to pick from. **Show app** goes back to the whole app.
 
 A component is a top-level function, class or `const` whose name is PascalCase (`NumberCard`, not `COLORS`), or the file's default export. They are found from the text as you type, without waiting for TypeScript. A component that isn't exported is previewed from a copy of its file that exports it. The generated code can't import it, so the props panel asks you to add `export`.
 
-- The **Props** tab under the preview, next to the **Console** tab, lists the component's props, read from its TypeScript types: text, numbers, true/false, string unions and lists of those. Set each prop to a fixed **Value** or to a NetworkTables **Topic**. The topic list shows only topics of a matching type, as published to the preview. Props of other types (callbacks, `children`, objects) can only be set in code. Required props start with a value.
+- The **Props** tab under the preview, next to the **Console** tab, lists the component's props, read from its TypeScript types: text, numbers, true/false, string unions and lists of those. Set each prop to a fixed **Value** or to a NetworkTables **Topic**. The topic list shows only topics of a matching type, as published to the preview. `children` that can be text, as in most components, is set as text. Props of other types (callbacks, objects) can only be set in code. Required props start with a value.
 - **Copy code** and **Save as file…** turn the settings into a new component that renders this one, reading topics with `useNTValue`. The new component takes no props, so it can be previewed and used anywhere. Generating is one way: after you edit the new file, the panel doesn't read it back.
 - If the project has `src/preview.tsx`, its default export wraps the component, for example to apply the app's theme. It shouldn't connect to a robot: the editor connects the preview to the robot picked in the **Topics** tab.
 - Topic bindings use the template's NetworkTables store: `src/store/useNt4Store.ts` (topic values and types for the preview) and `src/store/useNetworktables.tsx` (`useNTValue`, for the generated code). Projects without them can still set fixed values.
@@ -88,9 +90,10 @@ src/
   editor/monaco.ts       Monaco workers, TS options, node_modules .d.ts -> extra libs
   editor/drop.ts         inserts text and topics dropped into the code editor
   editor/codelens.ts     "▶ Preview" code lenses above components
+  editor/previewAction.ts  "Preview Component" in the right-click menu, on a component's name
   preview/runtime.ts     console/error forwarding injected into the preview iframe
-  preview/components.ts  finds the components in a file, for the preview buttons and code lenses
-  preview/props.ts       reads a component's props through Monaco's TypeScript worker
+  preview/components.ts  finds the components in a file, and its imports, for the preview buttons and code lenses
+  preview/props.ts       reads a component's props, and a package's components, through Monaco's TypeScript worker
   preview/harness.ts     entry points: one component with props from the editor, or the app;
                          both report NetworkTables topics to the editor
   preview/codegen.ts     prop bindings -> generated component source
