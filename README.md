@@ -45,7 +45,15 @@ npm run dev     # or: npm run build
 
 ## Previewing a component
 
-Any `.tsx` or `.jsx` file with a default export can be shown on its own. Open the file and press **▶ Preview _Name_** above the preview. **Show app** goes back to the whole app.
+Any React component in a `.tsx` or `.jsx` file can be shown on its own, exported or not. Start a preview in any of three places:
+
+- **▶ Preview _Name_** above each component in the code editor. Above the previewed one it reads **● Previewing _Name_ · Show app**.
+- **▶** at the end of the file's row in the file tree.
+- **▶ Preview** above the preview, for the open file.
+
+When a file has more than one component, the last two list them to pick from. **Show app** goes back to the whole app.
+
+A component is a top-level function, class or `const` whose name is PascalCase (`NumberCard`, not `COLORS`), or the file's default export. They are found from the text as you type, without waiting for TypeScript. A component that isn't exported is previewed from a copy of its file that exports it. The generated code can't import it, so the props panel asks you to add `export`.
 
 - The **Props** panel under the preview lists the component's props, read from its TypeScript types: text, numbers, true/false, string unions and lists of those. Set each prop to a fixed **Value** or to a NetworkTables **Topic**. The topic list shows only topics of a matching type, as published to the preview. Props of other types (callbacks, `children`, objects) can only be set in code. Required props start with a value.
 - **Copy code** and **Save as file…** turn the settings into a new component that renders this one, reading topics with `useNTValue`. The new component takes no props, so it can be previewed and used anywhere. Generating is one way: after you edit the new file, the panel doesn't read it back.
@@ -79,7 +87,9 @@ src/
     tar.ts               .tgz reader
   editor/monaco.ts       Monaco workers, TS options, node_modules .d.ts -> extra libs
   editor/drop.ts         inserts text and topics dropped into the code editor
+  editor/codelens.ts     "▶ Preview" code lenses above components
   preview/runtime.ts     console/error forwarding injected into the preview iframe
+  preview/components.ts  finds the components in a file, for the preview buttons and code lenses
   preview/props.ts       reads a component's props through Monaco's TypeScript worker
   preview/harness.ts     entry points: one component with props from the editor, or the app;
                          both report NetworkTables topics to the editor

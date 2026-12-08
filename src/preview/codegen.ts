@@ -93,9 +93,9 @@ export function relativeImport(from: string, to: string): string {
 }
 
 /** Where "Save as file" suggests putting the generated component. */
-export function defaultTargetPath(componentPath: string, exists: (path: string) => boolean): string {
+export function defaultTargetPath(componentPath: string, componentName: string, exists: (path: string) => boolean): string {
   const dir = dirname(componentPath);
-  const base = `${dir === '/' ? '' : dir}/${componentNameFor(componentPath)}Live`;
+  const base = `${dir === '/' ? '' : dir}/${componentName}Live`;
   let path = `${base}.tsx`;
   for (let n = 2; exists(path); n++) path = `${base}${n}.tsx`;
   return path;
@@ -140,6 +140,10 @@ function attribute(p: PropInfo, b: Binding, variable?: string): string {
 export interface CodeOptions {
   /** The previewed component's file. */
   componentPath: string;
+  /** The previewed component's name. */
+  componentName: string;
+  /** How its file exports it: 'default' or a name. A component that isn't exported is imported by its name. */
+  exportName?: string;
   /** Where the generated file will be; imports are relative to it. */
   targetPath: string;
   props: PropInfo[];
@@ -151,8 +155,10 @@ export interface CodeOptions {
 /** A component that renders the previewed one with its bindings, as TSX source. */
 export function generateComponent(o: CodeOptions): string {
   const name = componentNameFor(o.targetPath);
-  let imported = componentNameFor(o.componentPath);
+  const exported = o.exportName ?? o.componentName;
+  let imported = exported === 'default' ? o.componentName : exported;
   if (imported === name) imported += 'Base';
+  const importClause = exported === 'default' ? imported : imported === exported ? `{ ${imported} }` : `{ ${exported} as ${imported} }`;
 
   const bound = o.props.flatMap((p) => (isComplete(o.bindings[p.name]) ? [{ p, b: o.bindings[p.name] }] : []));
   const used = new Set([name, imported, 'useNTValue']);
@@ -179,7 +185,7 @@ export function generateComponent(o: CodeOptions): string {
 
   const lines: string[] = [];
   if (hooks.length) lines.push(`import { useNTValue } from ${quote(relativeImport(o.targetPath, o.hooksPath))};`);
-  lines.push(`import ${imported} from ${quote(relativeImport(o.targetPath, o.componentPath))};`, '');
+  lines.push(`import ${importClause} from ${quote(relativeImport(o.targetPath, o.componentPath))};`, '');
   lines.push(`/** ${imported}${hooks.length ? ' showing values from NetworkTables' : ' with its props set'}. */`);
   lines.push(`export default function ${name}() {`);
   if (hooks.length) lines.push(...hooks, '');

@@ -1,22 +1,22 @@
 import { useEffect, useRef } from 'react';
 import { Group, Panel, Separator } from 'react-resizable-panels';
 import { useStore } from '../lib/store';
-import { hasDefaultExport, robotAddress, workspace, type ConsoleLevel } from '../workspace';
+import { robotAddress, workspace, type ConsoleLevel } from '../workspace';
 import type { BuildMessage } from '../bundler/protocol';
-import { componentNameFor } from '../preview/codegen';
+import { componentLabel, type FoundComponent } from '../preview/components';
+import { PreviewButton } from './PreviewButton';
 import { PropsPanel } from './PropsPanel';
 
 // No allow-same-origin: user code runs in an opaque origin and cannot reach the
 // editor's IndexedDB/localStorage. fetch and WebSocket still work, using CORS.
 const SANDBOX = 'allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-pointer-lock';
 
-/** The active file, if its default export can be previewed on its own. */
-function usePreviewableFile(): string | undefined {
+/** The active file and the components in it. */
+function useActiveComponents(): [string | undefined, FoundComponent[]] {
   const active = useStore(workspace.store, (s) => s.activePath);
   useStore(workspace.store, (s) => s.previewKey); // re-check after each build
-  if (!active || !/\.[jt]sx$/.test(active)) return undefined;
-  const content = workspace.fileContent(active);
-  return typeof content === 'string' && hasDefaultExport(content) ? active : undefined;
+  useStore(workspace.store, (s) => s.dirty); // and when the file is first edited
+  return [active, active ? workspace.componentsIn(active) : []];
 }
 
 export function Preview() {
@@ -29,8 +29,12 @@ export function Preview() {
   const component = useStore(workspace.store, (s) => s.componentPreview);
   const bindings = useStore(workspace.store, (s) => s.bindings);
   const props = useStore(workspace.store, (s) => s.componentProps);
+  const propsError = useStore(workspace.store, (s) => s.componentPropsError);
   const address = useStore(workspace.store, (s) => robotAddress(s.robot));
-  const previewable = usePreviewableFile();
+  const [active, components] = useActiveComponents();
+  // One button for the active file's component, or a list to pick one from.
+  const only = components.length === 1 ? components[0] : undefined;
+  const onlyShown = !!only && !!component && component.path === active && component.name === only.name;
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
@@ -54,7 +58,7 @@ export function Preview() {
   const sendBindings = () => {
     if (workspace.state.componentPreview) frame.current?.contentWindow?.postMessage({ __fwc: 1, type: 'bindings', bindings: workspace.previewBindings() }, '*');
   };
-  useEffect(sendBindings, [bindings, props]);
+  useEffect(sendBindings, [bindings, props, propsError]);
 
   // The app picks its robot itself, in its title bar.
   const sendAddress = () => {
@@ -80,16 +84,16 @@ export function Preview() {
       <div className="panel-toolbar">
         <span className="panel-title">Preview</span>
         {component && (
-          <span className="preview-target" title={component}>
-            {componentNameFor(component)}
+          <span className="preview-target" title={component.path}>
+            {componentLabel(component.path, component.name)}
           </span>
         )}
         {building && <span className="muted small">building…</span>}
         <span className="spacer" />
-        {previewable && previewable !== component && (
-          <button onClick={() => void workspace.previewComponent(previewable)} title={`Show only the component in ${previewable}, and set its props`}>
-            ▶ Preview {componentNameFor(previewable)}
-          </button>
+        {active && components.length > 0 && !onlyShown && (
+          <PreviewButton path={active} title={`Show only ${only ? componentLabel(active, only.name) : 'a component in ' + active}, and set its props`}>
+            ▶ Preview {only ? componentLabel(active, only.name) : '▾'}
+          </PreviewButton>
         )}
         {component && (
           <button onClick={() => void workspace.previewComponent(undefined)} title="Show the whole app">

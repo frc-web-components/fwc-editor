@@ -9,7 +9,7 @@
 import { unzipSync, zipSync, strToU8 } from 'fflate';
 import { Store, decoder, encoder, errorMessage, randomId } from './lib/store';
 import { prefs, storage, type FileContent, type ProjectSummary } from './lib/storage';
-import { isNodeModules, isTextPath, normalize } from './lib/path';
+import { basename, dirname, isNodeModules, isTextPath, normalize } from './lib/path';
 import { BundlerClient } from './bundler/client';
 import type { BuildMessage } from './bundler/protocol';
 import { exportDocument, findEntry, previewDocument } from './bundler/html';
@@ -21,6 +21,7 @@ import { disposeAllModels, disposeModel, getModel, revealPosition, setNodeModule
 import { starterFiles, withStandaloneTooling, withoutStandaloneTooling } from './template';
 import { readComponentProps, type ComponentPropsInfo } from './preview/props';
 import { APP_PATH, HARNESS_PATH, appEntry, harnessEntry } from './preview/harness';
+import { canHoldComponents, componentLabel, findComponents, type FoundComponent } from './preview/components';
 import { defaultTargetPath, emptyValue, generateComponent, harnessBindings, type Binding, type Bindings, type HarnessBinding } from './preview/codegen';
 
 export type ConsoleLevel = 'log' | 'info' | 'warn' | 'error' | 'debug' | 'system';
@@ -57,8 +58,8 @@ export interface WorkspaceState {
   packageJson: PackageJson;
   installed: Record<string, string>;
   notice?: { kind: 'info' | 'error'; text: string };
-  /** The file whose default export the preview shows, instead of the app. */
-  componentPreview?: string;
+  /** The component the preview shows, instead of the app. */
+  componentPreview?: PreviewTarget;
   /** Its props, once read; undefined while reading. */
   componentProps?: ComponentPropsInfo;
   componentPropsError?: string;
@@ -84,6 +85,14 @@ export interface RobotTarget {
 /** The address the NT4 client is given: "localhost", or a team number it turns into the robot's addresses. */
 export const robotAddress = (r: RobotTarget) => (r.mode === 'robot' && r.team !== null ? String(r.team) : 'localhost');
 
+/** A component to preview: its file, and its name there ('default' for an unnamed default export). */
+export interface PreviewTarget {
+  path: string;
+  name: string;
+}
+
+const sameTarget = (a?: PreviewTarget, b?: PreviewTarget) => a?.path === b?.path && a?.name === b?.name;
+
 /** A NetworkTables topic: its name, its NT4 type, and a short text of its value. */
 export type NtTopic = [key: string, type: string, value: string];
 
@@ -91,10 +100,12 @@ export type NtTopic = [key: string, type: string, value: string];
 const NT_STORE = '/src/store/useNt4Store';
 const NT_HOOKS = '/src/store/useNetworktables';
 const PREVIEW_WRAPPER = '/src/preview';
+/** The export a copy of a file adds for a component the file doesn't export. */
+const EXPOSED_EXPORT = '__fwc_component__';
+/** Where that copy goes: next to the file, so its relative imports still work. */
+const exposedPath = (path: string) => `${dirname(path) === '/' ? '' : dirname(path)}/__fwc_preview__.${basename(path)}`;
 const SOURCE_EXT = ['.tsx', '.ts', '.jsx', '.js'];
 
-/** Whether a file's source has a default export, so its component can be previewed. */
-export const hasDefaultExport = (source: string) => /\bexport\s+default\b|\bexport\s*\{[^}]*\bas\s+default\b/.test(source);
 
 const PKG = '/package.json';
 const LOCK = '/package-lock.json';
@@ -149,6 +160,8 @@ class Workspace {
   private buildQueued = false;
   private consoleId = 0;
   private propsRequest = 0;
+  /** The copy of a file that exports a component it doesn't, while one is previewed. */
+  private exposed: string | undefined;
 
   get state() {
     return this.store.get();
@@ -340,10 +353,25 @@ class Workspace {
       this.buildQueued = true;
       return;
     }
-    if (this.state.componentPreview && !this.files.has(this.state.componentPreview)) {
+    if (this.state.componentPreview && !this.files.has(this.state.componentPreview.path)) {
       this.set({ componentPreview: undefined, componentProps: undefined, componentPropsError: undefined, bindings: {}, nt: undefined });
     }
     const component = this.state.componentPreview;
+    let found: FoundComponent | undefined;
+    if (component) {
+      // Built from the saved file, like the rest of the preview.
+      const saved = asText(this.files.get(component.path)!);
+      found = findComponents(saved).find((c) => c.name === component.name);
+      if (!found) {
+        const label = componentLabel(component.path, component.name);
+        const unsaved = findComponents(getModel(component.path)?.getValue() ?? '').some((c) => c.name === component.name);
+        const text = unsaved
+          ? `Save ${component.path} to preview ${label}: the saved file doesn't have it yet.`
+          : `${component.path} doesn't have a component named ${label} any more. Preview another one, or press "Show app".`;
+        this.set({ buildErrors: [{ text }] });
+        return;
+      }
+    }
     const ntAvailable = !!this.projectFile(NT_STORE) && !!this.projectFile(NT_HOOKS);
     if (ntAvailable !== this.state.ntAvailable) this.set({ ntAvailable });
     const appEntryPath = findEntry(this.files);
@@ -357,9 +385,19 @@ class Workspace {
     this.set({ building: true });
     try {
       await this.bundler.ready;
+      // A component that isn't exported is previewed from a copy of its file that exports it.
+      const exposed = component && !found!.exportName ? exposedPath(component.path) : undefined;
+      if (this.exposed && this.exposed !== exposed) await this.bundler.write([[this.exposed, null]]);
+      this.exposed = exposed;
+      if (component && exposed) {
+        const source = asText(this.files.get(component.path)!);
+        await this.bundler.write([[exposed, `${source}\n;export { ${component.name} as ${EXPOSED_EXPORT} };\n`]]);
+      }
       if (component) {
         const source = harnessEntry({
-          componentPath: component,
+          componentPath: exposed ?? component.path,
+          exportName: exposed ? EXPOSED_EXPORT : found!.exportName!,
+          label: `${componentLabel(component.path, component.name)} in ${component.path}`,
           wrapperPath: this.projectFile(PREVIEW_WRAPPER),
           storePath,
           bindings: this.previewBindings(),
@@ -370,7 +408,9 @@ class Workspace {
         await this.bundler.write([[APP_PATH, appEntry(appEntryPath!, storePath!)]]);
       }
       const r = await this.bundler.build(entry, 'development');
-      const patch: Partial<WorkspaceState> = { buildErrors: r.errors, buildWarnings: r.warnings, buildTimeMs: r.timeMs };
+      // Messages about the copy are about the file: the copy only adds a line at the end.
+      const real = <T extends { file?: string }>(m: T): T => (exposed && m.file === exposed ? { ...m, file: component!.path } : m);
+      const patch: Partial<WorkspaceState> = { buildErrors: r.errors.map(real), buildWarnings: r.warnings.map(real), buildTimeMs: r.timeMs };
       if (r.ok && r.js) {
         const js = decoder.decode(r.files.find((f) => f.path === r.js)!.contents);
         const cssFile = r.css ? r.files.find((f) => f.path === r.css) : undefined;
@@ -399,34 +439,54 @@ class Workspace {
     return SOURCE_EXT.map((ext) => base + ext).find((p) => this.files.has(p));
   }
 
-  private bindingsKey(path: string) {
-    return `bindings:${this.state.projectId}:${path}`;
+  // Without a name for a default export, which is how the first version saved them.
+  private bindingsKey(t: PreviewTarget) {
+    return `bindings:${this.state.projectId}:${t.path}${t.name === 'default' || this.isDefaultExport(t) ? '' : '#' + t.name}`;
   }
 
-  /** Previews the default export of `path`, or the whole app when `path` is undefined. */
-  async previewComponent(path: string | undefined) {
-    if (path === this.state.componentPreview) return;
+  private isDefaultExport(t: PreviewTarget) {
+    return this.found(t)?.exportName === 'default';
+  }
+
+  /** The components a file declares, as the editor shows it now, saved or not. */
+  componentsIn(path: string): FoundComponent[] {
+    const content = this.files.get(path);
+    if (!canHoldComponents(path) || content === undefined) return [];
+    return findComponents(getModel(path)?.getValue() ?? asText(content));
+  }
+
+  /** The component as the file in the editor declares it now. */
+  found(t: PreviewTarget): FoundComponent | undefined {
+    return this.componentsIn(t.path).find((c) => c.name === t.name);
+  }
+
+  /** Previews a component, or the whole app when `target` is undefined. */
+  async previewComponent(target: PreviewTarget | undefined) {
+    if (sameTarget(target, this.state.componentPreview)) return;
     this.set({
-      componentPreview: path,
+      componentPreview: target,
       componentProps: undefined,
       componentPropsError: undefined,
-      bindings: path ? prefs.get<Bindings>(this.bindingsKey(path), {}) : {},
+      bindings: target ? prefs.get<Bindings>(this.bindingsKey(target), {}) : {},
       nt: undefined,
     });
     await this.rebuild();
   }
 
-  private async readProps(path: string) {
+  private async readProps(target: PreviewTarget) {
     const request = ++this.propsRequest;
     try {
-      const info = await readComponentProps(path);
-      if (request !== this.propsRequest || path !== this.state.componentPreview) return;
-      const first = !this.state.componentProps;
-      this.set({ componentProps: info, componentPropsError: undefined });
-      // Required props start with a value, so the component can render.
-      if (first) for (const p of info.props) if (!p.optional && !this.state.bindings[p.name]) this.setBinding(p.name, { mode: 'value', value: emptyValue(p) });
+      const found = this.found(target);
+      if (!found) throw new Error(`${target.path} has no component named ${componentLabel(target.path, target.name)}`);
+      const info = await readComponentProps({ path: target.path, name: target.name, exportName: found.exportName });
+      if (request !== this.propsRequest || !sameTarget(target, this.state.componentPreview)) return;
+      // The first time, required props start with a value, so the component can render.
+      const bindings = { ...this.state.bindings };
+      if (!this.state.componentProps) for (const p of info.props) if (!p.optional && !bindings[p.name]) bindings[p.name] = { mode: 'value', value: emptyValue(p) };
+      this.set({ componentProps: info, componentPropsError: undefined, bindings });
+      prefs.set(this.bindingsKey(target), bindings);
     } catch (e) {
-      if (request === this.propsRequest && path === this.state.componentPreview) {
+      if (request === this.propsRequest && sameTarget(target, this.state.componentPreview)) {
         this.set({ componentPropsError: `Could not read the props: ${errorMessage(e)}` });
       }
     }
@@ -434,18 +494,23 @@ class Workspace {
 
   /** Sets what a prop of the previewed component is bound to; undefined unsets it. */
   setBinding(name: string, binding: Binding | undefined) {
-    const path = this.state.componentPreview;
-    if (!path) return;
+    const target = this.state.componentPreview;
+    if (!target) return;
     const bindings = { ...this.state.bindings };
     if (binding) bindings[name] = binding;
     else delete bindings[name];
     this.set({ bindings });
-    prefs.set(this.bindingsKey(path), bindings);
+    prefs.set(this.bindingsKey(target), bindings);
   }
 
-  /** The bindings in the form the preview harness reads. */
-  previewBindings(): Record<string, HarnessBinding> {
-    return harnessBindings(this.state.bindings, this.state.componentProps?.props);
+  /**
+   * The bindings in the form the preview harness reads. Null while the props are being
+   * read, since a required prop without its starting value could make the component throw.
+   */
+  previewBindings(): Record<string, HarnessBinding> | null {
+    const { componentProps, componentPropsError } = this.state;
+    if (!componentProps && !componentPropsError) return null;
+    return harnessBindings(this.state.bindings, componentProps?.props);
   }
 
   setNt(nt: WorkspaceState['nt']) {
@@ -465,8 +530,8 @@ class Workspace {
 
   /** Where "Save as file" suggests putting the generated component. */
   suggestedComponentPath(): string | undefined {
-    const path = this.state.componentPreview;
-    return path && defaultTargetPath(path, (p) => this.files.has(p));
+    const t = this.state.componentPreview;
+    return t && defaultTargetPath(t.path, componentLabel(t.path, t.name), (p) => this.files.has(p));
   }
 
   /** The previewed component with its bindings, as a component to save at `targetPath`. */
@@ -474,7 +539,9 @@ class Workspace {
     const { componentPreview, componentProps, bindings } = this.state;
     if (!componentPreview || !componentProps || !targetPath) return '';
     return generateComponent({
-      componentPath: componentPreview,
+      componentPath: componentPreview.path,
+      componentName: componentLabel(componentPreview.path, componentPreview.name),
+      exportName: this.found(componentPreview)?.exportName,
       targetPath,
       props: componentProps.props,
       bindings,
@@ -669,10 +736,12 @@ class Workspace {
       openTabs,
       activePath: map.get(this.state.activePath ?? '') ?? this.state.activePath,
     });
-    const previewed = map.get(this.state.componentPreview ?? '');
-    if (previewed) {
-      this.set({ componentPreview: previewed });
-      prefs.set(this.bindingsKey(previewed), this.state.bindings);
+    const previewed = this.state.componentPreview;
+    const moved = previewed && map.get(previewed.path);
+    if (previewed && moved) {
+      const target = { ...previewed, path: moved };
+      this.set({ componentPreview: target });
+      prefs.set(this.bindingsKey(target), this.state.bindings);
     }
     await this.persist();
     await this.bundler.write(writes);

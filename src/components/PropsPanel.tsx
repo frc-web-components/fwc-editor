@@ -2,7 +2,8 @@ import { useEffect, useId, useState, type DragEvent, type InputHTMLAttributes } 
 import { useStore } from '../lib/store';
 import { dirname } from '../lib/path';
 import { workspace, type NtTopic, type WorkspaceState } from '../workspace';
-import { componentNameFor, emptyValue, topicFits, type Binding } from '../preview/codegen';
+import { emptyValue, topicFits, type Binding } from '../preview/codegen';
+import { componentLabel } from '../preview/components';
 import type { PropInfo, PropKind } from '../preview/props';
 import { TOPIC_MIME } from '../lib/drag';
 import { NtStatus } from './TopicsPanel';
@@ -43,15 +44,18 @@ async function copyText(text: string): Promise<boolean> {
 
 /** Sets the props of the previewed component and turns them into code. */
 export function PropsPanel() {
-  const path = useStore(workspace.store, (s) => s.componentPreview);
+  const target = useStore(workspace.store, (s) => s.componentPreview);
   const info = useStore(workspace.store, (s) => s.componentProps);
   const error = useStore(workspace.store, (s) => s.componentPropsError);
   const bindings = useStore(workspace.store, (s) => s.bindings);
   const ntAvailable = useStore(workspace.store, (s) => s.ntAvailable);
   const nt = useStore(workspace.store, (s) => s.nt);
   const [showCode, setShowCode] = useState(false);
-  if (!path) return null;
-  const name = componentNameFor(path);
+  if (!target) return null;
+  const { path } = target;
+  const name = componentLabel(path, target.name);
+  // Generated code imports the component, so it has to be exported.
+  const notExported = !!info && !workspace.found(target)?.exportName;
   const topics = nt?.topics ?? NO_TOPICS;
 
   const copy = async () => {
@@ -95,6 +99,11 @@ export function PropsPanel() {
           </table>
         )}
         {info && info.other.length > 0 && <p className="props-message muted small">Only in code: {info.other.join(', ')}</p>}
+        {notExported && (
+          <p className="props-message warn-text">
+            {name} isn't exported, so the generated code can't import it. Write <code>export</code> before <code>{name}</code> in {path}.
+          </p>
+        )}
         {info && (
           <details className="props-code" open={showCode} onToggle={(e) => setShowCode(e.currentTarget.open)}>
             <summary>Generated code</summary>

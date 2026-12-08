@@ -1,5 +1,5 @@
-// Reads the props of a file's default export through Monaco's TypeScript worker, so
-// the props panel sees the same types as IntelliSense, including unsaved edits.
+// Reads the props of a component in a file through Monaco's TypeScript worker, so the
+// props panel sees the same types as IntelliSense, including unsaved edits.
 //
 // The worker only answers editor-style questions (completions, quick info), so this
 // writes a hidden probe file next to the component and asks for completions inside
@@ -8,9 +8,12 @@
 //   const props: ComponentProps<typeof Component> = { | }   names, and which are optional
 //   const kinds: Kinds = { | }                               each prop's kind, as a string literal
 //
+// An exported component is imported into the probe. One that isn't exported can't be,
+// so the probe starts with a copy of its file instead.
+//
 // `Kinds` sorts each prop's type into a kind in the type system itself, so type aliases
 // (`type Color = 'red' | 'blue'`) don't have to be parsed from text.
-import { monaco } from '../editor/monaco';
+import { getModel, monaco } from '../editor/monaco';
 import { basename, dirname } from '../lib/path';
 
 /** What the props panel can set a prop to. 'other' props (callbacks, children, objects) are set in code. */
@@ -59,9 +62,9 @@ interface SymbolPart {
   text: string;
 }
 
-/** A source file with `{ }` holes; `at[i]` is the offset inside the i-th hole. */
-function withHoles(lines: string[]): { text: string; at: number[] } {
-  let text = '';
+/** A source file with `{ }` holes after `prefix`; `at[i]` is the offset inside the i-th hole. */
+function withHoles(prefix: string, lines: string[]): { text: string; at: number[] } {
+  let text = prefix;
   const at: number[] = [];
   for (const line of lines) {
     const hole = line.indexOf('{ }');
@@ -78,25 +81,42 @@ async function completions(worker: Worker, file: string, offset: number): Promis
   return (info.entries ?? []).filter((e) => e.kind === 'property' || e.kind === 'method');
 }
 
-/** The props of `path`'s default export. Throws if TypeScript can't be asked. */
-export async function readComponentProps(path: string): Promise<ComponentPropsInfo> {
-  const dir = dirname(path);
-  const spec = './' + basename(path).replace(/\.[cm]?[jt]sx?$/, '');
+export interface ComponentRef {
+  path: string;
+  /** Its name in the file, or 'default' for an unnamed default export. */
+  name: string;
+  /** How it's exported: 'default', a name, or undefined if it isn't. */
+  exportName?: string;
+}
+
+/** The props of a component. Throws if TypeScript can't be asked. */
+export async function readComponentProps(c: ComponentRef): Promise<ComponentPropsInfo> {
+  const dir = dirname(c.path);
+  const spec = JSON.stringify('./' + basename(c.path).replace(/\.[cm]?[jt]sx?$/, ''));
   const probeUri = monaco.Uri.file(`${dir === '/' ? '' : dir}/__fwc_props_${++probeCount}__.tsx`);
   const file = probeUri.toString();
 
+  let prefix = '';
+  let component = '__Component';
+  if (c.exportName === 'default') prefix = `import __Component from ${spec};\n`;
+  else if (c.exportName) prefix = `import { ${c.exportName} as __Component } from ${spec};\n`;
+  else {
+    const source = getModel(c.path)?.getValue();
+    if (source === undefined) throw new Error(`${c.path} is not open`);
+    prefix = source + '\n;\n';
+    component = c.name;
+  }
   const head = [
-    `import type { ComponentProps, HTMLAttributes } from 'react';`,
-    `import __Component from ${JSON.stringify(spec)};`,
-    `type __Props = ComponentProps<typeof __Component>;`,
+    `import type { ComponentProps as __ComponentProps, HTMLAttributes as __HTMLAttributes } from 'react';`,
+    `type __Props = __ComponentProps<typeof ${component}>;`,
     KIND_TYPE,
     `type __Kinds = { [K in keyof __Props]-?: __Kind<Exclude<__Props[K], undefined | null>> };`,
   ];
-  const first = withHoles([
+  const first = withHoles(prefix, [
     ...head,
     `const __props: __Props = { };`,
     `const __kinds: __Kinds = { };`,
-    `const __html: HTMLAttributes<HTMLElement> = { };`,
+    `const __html: __HTMLAttributes<HTMLElement> = { };`,
   ]);
   const model = monaco.editor.createModel(first.text, 'typescript', probeUri);
   try {
@@ -127,7 +147,7 @@ export async function readComponentProps(path: string): Promise<ComponentPropsIn
     // A second pass lists each string union's members, as the keys of `{ [V in Union]: 0 }`.
     const enums = details.filter((p) => p.kind === 'enum');
     if (enums.length) {
-      const second = withHoles([
+      const second = withHoles(prefix, [
         ...head,
         ...enums.map((p, i) => `const __enum${i}: { [V in Extract<__Props[${JSON.stringify(p.name)}], string>]: 0 } = { };`),
       ]);

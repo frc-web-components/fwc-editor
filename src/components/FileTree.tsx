@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
 import { dirname } from '../lib/path';
 import { workspace } from '../workspace';
+import { PreviewButton } from './PreviewButton';
 
 interface TreeNode {
   name: string;
@@ -31,6 +32,7 @@ export function FileTree() {
   const paths = useStore(workspace.store, (s) => s.paths);
   const active = useStore(workspace.store, (s) => s.activePath);
   const dirty = useStore(workspace.store, (s) => s.dirty);
+  const previewed = useStore(workspace.store, (s) => s.componentPreview?.path);
   // Folders start collapsed. The folders above the active file are expanded so it stays visible.
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [selectedDir, setSelectedDir] = useState('/src');
@@ -91,6 +93,11 @@ export function FileTree() {
           >
             <span className="tree-icon">{isDir ? (open ? '▾' : '▸') : ''}</span>
             <span className={'tree-name' + (dirty.includes(n.path) ? ' dirty' : '')}>{n.name}</span>
+            {!isDir && workspace.componentsIn(n.path).length > 0 && (
+              <PreviewButton path={n.path} className={'tree-preview' + (previewed === n.path ? ' on' : '')} title="Preview a component in this file">
+                ▶
+              </PreviewButton>
+            )}
             <span className="tree-actions">
               <button title="Rename / move" onClick={(e) => (e.stopPropagation(), rename(n.path))}>✎</button>
               <button title="Delete" onClick={(e) => (e.stopPropagation(), remove(n.path, isDir))}>🗑</button>

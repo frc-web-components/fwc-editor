@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { monaco, getModel, setActiveEditor } from '../editor/monaco';
 import { handleDrops } from '../editor/drop';
+import { registerPreviewLenses } from '../editor/codelens';
 import { useStore } from '../lib/store';
 import { basename, extname } from '../lib/path';
 import { workspace } from '../workspace';
@@ -32,12 +33,14 @@ export function CodeEditor() {
       dropIntoEditor: { enabled: false },
     });
     const drops = handleDrops(ed);
+    const lenses = registerPreviewLenses();
     ed.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => void workspace.save());
     editor.current = ed;
     setActiveEditor(ed);
     return () => {
       setActiveEditor(undefined);
       drops.dispose();
+      lenses.dispose();
       ed.dispose();
     };
   }, []);

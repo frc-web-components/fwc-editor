@@ -3,7 +3,7 @@ import { useStore } from '../lib/store';
 import { prefs } from '../lib/storage';
 import { TOPIC_MIME } from '../lib/drag';
 import { workspace, type NtTopic, type RobotTarget, type WorkspaceState } from '../workspace';
-import { componentNameFor } from '../preview/codegen';
+import { componentLabel } from '../preview/components';
 
 interface TopicNode {
   name: string;
@@ -121,8 +121,8 @@ export function TopicsPanel() {
       {ntAvailable && !!nt?.topics.length && (
         <p className="topics-hint muted small">
           {component
-            ? `Drag a topic onto a prop of ${componentNameFor(component)}, or into code.`
-            : 'Drag a topic into code. To drag topics onto props, open a component and press "▶ Preview" above the preview.'}
+            ? `Drag a topic onto a prop of ${componentLabel(component.path, component.name)}, or into code.`
+            : 'Drag a topic into code. To drag topics onto props, preview a component: press ▶ in the file tree or above a component.'}
         </p>
       )}
     </div>

@@ -1,5 +1,5 @@
-// The entry point built instead of the app when one file's component is previewed.
-// It renders the file's default export, inside the project's src/preview.tsx wrapper
+// The entry point built instead of the app when one component is previewed. It
+// renders the component, inside the project's src/preview.tsx wrapper
 // if there is one, with props from the editor's props panel:
 //
 //   editor ──{ type: 'bindings' }──▶ harness: props are fixed values or topic names
@@ -37,13 +37,17 @@ interface NtStore {
 interface HarnessDeps {
   React: typeof import('react');
   createRoot: typeof import('react-dom/client').createRoot;
-  target: { default?: unknown };
+  target: Record<string, unknown>;
+  /** The export of `target` to show. */
+  exportName: string;
   Wrapper?: unknown;
   store?: unknown;
-  bindings: Record<string, HarnessBinding>;
+  /** Null until the editor has read the component's props, so required ones have values. */
+  bindings: Record<string, HarnessBinding> | null;
   /** The robot to connect to, chosen in the editor. */
   address: string;
-  path: string;
+  /** The component, as people know it, for messages: "Card in /src/Card.tsx". */
+  label: string;
   reportTopics: typeof reportTopics;
 }
 
@@ -148,20 +152,21 @@ function harness(deps: HarnessDeps) {
     }
   }
 
-  const Target = deps.target.default as import('react').ComponentType<Record<string, unknown>> | undefined;
+  const Target = deps.target[deps.exportName] as import('react').ComponentType<Record<string, unknown>> | undefined;
   const isComponent = typeof Target === 'function' || (typeof Target === 'object' && Target !== null && '$$typeof' in Target);
 
   function Live() {
     const current = React.useSyncExternalStore(subscribe, () => bindings);
     const topics = useTopics();
     const props: Record<string, unknown> = {};
+    if (current === null) return null;
     for (const [name, b] of Object.entries(current)) {
       if ('topic' in b) {
         const v = topics[b.topic]?.value;
         props[name] = v === undefined ? b.fallback : Array.isArray(v) ? v.slice() : v;
       } else props[name] = b.value;
     }
-    if (!isComponent) return h('pre', { style: box }, `The default export of ${deps.path} is not a React component.`);
+    if (!isComponent) return h('pre', { style: box }, `${deps.label} is not a React component.`);
     return h(Boundary, { resetKey: JSON.stringify(current) }, h(Target!, props));
   }
 
@@ -178,12 +183,15 @@ function harness(deps: HarnessDeps) {
 }
 
 export interface HarnessOptions {
+  /** The module the component is imported from. */
   componentPath: string;
+  exportName: string;
+  label: string;
   /** The project's src/preview.tsx, whose default export wraps the component. */
   wrapperPath?: string;
   /** The project's NetworkTables store (src/store/useNt4Store.ts). */
   storePath?: string;
-  bindings: Record<string, HarnessBinding>;
+  bindings: Record<string, HarnessBinding> | null;
   /** The robot to connect to: "localhost", a team number or an address. */
   address: string;
 }
@@ -197,7 +205,7 @@ export function harnessEntry(o: HarnessOptions): string {
     o.wrapperPath ? `import Wrapper from ${q(o.wrapperPath)};` : `const Wrapper = undefined;`,
     o.storePath ? `import store from ${q(o.storePath)};` : `const store = undefined;`,
     '',
-    `(${harness.toString()})({ React, createRoot, target, Wrapper, store, bindings: ${q(o.bindings)}, address: ${q(o.address)}, path: ${q(o.componentPath)}, reportTopics: ${reportTopics.toString()} });`,
+    `(${harness.toString()})({ React, createRoot, target, Wrapper, store, bindings: ${q(o.bindings)}, address: ${q(o.address)}, exportName: ${q(o.exportName)}, label: ${q(o.label)}, reportTopics: ${reportTopics.toString()} });`,
     '',
   ].join('\n');
 }
