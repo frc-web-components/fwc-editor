@@ -1,11 +1,9 @@
-import { useEffect, useRef } from 'react';
-import { Group, Panel, Separator } from 'react-resizable-panels';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useStore } from '../lib/store';
 import { robotAddress, workspace, type ConsoleLevel } from '../workspace';
 import type { BuildMessage } from '../bundler/protocol';
 import { componentLabel, type FoundComponent } from '../preview/components';
 import { PreviewButton } from './PreviewButton';
-import { PropsPanel } from './PropsPanel';
 
 // No allow-same-origin: user code runs in an opaque origin and cannot reach the
 // editor's IndexedDB/localStorage. fetch and WebSocket still work, using CORS.
@@ -72,13 +70,6 @@ export function Preview() {
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };
 
-  const body = (
-    <div className="preview-body">
-      {doc && <iframe key={key} ref={frame} title="Preview" sandbox={SANDBOX} srcDoc={doc} />}
-      {(errors.length > 0 || installError) && <BuildErrors errors={errors} installError={installError} />}
-    </div>
-  );
-
   return (
     <div className="preview">
       <div className="panel-toolbar">
@@ -103,19 +94,10 @@ export function Preview() {
         <button onClick={() => void workspace.rebuild()} title="Rebuild and reload">⟳ Reload</button>
         <button onClick={popOut} disabled={!doc} title="Open in a new tab">↗</button>
       </div>
-      {component ? (
-        <Group orientation="vertical" className="preview-split">
-          <Panel id="preview-frame" defaultSize="55%" minSize={80}>
-            {body}
-          </Panel>
-          <Separator className="separator horizontal" />
-          <Panel id="preview-props" defaultSize="45%" minSize={80}>
-            <PropsPanel />
-          </Panel>
-        </Group>
-      ) : (
-        body
-      )}
+      <div className="preview-body">
+        {doc && <iframe key={key} ref={frame} title="Preview" sandbox={SANDBOX} srcDoc={doc} />}
+        {(errors.length > 0 || installError) && <BuildErrors errors={errors} installError={installError} />}
+      </div>
     </div>
   );
 }
@@ -148,7 +130,8 @@ function BuildErrors({ errors, installError }: { errors: BuildMessage[]; install
   );
 }
 
-export function ConsolePanel() {
+/** The console. `tabs` switch the panel it shares with the props. */
+export function ConsolePanel({ tabs }: { tabs: ReactNode }) {
   const entries = useStore(workspace.store, (s) => s.console);
   const warnings = useStore(workspace.store, (s) => s.buildWarnings);
   const end = useRef<HTMLDivElement>(null);
@@ -160,7 +143,7 @@ export function ConsolePanel() {
   return (
     <div className="console">
       <div className="panel-toolbar">
-        <span className="panel-title">Console</span>
+        {tabs}
         <span className="spacer" />
         <button onClick={() => workspace.clearConsole()}>Clear</button>
       </div>

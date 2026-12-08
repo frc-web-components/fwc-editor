@@ -6,7 +6,8 @@ import { CodeEditor, EditorTabs } from './components/CodeEditor';
 import { FileTree } from './components/FileTree';
 import { PackagesPanel } from './components/PackagesPanel';
 import { TopicsPanel } from './components/TopicsPanel';
-import { ConsolePanel, Preview } from './components/Preview';
+import { Preview } from './components/Preview';
+import { BottomPanel } from './components/BottomPanel';
 import { Notice, StatusBar, Toolbar } from './components/Toolbar';
 
 type SideTab = 'files' | 'topics' | 'packages';
@@ -56,12 +57,12 @@ export function App() {
         <Separator className="separator" />
         <Panel defaultSize="35%" minSize={240}>
           <Group orientation="vertical">
-            <Panel defaultSize="70%" minSize={120}>
+            <Panel defaultSize="62%" minSize={120}>
               <Preview />
             </Panel>
             <Separator className="separator horizontal" />
-            <Panel defaultSize="30%" minSize={60}>
-              <ConsolePanel />
+            <Panel defaultSize="38%" minSize={60}>
+              <BottomPanel />
             </Panel>
           </Group>
         </Panel>

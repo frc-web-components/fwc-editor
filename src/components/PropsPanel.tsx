@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type DragEvent, type InputHTMLAttributes } from 'react';
+import { useEffect, useId, useState, type DragEvent, type InputHTMLAttributes, type ReactNode } from 'react';
 import { useStore } from '../lib/store';
 import { dirname } from '../lib/path';
 import { workspace, type NtTopic, type WorkspaceState } from '../workspace';
@@ -42,8 +42,8 @@ async function copyText(text: string): Promise<boolean> {
   return ok;
 }
 
-/** Sets the props of the previewed component and turns them into code. */
-export function PropsPanel() {
+/** Sets the props of the previewed component and turns them into code. `tabs` switch the panel it shares with the console. */
+export function PropsPanel({ tabs }: { tabs: ReactNode }) {
   const target = useStore(workspace.store, (s) => s.componentPreview);
   const info = useStore(workspace.store, (s) => s.componentProps);
   const error = useStore(workspace.store, (s) => s.componentPropsError);
@@ -70,7 +70,7 @@ export function PropsPanel() {
   return (
     <div className="props-panel">
       <div className="panel-toolbar">
-        <span className="panel-title">Props</span>
+        {tabs}
         <NtStatus available={ntAvailable} nt={nt} />
         <span className="spacer" />
         <button onClick={() => void copy()} disabled={!info} title="Copy a component that renders this one with these props">
