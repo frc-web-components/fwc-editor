@@ -1,16 +1,16 @@
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
-import { NT4Provider } from './nt4/NT4Provider';
+import { NT4Provider } from '../nt4/NT4Provider.js';
 
-// Topic state interface
-interface TopicState {
+/** A topic's latest value and NT4 type. */
+export interface TopicState {
   value: unknown;
   type: string;
   timestamp?: number;
 }
 
-// Store state interface
-interface Nt4State {
+/** The NetworkTables store: the NT4 connection and every topic it has seen. */
+export interface Nt4State {
   // NT4Provider instance
   provider: NT4Provider;
 

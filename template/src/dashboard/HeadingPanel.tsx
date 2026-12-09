@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box';
 import { Gyro } from '@frc-web-components/react/components/Gyro';
-import { useNTValue } from '../store/useNetworktables';
+import { useNTValue } from '@frc-web-components/robot-react';
 import { Panel } from './Panel';
 import { TOPICS } from './topics';
 

@@ -9,39 +9,51 @@ A browser-based React + TypeScript editor that runs as a static site served over
 - **Export project** / **Import project**: a source zip laid out like a Vite app that runs on its own with `npm install` then `npm run dev` or `npm run build`. Export adds the template's `scripts`, build tooling (vite, `@vitejs/plugin-react`, typescript), `vite.config.ts` and `.gitignore` wherever the project has none. The `package-lock.json` pins what the editor installed; `npm install` adds the tooling to it, so use `npm install` rather than `npm ci` the first time. Import removes the tooling again, since the editor can't install it.
 - Projects are stored in IndexedDB in each user's browser.
 
+## Repository layout
+
+| Folder | What it is |
+| --- | --- |
+| `packages/editor/` | The editor (`fwc-editor`), a static site. |
+| `packages/robot-react/` | [`@frc-web-components/robot-react`](packages/robot-react/README.md): the NT4 client, the NetworkTables store and the React hooks dashboards are built with. Components from the `@frc-web-components` packages will move here too. |
+| `template/` | The starter project (`frc-dashboard`). It depends on `@frc-web-components/robot-react`. |
+
+`packages/robot-react` and `template` are npm workspaces, so the template uses the package from this repository. Both use React 18, which `@frc-web-components/react` needs. The editor uses React 19, so it has its own `node_modules` and `package-lock.json` instead of being a workspace: with one shared, hoisted `node_modules`, packages used by the template would load the editor's React. `npm install` at the root installs both.
+
 ## Build and deploy
 
 ```sh
 npm install
-npm run registry   # needs internet: downloads the offline packages into public/registry/
-npm run build      # outputs dist/
+npm run registry   # needs internet: packs robot-react and downloads the offline packages into packages/editor/public/registry/
+npm run build      # builds robot-react, the template and the editor; the site is in packages/editor/dist/
 ```
 
-Copy `dist/` to any static file server. Any sub-path works and no rewrite rules are needed. The server only has to serve files; the `.wasm` MIME type doesn't matter.
+Copy `packages/editor/dist/` to any static file server. Any sub-path works and no rewrite rules are needed. The server only has to serve files; the `.wasm` MIME type doesn't matter.
 `npm run dev` starts a dev server, and `npm run preview -- --host` serves the built `dist/` on your LAN.
 
 ## Choosing the offline packages
 
-Edit `registry.config.json`, then run `npm run registry` on a machine with internet. Each entry is `name` or `name@range`. The script adds:
+Edit `packages/editor/registry.config.json`, then run `npm run registry` on a machine with internet. Each entry in `packages` is `name` or `name@range`. Each entry in `local` is a package folder in this repository, such as `../robot-react`: the script packs it with `npm pack`, whose `prepack` script builds it, and uses it in place of the package of that name on npm. The script adds:
 
 - every dependency and required peer dependency,
 - the matching `@types/*` package for packages that ship no `.d.ts` (when `autoTypes` is on).
 
-It verifies tarball integrity and is incremental. Ship the resulting `public/registry/` inside the site. It is gitignored because it is generated.
+It verifies tarball integrity and is incremental. Ship the resulting `public/registry/` inside the site. It is gitignored because it is generated. `vite build` copies it into `dist/`, so run the build again after the registry.
 
 Users can also add packages without rebuilding the site. In **Packages → Import .tgz files…**, pick the files from `npm pack <name>` (or downloaded from the registry). They're stored in that browser's IndexedDB. Import the package's dependencies too.
 
 ## Starter template
 
-New projects start from `template/`, an example FRC competition dashboard: a standalone Vite + React + TypeScript app built with Material UI, `@frc-web-components/react` and the NT4 client in `template/src/store/`. A switch in its title bar connects it to a simulated robot (`localhost`) or a real one (by team number, at `10.TE.AM.2`). Its field view draws a WPILib `Field2d` over the field images in `template/public/field-images/`, copied from the frc-web-components repository. The NetworkTables keys it reads are in `template/src/dashboard/topics.ts`. Work on it like any other project:
+New projects start from `template/`, an example FRC competition dashboard: a standalone Vite + React + TypeScript app built with Material UI, `@frc-web-components/react` and `@frc-web-components/robot-react` for NetworkTables. A switch in its title bar connects it to a simulated robot (`localhost`) or a real one (by team number, at `10.TE.AM.2`). Its field view draws a WPILib `Field2d` over the field images in `template/public/field-images/`, copied from the frc-web-components repository. The NetworkTables keys it reads are in `template/src/dashboard/topics.ts`. Work on it like any other project:
 
 ```sh
-cd template
-npm install
-npm run dev     # or: npm run build
+npm install            # at the repository root
+npm run dev:template   # builds robot-react, then runs the template's dev server
+npm run build -w frc-dashboard
 ```
 
-`src/template.ts` embeds the folder into the editor at build time. The in-browser copy leaves out tests (`*.test.*`, `*.spec.*`), `vite.config.*`, dotfiles, `package-lock.json` and the `scripts` field. It also drops dependencies the editor's registry can't install, such as vite. Export project adds the scripts, tooling and config back. The remaining dependencies are pinned to the newest version available. When you add a runtime dependency to the template, also add it to `registry.config.json`, or new projects won't get it. Text files are built into the editor's JS. Binary files (images, fonts, audio, video, `.wasm`, `.pdf`) are emitted as separate assets and fetched when a project is created.
+Run `npm run dev -w @frc-web-components/robot-react` beside it to rebuild the package as you change it.
+
+`packages/editor/src/template.ts` embeds the folder into the editor at build time. The in-browser copy leaves out tests (`*.test.*`, `*.spec.*`), `vite.config.*`, dotfiles, `package-lock.json` and the `scripts` field. It also drops dependencies the editor's registry can't install, such as vite. Export project adds the scripts, tooling and config back. The remaining dependencies are pinned to the newest version available. When you add a runtime dependency to the template, also add it to `registry.config.json`, or new projects won't get it. The dependencies of `local` packages are added for you. Text files are built into the editor's JS. Binary files (images, fonts, audio, video, `.wasm`, `.pdf`) are emitted as separate assets and fetched when a project is created.
 
 ## Previewing a component
 
@@ -60,14 +72,14 @@ A component is a top-level function, class or `const` whose name is PascalCase (
 - The **Props** tab under the preview, next to the **Console** tab, lists the component's props, read from its TypeScript types: text, numbers, true/false, string unions and lists of those. Set each prop to a fixed **Value** or to a NetworkTables **Topic**. The topic list shows only topics of a matching type, as published to the preview. `children` that can be text, as in most components, is set as text. Props of other types (callbacks, objects) can only be set in code. Required props start with a value.
 - **Copy code** and **Save as file…** turn the settings into a new component that renders this one, reading topics with `useNTValue`. The new component takes no props, so it can be previewed and used anywhere. Generating is one way: after you edit the new file, the panel doesn't read it back.
 - If the project has `src/preview.tsx`, its default export wraps the component, for example to apply the app's theme. It shouldn't connect to a robot: the editor connects the preview to the robot picked in the **Topics** tab.
-- Topic bindings use the template's NetworkTables store: `src/store/useNt4Store.ts` (topic values and types for the preview) and `src/store/useNetworktables.tsx` (`useNTValue`, for the generated code). Projects without them can still set fixed values.
+- Topic bindings use the NetworkTables store from `@frc-web-components/robot-react`: `useNt4Store` (topic values and types for the preview) and `useNTValue` (for the generated code). Projects made before the package, with `src/store/useNt4Store.ts` and `src/store/useNetworktables.tsx`, use those files instead. Projects with neither can still set fixed values.
 - Prop values and topics are remembered for each file in that browser. Changing them doesn't rebuild. Saving the file rebuilds and reads its props again.
 
 The template's `src/dashboard/NumberCard.tsx` is an example to try it on.
 
 ## NetworkTables topics
 
-The **Topics** tab in the sidebar shows the topics the preview sees as a tree, grouped by the parts of their names, with each topic's current value (or its type, for values without a short form). It works for the whole app and for a previewed component, in projects with the template's `src/store/useNt4Store.ts`. Type in the filter box to find a topic.
+The **Topics** tab in the sidebar shows the topics the preview sees as a tree, grouped by the parts of their names, with each topic's current value (or its type, for values without a short form). It works for the whole app and for a previewed component, in projects that use `@frc-web-components/robot-react` as the template does. Type in the filter box to find a topic.
 
 While a component is previewed, the tab also picks the robot it connects to: **Simulation** (`localhost`) or **Robot**, by team number. The choice is remembered and changing it doesn't rebuild. The whole app picks its robot in its own title bar.
 
@@ -75,6 +87,8 @@ While a component is previewed, the tab also picks the robot it connects to: **S
 - Drag a topic into code to insert its name: as is inside a string, as in `useNTValue('')`, and in quotes elsewhere.
 
 ## Architecture
+
+The editor, in `packages/editor/`:
 
 ```
 src/

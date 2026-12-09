@@ -1,35 +1,19 @@
 {
-  "name": "fwc-editor",
-  "version": "0.1.0",
+  "name": "fwc-editor-monorepo",
   "private": true,
-  "description": "Offline, backend-free React + TypeScript editor that runs in the browser",
-  "homepage": "https://github.com/frc-web-components/fwc-editor",
+  "description": "The FWC editor, the packages its dashboards are built from, and its starter template",
   "type": "module",
+  "workspaces": [
+    "packages/robot-react",
+    "template"
+  ],
   "scripts": {
-    "registry": "node scripts/build-registry.mjs",
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "postinstall": "cd packages/editor && npm install",
+    "dev": "cd packages/editor && npm run dev",
+    "dev:template": "npm run build -w @frc-web-components/robot-react && npm run dev -w frc-dashboard",
+    "registry": "cd packages/editor && npm run registry",
+    "build": "npm run build --workspaces && cd packages/editor && npm run build",
     "build:full": "npm run registry && npm run build",
-    "preview": "vite preview --host",
-    "typecheck": "tsc --noEmit"
-  },
-  "dependencies": {
-    "esbuild-wasm": "^0.28.2",
-    "fflate": "^0.8.3",
-    "idb-keyval": "^6.3.0",
-    "monaco-editor": "^0.58.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-resizable-panels": "^4.24.3",
-    "semver": "^7.8.6"
-  },
-  "devDependencies": {
-    "@types/node": "^26.6.11",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
-    "@types/semver": "^7.8.0",
-    "@vitejs/plugin-react": "^6.3.0",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.0"
+    "typecheck": "npm run build -w @frc-web-components/robot-react && npm run typecheck --workspaces && cd packages/editor && npm run typecheck"
   }
 }

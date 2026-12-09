@@ -1,6 +1,6 @@
-// Starter project for new workspaces, taken from the standalone project in /template.
-// That folder is a normal Vite React-TS app (`cd template && npm install && npm run
-// dev`). Its files are built into the editor.
+// Starter project for new workspaces, taken from the standalone project in the
+// repository's template/ folder. That folder is a normal Vite React-TS app (`npm run
+// dev:template` from the repository root). Its files are built into the editor.
 //
 // The in-browser copy leaves out what only the standalone toolchain uses: tests,
 // vite.config.*, dotfiles, the lockfile, and dependencies the editor's registry
@@ -9,40 +9,49 @@
 // Text files are embedded in the editor's JS. Binary files (images, fonts, ...) are
 // emitted as separate assets and fetched from the editor's own server when a project
 // is created, so they don't weigh down the editor's bundle.
-// Vite needs the glob patterns written out literally, so the lists are repeated.
+// Vite needs the glob patterns written out literally, so the lists are repeated. They
+// are relative to this file: the template is three folders up, outside the editor.
 import semver from 'semver';
 
-const text = import.meta.glob<string>(
+const rawText = import.meta.glob<string>(
   [
-    '/template/**/*',
-    '!/template/**/*.{png,jpg,jpeg,gif,webp,avif,ico,bmp,woff,woff2,ttf,otf,eot,mp3,wav,ogg,mp4,webm,wasm,glb,pdf}',
-    '!/template/node_modules/**',
-    '!/template/dist/**',
-    '!/template/package-lock.json',
-    '!/template/vite.config.*',
-    '!/template/vitest.config.*',
-    '!/template/**/*.{test,spec}.*',
-    '!/template/**/.*',
+    '../../../template/**/*',
+    '!../../../template/**/*.{png,jpg,jpeg,gif,webp,avif,ico,bmp,woff,woff2,ttf,otf,eot,mp3,wav,ogg,mp4,webm,wasm,glb,pdf}',
+    '!../../../template/node_modules/**',
+    '!../../../template/dist/**',
+    '!../../../template/package-lock.json',
+    '!../../../template/vite.config.*',
+    '!../../../template/vitest.config.*',
+    '!../../../template/**/*.{test,spec}.*',
+    '!../../../template/**/.*',
   ],
   { query: '?raw', import: 'default', eager: true },
 );
 
-const binary = import.meta.glob<string>(
+const rawBinary = import.meta.glob<string>(
   [
-    '/template/**/*.{png,jpg,jpeg,gif,webp,avif,ico,bmp,woff,woff2,ttf,otf,eot,mp3,wav,ogg,mp4,webm,wasm,glb,pdf}',
-    '!/template/node_modules/**',
-    '!/template/dist/**',
+    '../../../template/**/*.{png,jpg,jpeg,gif,webp,avif,ico,bmp,woff,woff2,ttf,otf,eot,mp3,wav,ogg,mp4,webm,wasm,glb,pdf}',
+    '!../../../template/node_modules/**',
+    '!../../../template/dist/**',
   ],
   { query: '?url', import: 'default', eager: true },
 );
 
 // Files only the standalone toolchain uses. They're left out of new projects and
 // added back when a project is exported.
-const toolingFiles = import.meta.glob<string>(['/template/vite.config.*', '/template/.gitignore'], {
+const rawToolingFiles = import.meta.glob<string>(['../../../template/vite.config.*', '../../../template/.gitignore'], {
   query: '?raw',
   import: 'default',
   eager: true,
 });
+
+/** Glob keys come back relative to this file; the rest of the module uses `/template/...`. */
+const TEMPLATE_GLOB_DIR = '../../../template';
+const fromTemplate = <T>(files: Record<string, T>): Record<string, T> =>
+  Object.fromEntries(Object.entries(files).map(([path, value]) => ['/template' + path.slice(TEMPLATE_GLOB_DIR.length), value]));
+const text = fromTemplate(rawText);
+const binary = fromTemplate(rawBinary);
+const toolingFiles = fromTemplate(rawToolingFiles);
 
 const projectPath = (p: string) => p.slice('/template'.length);
 

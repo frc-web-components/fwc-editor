@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
-import useNt4Store from '../store/useNt4Store';
-import { addressFor, useConnectionSettings } from '../store/useConnectionSettings';
+import { addressFor, useConnectionSettings, useNt4Store } from '@frc-web-components/robot-react';
 
 /** Keeps the NT4 client connected to the address chosen in the connection settings. */
 export function useRobotConnection() {

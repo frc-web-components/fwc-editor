@@ -1,5 +1,6 @@
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -45,5 +46,6 @@ export default defineConfig({
     // esbuild.wasm and other binaries must stay separate files, never inlined.
     assetsInlineLimit: 0,
   },
-  server: { host: true },
+  // The starter template is outside the editor's folder, in the repository's template/.
+  server: { host: true, fs: { allow: [fileURLToPath(new URL('../..', import.meta.url))] } },
 });

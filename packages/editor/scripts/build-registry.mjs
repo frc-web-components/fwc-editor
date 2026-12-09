@@ -9,8 +9,14 @@
 // installs packages from these files, so the editor needs no internet at runtime.
 // Run it on a machine with internet; it is incremental (existing, verified
 // tarballs are kept) and removes tarballs that are no longer needed.
+//
+// The config's "local" entries are package folders in this repository, such as
+// ../robot-react. Each is packed with `npm pack` (its prepack script builds it) and
+// takes the place of that name on npm; its dependencies still come from npm.
 
+import { execSync } from 'node:child_process';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
@@ -61,12 +67,17 @@ const tarballFile = (name, version) => `tarballs/${name.replace('/', '+')}-${ver
 const selected = new Map();
 const warnings = [];
 
+/** name -> { meta, buf }: packages packed from folders in this repository. */
+const local = new Map();
+
 async function addPackage(name, range, { optional = false, via = '(config)' } = {}) {
   // "npm:pkg@range" aliases install pkg under another name; the registry only needs pkg.
   if (range.startsWith('npm:')) {
     const target = parseSpec(range.slice(4));
     return addPackage(target.name, target.range, { optional, via });
   }
+  const own = local.get(name);
+  if (own && (range === 'latest' || semver.satisfies(own.meta.version, range))) return select(own.meta);
   const pack = await getPackument(name);
   if (!pack) {
     if (!optional) warnings.push(`${name}@${range} not found (required by ${via})`);
@@ -80,6 +91,12 @@ async function addPackage(name, range, { optional = false, via = '(config)' } = 
   const meta = pack.versions[version];
   // Native/platform-specific packages cannot run in a browser.
   if (optional && (meta.os || meta.cpu)) return null;
+  return select(meta);
+}
+
+/** Adds a version to the registry, with its dependencies. */
+async function select(meta) {
+  const { name, version } = meta;
   if (!selected.has(name)) selected.set(name, new Map());
   const versions = selected.get(name);
   if (versions.has(version)) return meta;
@@ -136,8 +153,45 @@ function tarballPackageJson(gz) {
   return {};
 }
 
+/**
+ * Packs a package folder of this repository, as it would be published. Its tarball
+ * URL is the one npm will give it, so lockfiles of exported projects work once it's
+ * published (npm pack is reproducible, so the integrity matches too).
+ */
+async function packLocal(dir) {
+  const abs = path.resolve(root, dir);
+  const dest = await fs.mkdtemp(path.join(os.tmpdir(), 'fwc-registry-pack-'));
+  try {
+    console.log(`Packing ${path.relative(root, abs) || '.'} ...`);
+    execSync(`npm pack --pack-destination "${dest}"`, { cwd: abs, stdio: ['ignore', 'ignore', 'inherit'] });
+    const [file] = (await fs.readdir(dest)).filter((f) => f.endsWith('.tgz'));
+    if (!file) throw new Error(`npm pack made no tarball in ${abs}`);
+    const buf = await fs.readFile(path.join(dest, file));
+    const pj = tarballPackageJson(buf);
+    if (!pj.name || !pj.version) throw new Error(`${abs} has no package name or version`);
+    const meta = {
+      ...pj,
+      dist: {
+        integrity: 'sha512-' + crypto.createHash('sha512').update(buf).digest('base64'),
+        shasum: crypto.createHash('sha1').update(buf).digest('hex'),
+        tarball: `${REGISTRY}/${pj.name}/-/${pj.name.split('/').pop()}-${pj.version}.tgz`,
+      },
+    };
+    local.set(pj.name, { meta, buf });
+    console.log(`  ${pj.name}@${pj.version} (local)`);
+    return meta;
+  } finally {
+    await fs.rm(dest, { recursive: true, force: true });
+  }
+}
+
 async function download(name, version, meta) {
   const file = path.join(outDir, tarballFile(name, version));
+  const own = local.get(name);
+  if (own?.meta.version === version) {
+    await fs.writeFile(file, own.buf);
+    return own.buf;
+  }
   try {
     const existing = await fs.readFile(file);
     if (integrityOk(existing, meta.dist.integrity, meta.dist.shasum)) return existing;
@@ -167,8 +221,11 @@ async function mapLimit(items, limit, fn) {
 // ---- main -------------------------------------------------------------------
 
 await fs.mkdir(tarDir, { recursive: true });
-console.log(`Resolving ${config.packages.length} package spec(s) from ${REGISTRY} ...`);
 const roots = [];
+// Packed first, so packages from npm that depend on them get these versions.
+for (const dir of config.local ?? []) await packLocal(dir);
+for (const { meta } of local.values()) roots.push(await select(meta));
+console.log(`Resolving ${config.packages.length} package spec(s) from ${REGISTRY} ...`);
 for (const spec of config.packages) {
   const { name, range } = parseSpec(spec);
   const meta = await addPackage(name, range);
@@ -240,7 +297,7 @@ const index = {
   format: 1,
   generatedAt: new Date().toISOString(),
   source: REGISTRY,
-  requested: config.packages,
+  requested: [...local.keys(), ...config.packages],
   packages: Object.fromEntries(Object.entries(packages).sort(([a], [b]) => a.localeCompare(b))),
 };
 await fs.writeFile(path.join(outDir, 'index.json'), JSON.stringify(index));

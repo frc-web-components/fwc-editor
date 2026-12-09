@@ -1,4 +1,4 @@
-import useNt4Store from './useNt4Store';
+import useNt4Store from './useNt4Store.js';
 
 /**
  * Hook to monitor the WebSocket connection status

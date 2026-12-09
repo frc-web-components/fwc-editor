@@ -2,7 +2,7 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { BooleanBox } from '@frc-web-components/react/components/BooleanBox';
 import { VoltageView } from '@frc-web-components/react/components/VoltageView';
-import { useNTValue } from '../store/useNetworktables';
+import { useNTValue } from '@frc-web-components/robot-react';
 import { Panel } from './Panel';
 import { TOPICS } from './topics';
 

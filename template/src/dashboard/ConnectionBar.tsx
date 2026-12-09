@@ -6,9 +6,13 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
-import { useNTConnection } from '../store/useNetworktables';
-import { getRobotAddress } from '../store/nt4/client/utils';
-import { parseTeamNumber, useConnectionSettings, type ConnectionMode } from '../store/useConnectionSettings';
+import {
+  getRobotAddress,
+  parseTeamNumber,
+  useConnectionSettings,
+  useNTConnection,
+  type ConnectionMode,
+} from '@frc-web-components/robot-react';
 
 /** Title bar with the simulation/robot switch, the team number and the connection status. */
 export function ConnectionBar() {

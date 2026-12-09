@@ -1,6 +1,6 @@
 import Typography from '@mui/material/Typography';
 import { SendableChooser } from '@frc-web-components/react/components/SendableChooser';
-import { useNTValue } from '../store/useNetworktables';
+import { useNTValue } from '@frc-web-components/robot-react';
 import { Panel } from './Panel';
 import { TOPICS } from './topics';
 

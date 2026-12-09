@@ -11,11 +11,25 @@
 // runs the app and only sends 'topics'.
 //
 // Bindings change without a rebuild. Topic values come from the project's own
-// NetworkTables store (the template's src/store/useNt4Store.ts), the same one
-// `useNTValue` reads in the generated code.
+// NetworkTables store (useNt4Store from @frc-web-components/robot-react, as in the
+// template), the same one `useNTValue` reads in the generated code.
 import type { HarnessBinding } from './codegen';
 
 export const HARNESS_PATH = '/__fwc__/preview-entry.ts';
+
+/**
+ * Where the project's NetworkTables store comes from: a project file or a package,
+ * and the name it's exported as there ('default' for a default export).
+ */
+export interface StoreImport {
+  from: string;
+  name: string;
+}
+
+function importStore(s: StoreImport): string {
+  const from = JSON.stringify(s.from);
+  return s.name === 'default' ? `import store from ${from};` : `import { ${s.name} as store } from ${from};`;
+}
 
 interface TopicState {
   value: unknown;
@@ -189,8 +203,8 @@ export interface HarnessOptions {
   label: string;
   /** The project's src/preview.tsx, whose default export wraps the component. */
   wrapperPath?: string;
-  /** The project's NetworkTables store (src/store/useNt4Store.ts). */
-  storePath?: string;
+  /** The project's NetworkTables store. */
+  store?: StoreImport;
   bindings: Record<string, HarnessBinding> | null;
   /** The robot to connect to: "localhost", a team number or an address. */
   address: string;
@@ -203,7 +217,7 @@ export function harnessEntry(o: HarnessOptions): string {
     `import { createRoot } from 'react-dom/client';`,
     `import * as target from ${q(o.componentPath)};`,
     o.wrapperPath ? `import Wrapper from ${q(o.wrapperPath)};` : `const Wrapper = undefined;`,
-    o.storePath ? `import store from ${q(o.storePath)};` : `const store = undefined;`,
+    o.store ? importStore(o.store) : `const store = undefined;`,
     '',
     `(${harness.toString()})({ React, createRoot, target, Wrapper, store, bindings: ${q(o.bindings)}, address: ${q(o.address)}, exportName: ${q(o.exportName)}, label: ${q(o.label)}, reportTopics: ${reportTopics.toString()} });`,
     '',
@@ -213,11 +227,10 @@ export function harnessEntry(o: HarnessOptions): string {
 /** Built instead of the app's entry, so the editor sees the app's topics too. */
 export const APP_PATH = '/__fwc__/app-entry.ts';
 
-export function appEntry(entryPath: string, storePath: string): string {
-  const q = JSON.stringify;
+export function appEntry(entryPath: string, store: StoreImport): string {
   return [
-    `import ${q(entryPath)};`,
-    `import store from ${q(storePath)};`,
+    `import ${JSON.stringify(entryPath)};`,
+    importStore(store),
     '',
     `(${reportTopics.toString()})(store);`,
     '',

@@ -20,7 +20,7 @@ import type { Lockfile, PackageJson } from './npm/types';
 import { disposeAllModels, disposeModel, getModel, revealPosition, setNodeModulesTypes, upsertModel } from './editor/monaco';
 import { starterFiles, withStandaloneTooling, withoutStandaloneTooling } from './template';
 import { findComponentExports, readComponentProps, type ComponentPropsInfo } from './preview/props';
-import { APP_PATH, HARNESS_PATH, appEntry, harnessEntry } from './preview/harness';
+import { APP_PATH, HARNESS_PATH, appEntry, harnessEntry, type StoreImport } from './preview/harness';
 import { canHoldComponents, componentLabel, findComponents, findImports, isComponentName, isPackagePath, type FoundComponent } from './preview/components';
 import { defaultTargetPath, emptyValue, generateComponent, harnessBindings, type Binding, type Bindings, type HarnessBinding } from './preview/codegen';
 
@@ -101,9 +101,12 @@ const sameTarget = (a?: PreviewTarget, b?: PreviewTarget) => a?.path === b?.path
 /** A NetworkTables topic: its name, its NT4 type, and a short text of its value. */
 export type NtTopic = [key: string, type: string, value: string];
 
-/** Project files the component preview builds on, without their extension. */
+/** The package with the NetworkTables store (useNt4Store) and hooks (useNTValue), as in the template. */
+export const NT_PACKAGE = '@frc-web-components/robot-react';
+/** Project files with the same store and hooks, in projects made before the package, without their extension. */
 const NT_STORE = '/src/store/useNt4Store';
 const NT_HOOKS = '/src/store/useNetworktables';
+/** The project file whose default export wraps a previewed component, without its extension. */
 const PREVIEW_WRAPPER = '/src/preview';
 /** The export a copy of a file adds for a component the file doesn't export. */
 const EXPOSED_EXPORT = '__fwc_component__';
@@ -388,12 +391,12 @@ class Workspace {
         return;
       }
     }
-    const ntAvailable = !!this.projectFile(NT_STORE) && !!this.projectFile(NT_HOOKS);
+    const store = this.ntModules()?.store;
+    const ntAvailable = !!store;
     if (ntAvailable !== this.state.ntAvailable) this.set({ ntAvailable });
     const appEntryPath = findEntry(this.files);
-    const storePath = ntAvailable ? this.projectFile(NT_STORE) : undefined;
     // The app is built from a wrapper that also reports its topics to the editor.
-    const entry = component ? HARNESS_PATH : appEntryPath && storePath ? APP_PATH : appEntryPath;
+    const entry = component ? HARNESS_PATH : appEntryPath && store ? APP_PATH : appEntryPath;
     if (!entry) {
       this.set({ buildErrors: [{ text: 'No entry point. Add <script type="module" src="/src/main.tsx"> to index.html or create src/main.tsx.' }] });
       return;
@@ -415,13 +418,13 @@ class Workspace {
           exportName: exposed ? EXPOSED_EXPORT : found!.exportName!,
           label: `${componentLabel(component.path, component.name)} in ${component.path}`,
           wrapperPath: this.projectFile(PREVIEW_WRAPPER),
-          storePath,
+          store,
           bindings: this.previewBindings(),
           address: robotAddress(this.state.robot),
         });
         await this.bundler.write([[HARNESS_PATH, source]]);
       } else if (entry === APP_PATH) {
-        await this.bundler.write([[APP_PATH, appEntry(appEntryPath!, storePath!)]]);
+        await this.bundler.write([[APP_PATH, appEntry(appEntryPath!, store!)]]);
       }
       const r = await this.bundler.build(entry, 'development');
       // Messages about the copy are about the file: the copy only adds a line at the end.
@@ -453,6 +456,18 @@ class Workspace {
   /** The project file at `base` plus a source extension, if there is one. */
   private projectFile(base: string): string | undefined {
     return SOURCE_EXT.map((ext) => base + ext).find((p) => this.files.has(p));
+  }
+
+  /** Where the project's NetworkTables store and its `useNTValue` hook come from, if it has them. */
+  private ntModules(): { store: StoreImport; hooks: string } | undefined {
+    // A project's own copy comes first: it's the store the project's components use.
+    const store = this.projectFile(NT_STORE);
+    const hooks = this.projectFile(NT_HOOKS);
+    if (store && hooks) return { store: { from: store, name: 'default' }, hooks };
+    if (this.nodeModules.has(`/node_modules/${NT_PACKAGE}/package.json`)) {
+      return { store: { from: NT_PACKAGE, name: 'useNt4Store' }, hooks: NT_PACKAGE };
+    }
+    return undefined;
   }
 
   // Without a name for a default export, which is how the first version saved them.
@@ -615,7 +630,7 @@ class Workspace {
       targetPath,
       props: componentProps.props,
       bindings,
-      hooksPath: this.projectFile(NT_HOOKS) ?? NT_HOOKS,
+      hooksModule: this.ntModules()?.hooks ?? NT_PACKAGE,
     });
   }
 

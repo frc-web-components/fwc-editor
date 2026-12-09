@@ -148,8 +148,8 @@ export interface CodeOptions {
   targetPath: string;
   props: PropInfo[];
   bindings: Bindings;
-  /** The project file that exports `useNTValue`. */
-  hooksPath: string;
+  /** The module that exports `useNTValue`: a project file, or a package such as '@frc-web-components/robot-react'. */
+  hooksModule: string;
 }
 
 /** A component that renders the previewed one with its bindings, as TSX source. */
@@ -198,8 +198,10 @@ export function generateComponent(o: CodeOptions): string {
         : ['  return (', `    <${imported}`, ...attrs.map((a) => `      ${a}`), '    >', `      ${children}`, `    </${imported}>`, '  );'];
 
   const lines: string[] = [];
-  if (hooks.length) lines.push(`import { useNTValue } from ${quote(relativeImport(o.targetPath, o.hooksPath))};`);
-  const from = o.componentPath.startsWith('/') ? relativeImport(o.targetPath, o.componentPath) : o.componentPath;
+  // Project files are imported by a relative path, packages by their name.
+  const specifier = (module: string) => (module.startsWith('/') ? relativeImport(o.targetPath, module) : module);
+  if (hooks.length) lines.push(`import { useNTValue } from ${quote(specifier(o.hooksModule))};`);
+  const from = specifier(o.componentPath);
   lines.push(`import ${importClause} from ${quote(from)};`, '');
   lines.push(`/** ${imported}${hooks.length ? ' showing values from NetworkTables' : ' with its props set'}. */`);
   lines.push(`export default function ${name}() {`);

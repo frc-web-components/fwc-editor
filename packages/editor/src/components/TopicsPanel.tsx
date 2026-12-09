@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type DragEvent } from 'react';
 import { useStore } from '../lib/store';
 import { prefs } from '../lib/storage';
 import { TOPIC_MIME } from '../lib/drag';
-import { workspace, type NtTopic, type RobotTarget, type WorkspaceState } from '../workspace';
+import { NT_PACKAGE, workspace, type NtTopic, type RobotTarget, type WorkspaceState } from '../workspace';
 import { componentLabel } from '../preview/components';
 
 interface TopicNode {
@@ -131,7 +131,7 @@ export function TopicsPanel() {
 
 function TopicsMessage({ ntAvailable, nt, shown, filtered }: { ntAvailable: boolean; nt: WorkspaceState['nt']; shown: number; filtered: boolean }) {
   let text: string | undefined;
-  if (!ntAvailable) text = 'This project has no NetworkTables store. Topics are read with src/store/useNt4Store.ts, as in the FRC dashboard template.';
+  if (!ntAvailable) text = `This project has no NetworkTables store. Install ${NT_PACKAGE}, as in the FRC dashboard template: topics are read with its useNt4Store.`;
   else if (!nt) text = 'Waiting for the preview…';
   else if (!nt.connected && !nt.topics.length) text = 'Start the robot simulator, or connect to a robot.';
   else if (!nt.topics.length) text = 'Nothing is published yet.';
@@ -142,7 +142,7 @@ function TopicsMessage({ ntAvailable, nt, shown, filtered }: { ntAvailable: bool
 export function NtStatus({ available, nt }: { available: boolean; nt: WorkspaceState['nt'] }) {
   if (!available) {
     return (
-      <span className="nt-status" title="Topics are read with src/store/useNt4Store.ts and src/store/useNetworktables.tsx, as in the FRC dashboard template.">
+      <span className="nt-status" title={`Topics are read with useNt4Store and useNTValue from ${NT_PACKAGE}, as in the FRC dashboard template.`}>
         No NetworkTables store
       </span>
     );

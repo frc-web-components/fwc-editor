@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 
 export type ConnectionMode = 'simulation' | 'robot';
 
-interface ConnectionSettings {
+export interface ConnectionSettings {
   mode: ConnectionMode;
   /** Only set to a valid team number, so robot mode always has an address. */
   teamNumber: number | null;

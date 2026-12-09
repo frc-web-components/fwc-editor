@@ -1,7 +1,7 @@
-import StructDecoder from './StructDecoder';
-import SourceProvider from './SourceProvider';
-import { NT4_Client, NT4_Topic } from './client/NT4';
-import { getRobotAddress } from './client/utils';
+import StructDecoder from './StructDecoder.js';
+import SourceProvider from './SourceProvider.js';
+import { NT4_Client, NT4_Topic } from './client/NT4.js';
+import { getRobotAddress } from './client/utils.js';
 
 const basicTypes = [
   'boolean',
