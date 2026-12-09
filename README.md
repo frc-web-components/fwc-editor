@@ -14,10 +14,10 @@ A browser-based React + TypeScript editor that runs as a static site served over
 | Folder | What it is |
 | --- | --- |
 | `packages/editor/` | The editor (`fwc-editor`), a static site. |
-| `packages/robot-react/` | [`@frc-web-components/robot-react`](packages/robot-react/README.md): the NT4 client, the NetworkTables store and the React hooks dashboards are built with. Components from the `@frc-web-components` packages will move here too. |
+| `packages/robot-react/` | [`@frc-web-components/robot-react`](packages/robot-react/README.md): the NT4 client, the NetworkTables store, the React hooks and the dashboard components that dashboards are built with. |
 | `template/` | The starter project (`frc-dashboard`). It depends on `@frc-web-components/robot-react`. |
 
-`packages/robot-react` and `template` are npm workspaces, so the template uses the package from this repository. Both use React 18, which `@frc-web-components/react` needs. The editor uses React 19, so it has its own `node_modules` and `package-lock.json` instead of being a workspace: with one shared, hoisted `node_modules`, packages used by the template would load the editor's React. `npm install` at the root installs both.
+`packages/robot-react` and `template` are npm workspaces, so the template uses the package from this repository. Both use React 18. The editor uses React 19, so it has its own `node_modules` and `package-lock.json` instead of being a workspace: with one shared, hoisted `node_modules`, packages used by the template would load the editor's React. `npm install` at the root installs both.
 
 ## Build and deploy
 
@@ -43,7 +43,7 @@ Users can also add packages without rebuilding the site. In **Packages → Impor
 
 ## Starter template
 
-New projects start from `template/`, an example FRC competition dashboard: a standalone Vite + React + TypeScript app built with Material UI, `@frc-web-components/react` and `@frc-web-components/robot-react` for NetworkTables. A switch in its title bar connects it to a simulated robot (`localhost`) or a real one (by team number, at `10.TE.AM.2`). Its field view draws a WPILib `Field2d` over the field images in `template/public/field-images/`, copied from the frc-web-components repository. The NetworkTables keys it reads are in `template/src/dashboard/topics.ts`. Work on it like any other project:
+New projects start from `template/`, an example FRC competition dashboard: a standalone Vite + React + TypeScript app built with Material UI and `@frc-web-components/robot-react`, which provides the NetworkTables connection and the dashboard components. A switch in its title bar connects it to a simulated robot (`localhost`) or a real one (by team number, at `10.TE.AM.2`). Its field view draws a WPILib `Field2d` over the field images in `template/public/field-images/`, copied from the frc-web-components repository. The NetworkTables keys it reads are in `template/src/dashboard/topics.ts`. Work on it like any other project:
 
 ```sh
 npm install            # at the repository root

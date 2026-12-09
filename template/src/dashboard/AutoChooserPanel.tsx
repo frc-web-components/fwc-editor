@@ -1,6 +1,5 @@
 import Typography from '@mui/material/Typography';
-import { SendableChooser } from '@frc-web-components/react/components/SendableChooser';
-import { useNTValue } from '@frc-web-components/robot-react';
+import { SendableChooser, useNTValue } from '@frc-web-components/robot-react';
 import { Panel } from './Panel';
 import { TOPICS } from './topics';
 
@@ -25,11 +24,11 @@ export function AutoChooserPanel() {
       ) : (
         <SendableChooser
           label=""
-          options={[...options]}
+          options={options}
           default={defaultOption}
           active={active}
           selected={selected || active || defaultOption}
-          onchange={(e: Event) => setSelected((e as CustomEvent<{ selected: string }>).detail.selected)}
+          onChange={setSelected}
           style={{ width: '100%' }}
         />
       )}

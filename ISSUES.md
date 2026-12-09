@@ -24,29 +24,21 @@ The tests ran in Node, which doesn't enforce CORS, so this is unverified. Check 
 ### Placeholder NetworkTables keys
 `/FMSInfo` (published by WPILib's `DriverStation`) and `/SmartDashboard/Alerts` (WPILib's `Alert`) are standard. The heading, battery voltage, match time, auto chooser name and the three indicators in [topics.ts](template/src/dashboard/topics.ts) are examples. Teams have to match them to their robot code.
 
-## `@frc-web-components/react` and `@frc-web-components/fwc`
+## Components (`packages/robot-react/src/components/`, `src/field3d/`)
 
-### React peer range excludes React 19
-`@frc-web-components/react@2.1.3` declares a peer dependency on `react` and `react-dom` `^18.3.1`, so `npm install` fails with React 19. The template uses React 18.3.1 for this reason. The components are `@lit/react` wrappers, and `@lit/react` supports React 19, so widening the range to `^18.3.1 || ^19` should be enough. Once that's published, the template can move back to React 19.
+### Images and models aren't shipped
+The components load their assets from URLs relative to the page, and the package includes none of them:
 
-### Main entry pulls in three.js and the whole fwc library
-- Importing from `@frc-web-components/react` loads every component, including `Field3d`, which brings in three.js.
-- `BasicFmsInfo` and `Mechanism2d` import the root of `@frc-web-components/fwc` (`FrcDashboard`, `dashboardElementConfigs`), which pulls in the whole library.
+- `Field` loads `./field-images/<image>`. The template copies the images into `public/field-images/`. A custom or newer field can be passed with the `fieldConfigs` prop.
+- `CanvasMjpgStream` shows `./no-camera-stream.jpg` until a stream connects. The template doesn't have that file, so the image is broken until a stream connects.
+- `Field3d` loads its field and robot models from `./3d-models/`. The template doesn't have them, so `Field3d` shows an empty scene.
 
-The template avoids both: it imports each component from its own path (`@frc-web-components/react/components/Gyro`) and builds the FMS panel with MUI. If `BasicFmsInfo` imported only what it needs, it could be used directly.
+In the editor's preview, those relative URLs only work because the preview runtime maps them to the project's `public/` files. Shipping the images as package assets would remove the copying. The 3D models are large (several MB each), so they may be better left for projects to add.
 
-### `Field` images aren't shipped
-`Field` loads its background from relative URLs such as `./field-images/2026-field.jpg`, and neither package includes those files. Every app has to copy the images into its own `public/field-images/`, and the template does this. In the editor's preview, those relative URLs only work because the preview runtime maps them to the project's `public/` files.
+### Not checked against a real camera or real models
+The test page rendered every component and exercised each control, but `CanvasMjpgStream` wasn't run against a real MJPEG stream, and `Field3d` wasn't run with the 3D model files in place.
 
-The image can't be passed in either. `Field` has no `image` property, and its list of games isn't exported, so there's no way to use a custom or newer field image. Shipping the images as package assets and adding an `image` property would remove the copying and allow custom fields.
+## Template (`template/`)
 
-### three.js version conflict
-`@frc-web-components/fwc@3.2.1` depends on `three@^0.151.3`, but its dependency `urdf-loader@0.12.7` declares a peer on `three@>=0.152.0`. The editor's installer warns (`Conflicting versions of three`) and keeps 0.151.3, and the offline registry carries both 0.151.3 and 0.187.0. The dashboard doesn't bundle three.js, so it isn't affected. Raising fwc's three range to `>=0.152` would fix it.
-
-### `npm audit` warnings from `js-beautify`
-`npm audit` in `template/` reports 6 moderate vulnerabilities. All of them come through `@frc-web-components/fwc` → `js-beautify` → `glob` / `editorconfig` → `minimatch` (a denial of service in `minimatch` and an AbortSignal bypass in `glob`). These are Node file-system tools that never run in the dashboard, and `js-beautify` isn't in its bundle. The fix npm suggests (downgrading to `@frc-web-components/react@0.8.3`) isn't a real option. Updating `js-beautify` in fwc, or moving it to a dev or optional dependency if it's only used for editing, would clear the warnings.
-
-## Editor
-
-### Offline registry size
-Adding the dashboard's packages grew `public/registry/` from about 3 MB to 24 MB (218 tarballs). Most of that is there only because `@frc-web-components/fwc` is a required peer of `@frc-web-components/react`: three.js (5.8 MB and 4.6 MB), d3, and `js-beautify` with its dependencies. The dashboard uses none of them, but the editor's installer has to resolve and extract them for every new project. Making fwc an optional peer of `@frc-web-components/react`, or splitting its heavy components out, would shrink both the registry and install time.
+### Still on React 18
+The template used React 18 because `@frc-web-components/react@2.1.3` declared a `^18.3.1` peer. It no longer uses that package, and `@frc-web-components/robot-react` works with React 18 or later, so the template could move to React 19.

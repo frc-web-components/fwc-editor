@@ -1,5 +1,4 @@
-import { NetworkAlerts } from '@frc-web-components/react/components/NetworkAlerts';
-import { useNTValue } from '@frc-web-components/robot-react';
+import { NetworkAlerts, useNTValue } from '@frc-web-components/robot-react';
 import { Panel } from './Panel';
 import { TOPICS } from './topics';
 
@@ -12,7 +11,7 @@ export function AlertsPanel() {
 
   return (
     <Panel title="Alerts">
-      <NetworkAlerts hideTitle errors={[...errors]} warnings={[...warnings]} infos={[...infos]} style={{ width: '100%' }} />
+      <NetworkAlerts hideTitle errors={errors} warnings={warnings} infos={infos} style={{ width: '100%' }} />
     </Panel>
   );
 }

@@ -20,7 +20,9 @@
     "react-dom@^18",
     "@types/react@^18",
     "@types/react-dom@^18",
-    "@frc-web-components/react@^2",
+    "three@^0.187",
+    "@types/three@^0.187",
+    "urdf-loader@^0.13",
     "@mui/material@^9",
     "@emotion/react@^11",
     "@emotion/styled@^11"

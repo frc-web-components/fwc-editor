@@ -1,8 +1,7 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { useShallow } from 'zustand/react/shallow';
-import { Field, FieldPath, FieldRobot } from '@frc-web-components/react/components/Field';
-import { useNt4Store, useNTValue } from '@frc-web-components/robot-react';
+import { Field, FieldPath, FieldRobot, useNt4Store, useNTValue } from '@frc-web-components/robot-react';
 import { Panel } from './Panel';
 import { TOPICS } from './topics';
 
@@ -30,8 +29,8 @@ function FieldObject({ name, color }: { name: string; color: string }) {
   const [poses = []] = useNTValue<number[]>(`${TOPICS.field}/${name}`);
   if (poses.length < 3) return null;
   if (name === 'Robot') return <FieldRobot pose={poses.slice(0, 3)} color="#e0e0e0" />;
-  if (poses.length === 3) return <FieldRobot pose={[...poses]} color={color} opacity={0.6} />;
-  return <FieldPath poses={[...poses]} color={color} />;
+  if (poses.length === 3) return <FieldRobot pose={poses} color={color} opacity={0.6} />;
+  return <FieldPath poses={poses} color={color} />;
 }
 
 /** The robot's position on the field, from a WPILib Field2d. */
@@ -41,7 +40,7 @@ export function FieldPanel() {
   return (
     <Panel title="Field">
       <Box sx={{ position: 'relative' }}>
-        <Field game={TOPICS.fieldGame} unit="m" rotationUnit="deg" style={{ width: '100%', aspectRatio: '2 / 1', display: 'block' }}>
+        <Field game={TOPICS.fieldGame} unit="m" rotationUnit="deg" style={{ display: 'flex', width: '100%', height: 'auto', aspectRatio: '2 / 1' }}>
           {objects.map((name, i) => (
             <FieldObject key={name} name={name} color={OBJECT_COLORS[i % OBJECT_COLORS.length]} />
           ))}
