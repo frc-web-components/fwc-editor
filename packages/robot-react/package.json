@@ -1,7 +1,7 @@
 {
   "name": "@frc-web-components/robot-react",
   "version": "0.1.0",
-  "description": "NetworkTables 4 client and React hooks for building FRC robot dashboards",
+  "description": "NetworkTables 4 client, React hooks and React components for building FRC robot dashboards",
   "homepage": "https://github.com/frc-web-components/fwc-editor/tree/main/packages/robot-react",
   "repository": {
     "type": "git",
@@ -13,7 +13,8 @@
     "networktables",
     "nt4",
     "react",
-    "dashboard"
+    "dashboard",
+    "components"
   ],
   "type": "module",
   "sideEffects": false,
@@ -27,6 +28,10 @@
     "./proto": {
       "types": "./dist/proto.d.ts",
       "default": "./dist/proto.js"
+    },
+    "./field3d": {
+      "types": "./dist/field3d/index.d.ts",
+      "default": "./dist/field3d/index.js"
     },
     "./package.json": "./package.json"
   },
@@ -49,10 +54,27 @@
     "zustand": "^5.1.0"
   },
   "peerDependencies": {
-    "react": ">=18"
+    "@types/three": ">=0.187.0",
+    "react": ">=18",
+    "three": ">=0.187.0",
+    "urdf-loader": "^0.13.1"
+  },
+  "peerDependenciesMeta": {
+    "@types/three": {
+      "optional": true
+    },
+    "three": {
+      "optional": true
+    },
+    "urdf-loader": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/react": "^18.3.32",
-    "typescript": "^7.0.2"
+    "@types/three": "^0.187.0",
+    "three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "urdf-loader": "^0.13.1"
   }
 }

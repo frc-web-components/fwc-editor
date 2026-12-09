@@ -50,3 +50,48 @@ export function Speed() {
 | `NT4Provider`, `NT4_Client`, `StructDecoder`, `getRobotAddress` | The client the store is built on. |
 
 `ProtoDecoder` decodes protobuf-encoded topics. It's in `@frc-web-components/robot-react/proto`, so apps that don't import it don't load protobufjs.
+
+## Components
+
+The package also has dashboard components, written in React. Each one takes its data as props, so you bind it to NetworkTables with `useNTValue`, and reports edits through callbacks such as `onChange` and `onToggle`:
+
+```tsx
+import { NumberSlider, useNTValue } from '@frc-web-components/robot-react';
+
+export function ArmSetpoint() {
+  const [setpoint = 0, setSetpoint] = useNTValue<number>('/SmartDashboard/Arm Setpoint');
+  return <NumberSlider value={setpoint} min={0} max={90} onChange={setSetpoint} />;
+}
+```
+
+| Kind | Components |
+| --- | --- |
+| Readouts | `BooleanBox`, `NumberBar`, `VoltageView`, `Accelerometer`, `ThreeAxisAccelerometer`, `Bar`, `Axis`, `Gauge`, `Gyro`, `Encoder`, `Label`, `NumberLabel`, `Icon`, `Pdp`, `KeyValueTable`, `BasicFmsInfo`, `NetworkAlerts`, `Logger` |
+| Controls | `NumberSlider`, `ToggleButton`, `ToggleSwitch`, `ToggleGroup`, `Relay`, `CheckboxGroup`, `SendableChooser`, `Preferences`, `PidController`, `ProfiledPidController`, `PidCommand`, `RobotCommand`, `RobotSubsystem`, `ScoringGrid` |
+| Drawings | `DifferentialDrivebase`, `MecanumDrivebase`, `SwerveDrivebase`, `Mechanism2d`, `LineChart` (with `LineChartData`, `LineChartAxis` and `LineChartLegend` inside) |
+| 2D field | `Field`, with `FieldRobot` and `FieldPath` inside. `useFieldDraw` draws your own objects on it. |
+| Canvas | `Canvas`, with `CanvasGroup`, `CanvasRect`, `CanvasCircle`, `CanvasNGon`, `CanvasLine`, `CanvasText` and `CanvasMjpgStream` inside. `useCanvasDraw` draws your own shapes. |
+
+`useFmsInfo(key)` and `useMechanism2dRoots(key)` read WPILib's `FMSInfo` and `Mechanism2d` tables into the props those components take. `useNTSubtree(key)` reads any table as a tree.
+
+The components put their own styles in the page, so there's no stylesheet to import. Their colors come from `--frc-*` CSS variables, such as `--frc-bar-foreground`, which you can set on any parent to theme them.
+
+### 3D field
+
+`Field3d` (with `Field3dObject`, `Field3dUrdf` and `Field3dPoseVisualizer` inside) and the `Urdf` viewer are in `@frc-web-components/robot-react/field3d`. They're in a separate entry point so that apps that don't use them don't load three.js. three.js and the URDF loader are optional peer dependencies, so install them to use it:
+
+```sh
+npm install three urdf-loader @types/three
+```
+
+`useField3dGroup` adds your own three.js objects to the field.
+
+### Assets
+
+The components load their images and models from the app's own folder rather than from the internet, so they work offline. Serve these from your app's public folder:
+
+| Path | Used by |
+| --- | --- |
+| `field-images/` | `Field`'s field images (the starter template already has them) |
+| `no-camera-stream.jpg` | `CanvasMjpgStream`, shown until a stream connects. Its `waitImage` prop changes the path. |
+| `3d-models/` | `Field3d`'s field and robot models. The `assetPathPrefix` prop changes the folder. |

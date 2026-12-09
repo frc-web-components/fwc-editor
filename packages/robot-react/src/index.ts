@@ -19,3 +19,7 @@ export { default as StructDecoder } from './nt4/StructDecoder.js';
 // ProtoDecoder is in '@frc-web-components/robot-react/proto', so apps that don't
 // decode protobuf topics never load protobufjs.
 export type { PropertyType } from './nt4/types.js';
+
+// Dashboard components. The 3D field is in '@frc-web-components/robot-react/field3d',
+// so apps that don't use it never load three.js.
+export * from './components/index.js';
