@@ -47,9 +47,13 @@ export const storage = {
   saveProject: (p: ProjectRecord) => safe(() => set(p.id, p, projects()), undefined),
   deleteProject: (id: string) => safe(() => del(id, projects()), undefined),
 
-  /** Tarball cache keyed by "name@version"; shared by all projects. */
+  /**
+   * Tarballs shared by all projects: downloads keyed by "name@version integrity", and
+   * imported .tgz files by "name@version".
+   */
   getTarball: (key: string) => safe(() => get<Uint8Array>(key, tarballs()), undefined),
   putTarball: (key: string, data: Uint8Array) => safe(() => set(key, data, tarballs()), undefined),
+  deleteTarball: (key: string) => safe(() => del(key, tarballs()), undefined),
 
   /** Packuments for packages the user imported from .tgz files. */
   listImported: () => safe(() => entries<string, Packument>(imported()).then((e) => e.map(([, p]) => p)), []),

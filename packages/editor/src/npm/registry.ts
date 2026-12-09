@@ -9,6 +9,14 @@ import type { Packument, RegistrySource, SourceId, VersionMeta } from './types';
 
 const ONLINE_REGISTRY = 'https://registry.npmjs.org';
 const tarballKey = (m: { name: string; version: string }) => `${m.name}@${m.version}`;
+/**
+ * Where a downloaded tarball is cached. The key includes the integrity because a version's
+ * contents can change: a local package such as robot-react is packed into the bundled
+ * registry again, under the same version, each time the registry is rebuilt. Imported
+ * tarballs have no integrity and are kept under the plain "name@version".
+ */
+const cacheKey = (m: { name: string; version: string; integrity?: string }) =>
+  m.integrity ? `${tarballKey(m)} ${m.integrity}` : tarballKey(m);
 
 async function fetchWithTimeout(url: string, init: RequestInit = {}, ms = 8000) {
   const ctrl = new AbortController();
@@ -34,10 +42,10 @@ class HttpError extends Error {
  * transient statuses (408, 429, 5xx). A first install downloads hundreds of files, so a
  * single dropped request shouldn't fail it. Other statuses throw an HttpError at once.
  */
-async function fetchRetry<T>(url: string | URL, read: (r: Response) => Promise<T>, timeoutMs = 120000): Promise<T> {
+async function fetchRetry<T>(url: string | URL, read: (r: Response) => Promise<T>, init: RequestInit = {}, timeoutMs = 120000): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
-      const res = await fetchWithTimeout(String(url), {}, timeoutMs);
+      const res = await fetchWithTimeout(String(url), init, timeoutMs);
       if (!res.ok) throw new HttpError(res.status);
       return await read(res);
     } catch (e) {
@@ -51,12 +59,17 @@ async function fetchRetry<T>(url: string | URL, read: (r: Response) => Promise<T
 const readBytes = async (r: Response) => new Uint8Array(await r.arrayBuffer());
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+// Rebuilding the registry can change index.json and a tarball without renaming it (a local
+// package packed again under the same version), so check with the server instead of
+// trusting the browser's HTTP cache.
+const REVALIDATE: RequestInit = { cache: 'no-cache' };
+
 class BundledSource implements RegistrySource {
   id = 'bundled' as const;
   private index?: Promise<Record<string, Packument>>;
 
   private load() {
-    return (this.index ??= fetchRetry(new URL('registry/index.json', document.baseURI), (r) => r.json())
+    return (this.index ??= fetchRetry(new URL('registry/index.json', document.baseURI), (r) => r.json(), REVALIDATE)
       .then((j: { packages?: Record<string, Packument> }) => j.packages ?? {})
       .catch((e): Record<string, Packument> => {
         console.warn('[registry] bundled registry unavailable', e);
@@ -73,7 +86,7 @@ class BundledSource implements RegistrySource {
   async getTarball(meta: VersionMeta) {
     if (!meta.file) throw new Error(`${tarballKey(meta)} has no bundled tarball`);
     try {
-      return await fetchRetry(new URL('registry/' + meta.file, document.baseURI), readBytes);
+      return await fetchRetry(new URL('registry/' + meta.file, document.baseURI), readBytes, REVALIDATE);
     } catch (e) {
       throw new Error(`Could not download ${tarballKey(meta)} from the bundled registry (${errorText(e)})`);
     }
@@ -209,18 +222,29 @@ export class Registry {
 
   /** Returns tarball bytes from the IndexedDB cache, downloading from the source on a miss. */
   async getTarball(meta: VersionMeta): Promise<Uint8Array> {
-    const key = tarballKey(meta);
-    const cached = await storage.getTarball(key);
+    const cached = await storage.getTarball(cacheKey(meta));
     if (cached) return cached;
-    // Lockfile entries carry only name/version/resolved; the source needs its own metadata
-    // (e.g. the bundled tarball path), so always go through the packument.
+    // Lockfile entries carry only name/version/resolved/integrity; the source needs its own
+    // metadata (e.g. the bundled tarball path), so always go through the packument.
+    const key = tarballKey(meta);
     const full = (await this.getPackument(meta.name))?.versions[meta.version];
     const src = this.origin.get(key);
     if (!full || !src) {
       throw new Error(`${key} is not available offline. Import its .tgz, add it to the bundled registry, or turn on the online registry.`);
     }
+    // A lockfile written before the package was packed again names the old integrity.
+    // Use the tarball the source has now.
+    if (full.integrity !== meta.integrity) {
+      const current = await storage.getTarball(cacheKey(full));
+      if (current) return current;
+    }
     const data = await src.getTarball(full);
-    await storage.putTarball(key, data);
+    await storage.putTarball(cacheKey(full), data);
+    // Before the key included the integrity, downloads were cached under "name@version".
+    // Drop that copy, unless it's the user's own import of this version.
+    if (src !== this.imported && cacheKey(full) !== key && !(await storage.getImported(meta.name))?.versions[meta.version]) {
+      await storage.deleteTarball(key);
+    }
     return data;
   }
 
