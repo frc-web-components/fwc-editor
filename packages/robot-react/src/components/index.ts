@@ -79,10 +79,25 @@ export type {
 } from './LineChart.js';
 
 // The 2D field
-export { Field, useFieldDraw } from './field/Field.js';
-export type { FieldClick, FieldDraw, FieldDrawApi, FieldProps } from './field/Field.js';
+export { Field, useFieldDraw, useFieldObject } from './field/Field.js';
+export type {
+  FieldClick,
+  FieldDragEvent,
+  FieldDraw,
+  FieldDrawApi,
+  FieldHit,
+  FieldObjectEvents,
+  FieldObjectOptions,
+  FieldPoint,
+  FieldPointerEvent,
+  FieldProps,
+  FieldTransform,
+} from './field/Field.js';
 export { FieldPath, FieldRobot } from './field/FieldObjects.js';
-export type { FieldPathProps, FieldRobotProps } from './field/FieldObjects.js';
+export type { FieldObjectProps, FieldPathProps, FieldRobotProps } from './field/FieldObjects.js';
+export { FieldElement } from './field/FieldElement.js';
+export type { FieldElementAnchor, FieldElementProps } from './field/FieldElement.js';
+export { distanceToPolyline, pointInPolygon, pointInRotatedRect } from './field/geometry.js';
 export { fieldConfigs } from './field/fieldConfigs.js';
 export type { FieldConfig } from './field/fieldConfigs.js';
 export { baseUnit, convertUnit, getPoses, toBaseConversions, unitAliases } from './field/units.js';

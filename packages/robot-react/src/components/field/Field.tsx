@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useId, useMemo, useRef } from 'react';
-import type { ReactNode } from 'react';
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { cx, useAnimationFrame, useRegistry, useStyles } from '../util.js';
 import type { StyleProps } from '../util.js';
 import { fieldConfigs as defaultFieldConfigs } from './fieldConfigs.js';
@@ -15,44 +15,160 @@ const css = `
   justify-content: center;
   align-items: center;
 }
+.fwc-field-container {
+  position: relative;
+}
 .fwc-field-canvas {
   display: block;
   width: 100%;
   height: 100%;
 }
+.fwc-field-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
 `;
 
-/** What a field object's draw function gets: the canvas and conversions from field units to canvas pixels. */
-export interface FieldDrawApi {
-  /** The canvas to draw on. It's saved before and restored after each object draws. */
-  ctx: CanvasRenderingContext2D;
+/** A point on the field. */
+export interface FieldPoint {
+  x: number;
+  y: number;
+}
+
+/**
+ * Converts between field coordinates and canvas pixels. Field coordinates are in the
+ * field's `unit`, unless a function is given another, with x along the field's length
+ * and y across it, measured from the `origin` alliance's wall.
+ */
+export interface FieldTransform {
   /** The field's length unit. */
   unit: string;
   /** The field's rotation unit. */
   rotationUnit: 'deg' | 'rad';
   /** Which alliance's wall the coordinates start from. */
   origin: 'red' | 'blue';
+  /** How far the field is rotated on the page, in degrees counter-clockwise (the Field's `rotation` prop). */
+  rotation: number;
+  /** Canvas pixels per CSS pixel. Canvas pixels are device pixels, so this is the screen's pixel ratio. */
+  pixelRatio: number;
   xToPx: (x: number, unit?: string) => number;
   yToPx: (y: number, unit?: string) => number;
   lengthToPx: (length: number, unit?: string) => number;
+  pxToX: (px: number, unit?: string) => number;
+  pxToY: (px: number, unit?: string) => number;
+  pxToLength: (px: number, unit?: string) => number;
   /** Where the field is on the canvas, in pixels. */
   getFieldRectPx: () => { x: number; y: number; width: number; height: number };
+  /** The field's size: its length along x and its width along y. */
+  getFieldSize: (unit?: string) => { length: number; width: number };
+}
+
+/** What a field object's draw function gets: the canvas and the field's coordinate conversions. */
+export interface FieldDrawApi extends FieldTransform {
+  /** The canvas to draw on. It's saved before and restored after each object draws. */
+  ctx: CanvasRenderingContext2D;
 }
 
 export type FieldDraw = (api: FieldDrawApi) => void;
 
-const FieldContext = createContext<((id: string, draw: { current: FieldDraw }) => () => void) | null>(null);
+/** A field object under the pointer, as field events list them. */
+export interface FieldHit<T = unknown> {
+  /** The object's `id`, if it was given one. */
+  id?: string;
+  /** The object's `data`, if it was given any. */
+  data?: T;
+}
 
-/**
- * Draws on the Field this component is inside of, every frame. Use it to make your
- * own field objects; FieldRobot and FieldPath are built with it.
- */
-export function useFieldDraw(draw: FieldDraw): void {
+/** A click, a press or a move of the pointer on the field. */
+export interface FieldPointerEvent {
+  /** Where the pointer is, in the field's unit. */
+  x: number;
+  y: number;
+  /** The field's length unit, which `x` and `y` are in. */
+  unit: string;
+  /** Where the pointer is, in feet. */
+  feet: FieldPoint;
+  /** Where the pointer is, in meters. */
+  meters: FieldPoint;
+  /** Whether the pointer is on the field itself rather than on the image's border around it. */
+  inField: boolean;
+  /** The objects under the pointer that can be hit, topmost first. Empty over bare field. */
+  objects: FieldHit[];
+  /** The browser's event, for the button and the modifier keys. */
+  nativeEvent: MouseEvent;
+}
+
+/** A field object being dragged. */
+export interface FieldDragEvent extends FieldPointerEvent {
+  /** Where the pointer was pressed, in the field's unit. */
+  start: FieldPoint;
+  /** How far the pointer moved since the last drag event, in the field's unit. Add it to the object's position to move it. */
+  delta: FieldPoint;
+}
+
+/** @deprecated Use FieldPointerEvent, which has the same `feet` and `meters` and more. */
+export type FieldClick = FieldPointerEvent;
+
+/** What a field object can respond to. An object needs a hit test to get any of them. */
+export interface FieldObjectEvents {
+  onClick?: (event: FieldPointerEvent) => void;
+  onDoubleClick?: (event: FieldPointerEvent) => void;
+  /** A right click. The browser's menu isn't shown when the object handles it. */
+  onContextMenu?: (event: FieldPointerEvent) => void;
+  onPointerEnter?: (event: FieldPointerEvent) => void;
+  onPointerLeave?: (event: FieldPointerEvent) => void;
+  /** The object can be dragged when it has any of the drag handlers. */
+  onDragStart?: (event: FieldDragEvent) => void;
+  onDrag?: (event: FieldDragEvent) => void;
+  onDragEnd?: (event: FieldDragEvent) => void;
+}
+
+/** A field object: what it draws, where it can be hit, and what it does when it is. */
+export interface FieldObjectOptions<T = unknown> extends FieldObjectEvents {
+  /** Draws the object on every frame. */
+  draw?: FieldDraw;
+  /**
+   * Whether `point`, in the field's unit, is on the object. Objects without one are
+   * only drawn: they aren't listed in field events and get none of their own.
+   */
+  hitTest?: (point: FieldPoint, field: FieldTransform, event: MouseEvent) => boolean;
+  /** Names the object in field events. */
+  id?: string;
+  /** Anything to pass along in field events, such as the item the object draws. */
+  data?: T;
+  /** The cursor over the object. Defaults to "grab" when it can be dragged and "pointer" when it can be clicked. */
+  cursor?: string;
+}
+
+/** Internal: HTML objects (FieldElement) sit above everything drawn on the canvas. */
+interface FieldEntry extends FieldObjectOptions {
+  html?: boolean;
+}
+
+const FieldContext = createContext<((id: string, entry: { current: FieldEntry }) => () => void) | null>(null);
+
+/** Internal: registers any kind of field object. */
+export function useFieldEntry(entry: FieldEntry): void {
   const register = useContext(FieldContext);
   const id = useId();
-  const drawRef = useRef(draw);
-  drawRef.current = draw;
-  useEffect(() => register?.(id, drawRef), [register, id]);
+  const ref = useRef(entry);
+  ref.current = entry;
+  useEffect(() => register?.(id, ref), [register, id]);
+}
+
+/**
+ * Makes the component it's called in an object on the Field it's inside of. The object
+ * draws itself on every frame and, if it has a hit test, can be clicked, hovered and
+ * dragged. FieldRobot and FieldPath are built with it.
+ */
+export function useFieldObject<T = unknown>(options: FieldObjectOptions<T>): void {
+  useFieldEntry(options as FieldObjectOptions);
+}
+
+/** Draws on the Field this component is inside of, every frame. Use useFieldObject for objects that respond to the pointer. */
+export function useFieldDraw(draw: FieldDraw): void {
+  useFieldEntry({ draw });
 }
 
 interface LoadedImage {
@@ -89,11 +205,11 @@ function rotatedBounds(width: number, height: number, radians: number) {
   };
 }
 
-/** Where a click landed on the field. */
-export interface FieldClick {
-  feet: { x: number; y: number };
-  meters: { x: number; y: number };
-}
+const isDraggable = (o: FieldObjectEvents) => !!(o.onDrag || o.onDragStart || o.onDragEnd);
+const isClickable = (o: FieldObjectEvents) => !!(o.onClick || o.onDoubleClick || o.onContextMenu);
+
+/** How far, in CSS pixels, the pointer moves before a press on a draggable object becomes a drag. */
+const DRAG_THRESHOLD = 3;
 
 export interface FieldProps extends StyleProps {
   /** The field to draw, by its game's name. */
@@ -110,7 +226,7 @@ export interface FieldProps extends StyleProps {
   cropRight?: number;
   /** How the crop props are measured: as fractions of the image, or as distances on the field in `unit`. */
   cropType?: 'percent' | 'distance';
-  /** The length unit of the objects' positions and sizes. */
+  /** The length unit of the objects' positions and sizes, and of the positions in events. */
   unit?: string;
   /** The unit of the objects' rotations. */
   rotationUnit?: 'deg' | 'rad';
@@ -122,13 +238,25 @@ export interface FieldProps extends StyleProps {
   gridSize?: number;
   /** Which alliance's wall the coordinates start from. */
   origin?: 'red' | 'blue';
-  /** Called with where the field was clicked. */
-  onFieldClick?: (click: FieldClick) => void;
-  /** The objects to draw: FieldRobot, FieldPath and components that use useFieldDraw. */
+  /**
+   * Called when the field is clicked, with where and what was clicked. An object's own
+   * onClick is called first; check `objects` to tell a click on an object from one on bare field.
+   */
+  onFieldClick?: (event: FieldPointerEvent) => void;
+  onFieldDoubleClick?: (event: FieldPointerEvent) => void;
+  /** A right click. The browser's menu isn't shown when this is set. */
+  onFieldContextMenu?: (event: FieldPointerEvent) => void;
+  onFieldPointerDown?: (event: FieldPointerEvent) => void;
+  /** The pointer moved over the field, or while dragging. */
+  onFieldPointerMove?: (event: FieldPointerEvent) => void;
+  onFieldPointerUp?: (event: FieldPointerEvent) => void;
+  /** The pointer left the field. */
+  onFieldPointerLeave?: (event: FieldPointerEvent) => void;
+  /** The objects to draw: FieldRobot, FieldPath, FieldElement and components that use useFieldObject. */
   children?: ReactNode;
 }
 
-/** A top-down field image with robots and paths drawn on it. */
+/** A top-down field image with robots, paths and your own objects on it. */
 export function Field({
   game,
   fieldConfigs = defaultFieldConfigs,
@@ -144,6 +272,12 @@ export function Field({
   gridSize = 1,
   origin = 'blue',
   onFieldClick,
+  onFieldDoubleClick,
+  onFieldContextMenu,
+  onFieldPointerDown,
+  onFieldPointerMove,
+  onFieldPointerUp,
+  onFieldPointerLeave,
   children,
   className,
   style,
@@ -152,13 +286,13 @@ export function Field({
   const rootRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { entries, register } = useRegistry<{ current: FieldDraw }>();
+  const { entries, register } = useRegistry<{ current: FieldEntry }>();
 
   const config = fieldConfigs.find((c) => c.game === game) ?? fieldConfigs[0] ?? defaultFieldConfigs[0];
 
   // Field coordinates to canvas pixels and back. Built each render and read by the
-  // draw loop through a ref, so the loop always uses the latest props.
-  const field = useMemo(() => {
+  // draw loop and the event handlers through a ref, so they always use the latest props.
+  const transform = useMemo((): FieldTransform & { cropPercent: () => { x1: number; y1: number; x2: number; y2: number } } => {
     const cropPercent = () => {
       if (cropType === 'percent') {
         return { x1: cropLeft ?? 0, y1: cropTop ?? 0, x2: cropRight ?? 1, y2: cropBottom ?? 1 };
@@ -179,7 +313,7 @@ export function Field({
       };
     };
 
-    const fieldRectPx = () => {
+    const getFieldRectPx = () => {
       const { loaded, width, height } = getImage(config.image);
       const canvas = canvasRef.current;
       if (!loaded || !canvas) return { x: 0, y: 0, width: 0, height: 0 };
@@ -200,46 +334,67 @@ export function Field({
     };
 
     const isRed = origin === 'red';
+    // Canvas pixels per field unit (the config's), along x and along y.
+    const scale = () => {
+      const rect = getFieldRectPx();
+      return { rect, x: rect.width / config.size[0], y: rect.height / config.size[1] };
+    };
 
     const xToPx = (x: number, xUnit: string = unit) => {
-      const rect = fieldRectPx();
-      if (rect.width === 0) return 0;
-      const px = convertUnit(x, xUnit, config.unit) * (rect.width / config.size[0]);
-      return isRed ? rect.x + rect.width - px : rect.x + px;
+      const s = scale();
+      if (s.rect.width === 0) return 0;
+      const px = convertUnit(x, xUnit, config.unit) * s.x;
+      return isRed ? s.rect.x + s.rect.width - px : s.rect.x + px;
     };
-
     const yToPx = (y: number, yUnit: string = unit) => {
-      const rect = fieldRectPx();
-      if (rect.height === 0) return 0;
-      const px = convertUnit(y, yUnit, config.unit) * (rect.height / config.size[1]);
-      return isRed ? rect.y + px : rect.y + rect.height - px;
+      const s = scale();
+      if (s.rect.height === 0) return 0;
+      const px = convertUnit(y, yUnit, config.unit) * s.y;
+      return isRed ? s.rect.y + px : s.rect.y + s.rect.height - px;
+    };
+    const lengthToPx = (length: number, lengthUnit: string = unit) => convertUnit(length, lengthUnit, config.unit) * scale().x;
+
+    const pxToX = (px: number, toUnit: string = unit) => {
+      const s = scale();
+      if (s.x === 0) return 0;
+      return convertUnit((isRed ? s.rect.x + s.rect.width - px : px - s.rect.x) / s.x, config.unit, toUnit);
+    };
+    const pxToY = (py: number, toUnit: string = unit) => {
+      const s = scale();
+      if (s.y === 0) return 0;
+      return convertUnit((isRed ? py - s.rect.y : s.rect.y + s.rect.height - py) / s.y, config.unit, toUnit);
+    };
+    const pxToLength = (px: number, toUnit: string = unit) => {
+      const s = scale().x;
+      return s === 0 ? 0 : convertUnit(px / s, config.unit, toUnit);
     };
 
-    const lengthToPx = (length: number, lengthUnit: string = unit) => {
-      const rect = fieldRectPx();
-      if (rect.width === 0) return 0;
-      return convertUnit(length, lengthUnit, config.unit) * (rect.width / config.size[0]);
+    return {
+      unit,
+      rotationUnit,
+      origin,
+      rotation,
+      get pixelRatio() {
+        const canvas = canvasRef.current;
+        return canvas && canvas.clientWidth ? canvas.width / canvas.clientWidth : window.devicePixelRatio;
+      },
+      xToPx,
+      yToPx,
+      lengthToPx,
+      pxToX,
+      pxToY,
+      pxToLength,
+      getFieldRectPx,
+      getFieldSize: (toUnit: string = unit) => ({
+        length: convertUnit(config.size[0], config.unit, toUnit),
+        width: convertUnit(config.size[1], config.unit, toUnit),
+      }),
+      cropPercent,
     };
+  }, [config, cropType, cropLeft, cropTop, cropRight, cropBottom, unit, rotationUnit, origin, rotation]);
 
-    /** A click position, in CSS pixels on the canvas, to field coordinates. */
-    const pxToXY = (offsetX: number, offsetY: number, toUnit: string) => {
-      const canvas = canvasRef.current;
-      const rect = fieldRectPx();
-      if (!canvas || rect.width === 0) return { x: 0, y: 0 };
-      const px = offsetX * (canvas.width / canvas.clientWidth);
-      const py = offsetY * (canvas.height / canvas.clientHeight);
-      const pxPerX = rect.width / config.size[0];
-      const pxPerY = rect.height / config.size[1];
-      const x = isRed ? (rect.x + rect.width - px) / pxPerX : (px - rect.x) / pxPerX;
-      const y = isRed ? (py - rect.y) / pxPerY : (rect.y + rect.height - py) / pxPerY;
-      return { x: convertUnit(x, config.unit, toUnit), y: convertUnit(y, config.unit, toUnit) };
-    };
-
-    return { cropPercent, fieldRectPx, xToPx, yToPx, lengthToPx, pxToXY };
-  }, [config, cropType, cropLeft, cropTop, cropRight, cropBottom, unit, origin]);
-
-  const latest = useRef({ field, config, rotation, showGrid, gridSize, unit, rotationUnit, origin });
-  latest.current = { field, config, rotation, showGrid, gridSize, unit, rotationUnit, origin };
+  const latest = useRef({ transform, config, showGrid, gridSize });
+  latest.current = { transform, config, showGrid, gridSize };
 
   useAnimationFrame(() => {
     const root = rootRef.current;
@@ -247,7 +402,7 @@ export function Field({
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!root || !container || !canvas || !ctx) return;
-    const { field: f, config: c, rotation: rot, showGrid: grid, gridSize: step } = latest.current;
+    const { transform: f, config: c, showGrid: grid, gridSize: step } = latest.current;
     const image = getImage(c.image);
     if (!image.loaded) return;
 
@@ -255,7 +410,7 @@ export function Field({
     const crop = f.cropPercent();
     const imageWidth = (crop.x2 - crop.x1) * image.width;
     const imageHeight = (crop.y2 - crop.y1) * image.height;
-    const bounds = rotatedBounds(imageWidth, imageHeight, (rot * Math.PI) / 180);
+    const bounds = rotatedBounds(imageWidth, imageHeight, (f.rotation * Math.PI) / 180);
     const fitWidth =
       (root.clientWidth / bounds.width) * bounds.height <= root.clientHeight
         ? root.clientWidth
@@ -269,7 +424,7 @@ export function Field({
     canvas.height = canvas.clientHeight * window.devicePixelRatio;
     ctx.drawImage(image.image, crop.x1 * image.width, crop.y1 * image.height, imageWidth, imageHeight, 0, 0, canvas.width, canvas.height);
 
-    const rect = f.fieldRectPx();
+    const rect = f.getFieldRectPx();
     ctx.rect(rect.x, rect.y, rect.width, rect.height);
     ctx.lineWidth = 2;
     ctx.strokeStyle = 'yellow';
@@ -278,8 +433,7 @@ export function Field({
     if (grid && step > 0) {
       ctx.lineWidth = 1;
       ctx.strokeStyle = 'gray';
-      const toUnit = (n: number) => convertUnit(n, c.unit, latest.current.unit);
-      const [length, width] = [toUnit(c.size[0]), toUnit(c.size[1])];
+      const { length, width } = f.getFieldSize();
       for (let x = 0; x <= length; x += step) {
         ctx.beginPath();
         ctx.moveTo(f.xToPx(x), f.yToPx(0));
@@ -294,38 +448,209 @@ export function Field({
       }
     }
 
-    const api: FieldDrawApi = {
-      ctx,
-      unit: latest.current.unit,
-      rotationUnit: latest.current.rotationUnit,
-      origin: latest.current.origin,
-      xToPx: f.xToPx,
-      yToPx: f.yToPx,
-      lengthToPx: f.lengthToPx,
-      getFieldRectPx: f.fieldRectPx,
-    };
-    for (const draw of entries.current.values()) {
+    const { cropPercent: _, ...fieldTransform } = f;
+    const api: FieldDrawApi = { ...fieldTransform, ctx };
+    let draggable = false;
+    for (const entry of entries.current.values()) {
+      const { draw, hitTest } = entry.current;
+      if (hitTest && isDraggable(entry.current)) draggable = true;
+      if (!draw) continue;
       ctx.save();
       ctx.beginPath();
-      draw.current(api);
+      draw(api);
       ctx.restore();
     }
+    // Touch dragging would scroll the page instead, so turn that off while something can be dragged.
+    root.style.touchAction = draggable ? 'none' : '';
   });
 
+  // ---- pointer events ------------------------------------------------------------
+
+  const pointer = useRef<{
+    hovered?: { current: FieldEntry };
+    drag?: {
+      entry: { current: FieldEntry };
+      pointerId: number;
+      clientX: number;
+      clientY: number;
+      start: FieldPoint;
+      last: FieldPoint;
+      started: boolean;
+    };
+    /** The click that ends a drag isn't a click. */
+    skipClick?: boolean;
+  }>({});
+
+  /** A point on the page to canvas pixels, undoing the field's rotation. */
+  const clientToCanvas = (clientX: number, clientY: number): FieldPoint => {
+    const container = containerRef.current;
+    const canvas = canvasRef.current;
+    if (!container || !canvas || !container.offsetWidth) return { x: 0, y: 0 };
+    const box = container.getBoundingClientRect();
+    const radians = (latest.current.transform.rotation * Math.PI) / 180;
+    // The page may be zoomed or scaled around the field; offsetWidth isn't.
+    const zoom = box.width / rotatedBounds(container.offsetWidth, container.offsetHeight, radians).width || 1;
+    const dx = (clientX - (box.left + box.width / 2)) / zoom;
+    const dy = (clientY - (box.top + box.height / 2)) / zoom;
+    // The container is turned by rotate(-rotation); turn the point back by +rotation.
+    const localX = dx * Math.cos(radians) - dy * Math.sin(radians) + container.offsetWidth / 2;
+    const localY = dx * Math.sin(radians) + dy * Math.cos(radians) + container.offsetHeight / 2;
+    return { x: localX * (canvas.width / canvas.clientWidth), y: localY * (canvas.height / canvas.clientHeight) };
+  };
+
+  /** Builds the event for a pointer at the page position of `ev`, and finds what's under it, topmost first. */
+  const locate = (ev: MouseEvent) => {
+    const f = latest.current.transform;
+    const px = clientToCanvas(ev.clientX, ev.clientY);
+    const x = f.pxToX(px.x);
+    const y = f.pxToY(px.y);
+    const point = { x, y };
+    const hits: { current: FieldEntry }[] = [];
+    for (const entry of entries.current.values()) {
+      try {
+        if (entry.current.hitTest?.(point, f, ev)) hits.push(entry);
+      } catch (e) {
+        console.error('[Field] hitTest threw', e);
+      }
+    }
+    // Later objects are drawn over earlier ones, and HTML elements over the canvas.
+    hits.reverse().sort((a, b) => Number(!!b.current.html) - Number(!!a.current.html));
+    const { length, width } = f.getFieldSize();
+    const event: FieldPointerEvent = {
+      x,
+      y,
+      unit: f.unit,
+      feet: { x: f.pxToX(px.x, 'ft'), y: f.pxToY(px.y, 'ft') },
+      meters: { x: f.pxToX(px.x, 'm'), y: f.pxToY(px.y, 'm') },
+      inField: x >= 0 && y >= 0 && x <= length && y <= width,
+      objects: hits.map((h) => ({ id: h.current.id, data: h.current.data })),
+      nativeEvent: ev,
+    };
+    return { event, hits, point };
+  };
+
+  const setCursor = (cursor: string) => {
+    if (rootRef.current && rootRef.current.style.cursor !== cursor) rootRef.current.style.cursor = cursor;
+  };
+
+  const hover = (event: FieldPointerEvent, top: { current: FieldEntry } | undefined) => {
+    const p = pointer.current;
+    if (p.hovered !== top) {
+      p.hovered?.current.onPointerLeave?.(event);
+      p.hovered = top;
+      top?.current.onPointerEnter?.(event);
+    }
+    const o = top?.current;
+    setCursor(o ? (o.cursor ?? (isDraggable(o) ? 'grab' : isClickable(o) ? 'pointer' : '')) : '');
+  };
+
+  const dragEvent = (event: FieldPointerEvent, point: FieldPoint): FieldDragEvent => {
+    const drag = pointer.current.drag!;
+    return { ...event, start: drag.start, delta: { x: point.x - drag.last.x, y: point.y - drag.last.y } };
+  };
+
+  const endDrag = (event: FieldPointerEvent, point: FieldPoint) => {
+    const drag = pointer.current.drag;
+    if (!drag) return;
+    if (drag.started) {
+      drag.entry.current.onDragEnd?.(dragEvent(event, point));
+      pointer.current.skipClick = true;
+    }
+    if (rootRef.current?.hasPointerCapture(drag.pointerId)) rootRef.current.releasePointerCapture(drag.pointerId);
+    pointer.current.drag = undefined;
+  };
+
+  const onPointerDown = (e: ReactPointerEvent) => {
+    const { event, hits, point } = locate(e.nativeEvent);
+    pointer.current.skipClick = false;
+    const top = hits[0];
+    if (e.button === 0 && top && isDraggable(top.current)) {
+      pointer.current.drag = {
+        entry: top,
+        pointerId: e.pointerId,
+        clientX: e.clientX,
+        clientY: e.clientY,
+        start: point,
+        last: point,
+        started: false,
+      };
+      rootRef.current?.setPointerCapture(e.pointerId);
+    }
+    onFieldPointerDown?.(event);
+  };
+
+  const onPointerMove = (e: ReactPointerEvent) => {
+    const { event, hits, point } = locate(e.nativeEvent);
+    const drag = pointer.current.drag;
+    if (drag && drag.pointerId === e.pointerId) {
+      if (!drag.started && Math.hypot(e.clientX - drag.clientX, e.clientY - drag.clientY) >= DRAG_THRESHOLD) {
+        drag.started = true;
+        drag.entry.current.onDragStart?.(dragEvent(event, drag.start));
+      }
+      if (drag.started) {
+        drag.entry.current.onDrag?.(dragEvent(event, point));
+        drag.last = point;
+        setCursor(drag.entry.current.cursor ?? 'grabbing');
+      }
+    } else {
+      hover(event, hits[0]);
+    }
+    onFieldPointerMove?.(event);
+  };
+
+  const onPointerUp = (e: ReactPointerEvent) => {
+    const { event, hits, point } = locate(e.nativeEvent);
+    if (pointer.current.drag?.pointerId === e.pointerId) endDrag(event, point);
+    hover(event, hits[0]);
+    onFieldPointerUp?.(event);
+  };
+
+  const onPointerCancel = (e: ReactPointerEvent) => {
+    const { event, point } = locate(e.nativeEvent);
+    if (pointer.current.drag?.pointerId === e.pointerId) endDrag(event, point);
+  };
+
+  const onPointerLeave = (e: ReactPointerEvent) => {
+    if (pointer.current.drag) return;
+    const { event } = locate(e.nativeEvent);
+    hover(event, undefined);
+    onFieldPointerLeave?.(event);
+  };
+
+  const click =
+    (pick: (o: FieldEntry) => ((event: FieldPointerEvent) => void) | undefined, onField?: (event: FieldPointerEvent) => void) =>
+    (e: ReactMouseEvent) => {
+      const { event, hits } = locate(e.nativeEvent);
+      const handler = hits[0] && pick(hits[0].current);
+      if (e.type === 'contextmenu' && (handler || onField)) e.preventDefault();
+      if (e.type === 'click' && pointer.current.skipClick) {
+        pointer.current.skipClick = false;
+        return;
+      }
+      handler?.(event);
+      onField?.(event);
+    };
+
   return (
-    <div ref={rootRef} className={cx('fwc-field', className)} style={style}>
-      <div ref={containerRef} style={{ transform: `rotate(${-rotation}deg)` }}>
-        <canvas
-          ref={canvasRef}
-          className="fwc-field-canvas"
-          onClick={(ev) => {
-            if (!onFieldClick) return;
-            const { offsetX, offsetY } = ev.nativeEvent;
-            onFieldClick({ feet: field.pxToXY(offsetX, offsetY, 'ft'), meters: field.pxToXY(offsetX, offsetY, 'm') });
-          }}
-        />
+    <div
+      ref={rootRef}
+      className={cx('fwc-field', className)}
+      style={style}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerCancel}
+      onPointerLeave={onPointerLeave}
+      onClick={click((o) => o.onClick, onFieldClick)}
+      onDoubleClick={click((o) => o.onDoubleClick, onFieldDoubleClick)}
+      onContextMenu={click((o) => o.onContextMenu, onFieldContextMenu)}
+    >
+      <div ref={containerRef} className="fwc-field-container" style={{ transform: `rotate(${-rotation}deg)` }}>
+        <canvas ref={canvasRef} className="fwc-field-canvas" />
+        <div className="fwc-field-overlay">
+          <FieldContext.Provider value={register}>{children}</FieldContext.Provider>
+        </div>
       </div>
-      <FieldContext.Provider value={register}>{children}</FieldContext.Provider>
     </div>
   );
 }
