@@ -7,7 +7,7 @@ A browser-based React + TypeScript editor that runs as a static site served over
 - An npm package manager in the browser. It installs from an offline registry bundled into the site, from `.tgz` files you import, and, if you turn it on, from registry.npmjs.org.
 - **Download site** gives a zip with `index.html` and its static assets. The page works from any web server and also opens from `file://`.
 - **Export project** / **Import project**: a source zip laid out like a Vite app that runs on its own with `npm install` then `npm run dev` or `npm run build`. Export adds the template's `scripts`, build tooling (vite, `@vitejs/plugin-react`, typescript), `vite.config.ts` and `.gitignore` wherever the project has none. The `package-lock.json` pins what the editor installed; `npm install` adds the tooling to it, so use `npm install` rather than `npm ci` the first time. Import removes the tooling again, since the editor can't install it.
-- Projects are stored in IndexedDB in each user's browser.
+- **New** starts a project from one of the starter templates. Projects are stored in IndexedDB in each user's browser.
 
 ## Repository layout
 
@@ -15,16 +15,16 @@ A browser-based React + TypeScript editor that runs as a static site served over
 | --- | --- |
 | `packages/editor/` | The editor (`fwc-editor`), a static site. |
 | `packages/robot-react/` | [`@frc-web-components/robot-react`](packages/robot-react/README.md): the NT4 client, the NetworkTables store, the React hooks and the dashboard components that dashboards are built with. |
-| `template/` | The starter project (`frc-dashboard`). It depends on `@frc-web-components/robot-react`. |
+| `templates/` | The starter projects, one folder each: `dashboard/` (`frc-dashboard`) and `field/` (`frc-field-planner`). They depend on `@frc-web-components/robot-react`. |
 
-`packages/robot-react` and `template` are npm workspaces, so the template uses the package from this repository. Both use React 18. The editor uses React 19, so it has its own `node_modules` and `package-lock.json` instead of being a workspace: with one shared, hoisted `node_modules`, packages used by the template would load the editor's React. `npm install` at the root installs both.
+`packages/robot-react` and the templates are npm workspaces, so the templates use the package from this repository. They all use React 18. The editor uses React 19, so it has its own `node_modules` and `package-lock.json` instead of being a workspace: with one shared, hoisted `node_modules`, packages used by the templates would load the editor's React. `npm install` at the root installs both.
 
 ## Build and deploy
 
 ```sh
 npm install
 npm run registry   # needs internet: packs robot-react and downloads the offline packages into packages/editor/public/registry/
-npm run build      # builds robot-react, the template and the editor; the site is in packages/editor/dist/
+npm run build      # builds robot-react, the templates and the editor; the site is in packages/editor/dist/
 ```
 
 Copy `packages/editor/dist/` to any static file server. Any sub-path works and no rewrite rules are needed. The server only has to serve files; the `.wasm` MIME type doesn't matter.
@@ -41,19 +41,27 @@ It verifies tarball integrity and is incremental. Ship the resulting `public/reg
 
 Users can also add packages without rebuilding the site. In **Packages → Import .tgz files…**, pick the files from `npm pack <name>` (or downloaded from the registry). They're stored in that browser's IndexedDB. Import the package's dependencies too.
 
-## Starter template
+## Starter templates
 
-New projects start from `template/`, an example FRC competition dashboard: a standalone Vite + React + TypeScript app built with Material UI and `@frc-web-components/robot-react`, which provides the NetworkTables connection and the dashboard components. A switch in its title bar connects it to a simulated robot (`localhost`) or a real one (by team number, at `10.TE.AM.2`). Its field view draws a WPILib `Field2d` over the field images in `template/public/field-images/`, copied from the frc-web-components repository. The NetworkTables keys it reads are in `template/src/dashboard/topics.ts`. Work on it like any other project:
+**New** in the editor's toolbar asks for a name and the template to start from. Each template is a standalone Vite + React + TypeScript app in `templates/<id>/`, built with Material UI and `@frc-web-components/robot-react`, which provides the NetworkTables connection and the dashboard components. A switch in each one's title bar connects it to a simulated robot (`localhost`) or a real one (by team number, at `10.TE.AM.2`). The field images in their `public/field-images/` are copied from the frc-web-components repository.
+
+| Template | What it is |
+| --- | --- |
+| `dashboard/`: FRC Dashboard | The default. An example competition dashboard: match info, the auto chooser, a WPILib `Field2d`, robot status and alerts. The NetworkTables keys it reads are in `src/dashboard/topics.ts`. |
+| `field/`: Field Planner | A route planner built around the `Field` component. Click the field to add waypoints, drag them, set their headings, and send the route to the robot over NetworkTables. It shows the robot's pose with a trail behind it. Its files are examples of the Field's events, of field objects of your own (`useFieldObject`, `useFieldDraw`) and of React content on the field (`FieldElement`). The NetworkTables keys are in `src/planner/topics.ts`. |
+
+Work on them like any other project:
 
 ```sh
-npm install            # at the repository root
-npm run dev:template   # builds robot-react, then runs the template's dev server
+npm install                  # at the repository root
+npm run dev:template         # builds robot-react, then runs the dashboard's dev server
+npm run dev:field-template   # the same for the Field Planner
 npm run build -w frc-dashboard
 ```
 
 Run `npm run dev -w @frc-web-components/robot-react` beside it to rebuild the package as you change it.
 
-`packages/editor/src/template.ts` embeds the folder into the editor at build time. The in-browser copy leaves out tests (`*.test.*`, `*.spec.*`), `vite.config.*`, dotfiles, `package-lock.json` and the `scripts` field. It also drops dependencies the editor's registry can't install, such as vite. Export project adds the scripts, tooling and config back. The remaining dependencies are pinned to the newest version available. When you add a runtime dependency to the template, also add it to `registry.config.json`, or new projects won't get it. The dependencies of `local` packages are added for you. Text files are built into the editor's JS. Binary files (images, fonts, audio, video, `.wasm`, `.pdf`) are emitted as separate assets and fetched when a project is created.
+`packages/editor/src/template.ts` embeds every folder in `templates/` into the editor at build time. To add a template, add a folder with a `package.json` and an `index.html`: its `<title>` is the name the New dialog shows and the `description` in its `package.json` is the text under it. `dashboard` is listed first and is what the first project starts from. The in-browser copy leaves out tests (`*.test.*`, `*.spec.*`), `vite.config.*`, dotfiles, `package-lock.json` and the `scripts` field. It also drops dependencies the editor's registry can't install, such as vite. Export project adds the scripts, tooling and config back, taken from the dashboard template. The remaining dependencies are pinned to the newest version available. When you add a runtime dependency to a template, also add it to `registry.config.json`, or new projects won't get it. The dependencies of `local` packages are added for you. Text files are built into the editor's JS. Binary files (images, fonts, audio, video, `.wasm`, `.pdf`) are emitted as separate assets and fetched when a project is created. A file that's in more than one template, such as a field image, is emitted once.
 
 ## Previewing a component
 

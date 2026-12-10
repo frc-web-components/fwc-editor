@@ -1,16 +1,17 @@
 {
   "name": "fwc-editor-monorepo",
   "private": true,
-  "description": "The FWC editor, the packages its dashboards are built from, and its starter template",
+  "description": "The FWC editor, the packages its dashboards are built from, and its starter templates",
   "type": "module",
   "workspaces": [
     "packages/robot-react",
-    "template"
+    "templates/*"
   ],
   "scripts": {
     "postinstall": "cd packages/editor && npm install",
     "dev": "cd packages/editor && npm run dev",
     "dev:template": "npm run build -w @frc-web-components/robot-react && npm run dev -w frc-dashboard",
+    "dev:field-template": "npm run build -w @frc-web-components/robot-react && npm run dev -w frc-field-planner",
     "registry": "cd packages/editor && npm run registry",
     "build": "npm run build --workspaces && cd packages/editor && npm run build",
     "build:full": "npm run registry && npm run build",

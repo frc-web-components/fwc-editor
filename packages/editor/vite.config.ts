@@ -46,6 +46,6 @@ export default defineConfig({
     // esbuild.wasm and other binaries must stay separate files, never inlined.
     assetsInlineLimit: 0,
   },
-  // The starter template is outside the editor's folder, in the repository's template/.
+  // The starter templates are outside the editor's folder, in the repository's templates/.
   server: { host: true, fs: { allow: [fileURLToPath(new URL('../..', import.meta.url))] } },
 });

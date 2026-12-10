@@ -1,7 +1,8 @@
 {
-  "name": "frc-dashboard",
+  "name": "frc-field-planner",
   "private": true,
   "version": "0.0.0",
+  "description": "Plan autonomous routes on the field: click to add waypoints, drag them into place, and send the route to your robot over NetworkTables.",
   "type": "module",
   "scripts": {
     "dev": "vite",

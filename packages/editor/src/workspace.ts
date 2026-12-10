@@ -18,7 +18,7 @@ import { Registry, type AvailablePackage } from './npm/registry';
 import { extractTree, installedVersions, lockIsStale, lockMatches, resolveTree } from './npm/install';
 import type { Lockfile, PackageJson } from './npm/types';
 import { disposeAllModels, disposeModel, getModel, revealPosition, setNodeModulesTypes, upsertModel } from './editor/monaco';
-import { starterFiles, withStandaloneTooling, withoutStandaloneTooling } from './template';
+import { DEFAULT_TEMPLATE, starterFiles, withStandaloneTooling, withoutStandaloneTooling } from './template';
 import { findComponentExports, readComponentProps, type ComponentPropsInfo } from './preview/props';
 import { APP_PATH, HARNESS_PATH, appEntry, harnessEntry, type StoreImport } from './preview/harness';
 import { canHoldComponents, componentLabel, findComponents, findImports, isComponentName, isPackagePath, type FoundComponent } from './preview/components';
@@ -216,13 +216,17 @@ class Workspace {
     return Object.fromEntries(this.state.available.map((p) => [p.name, p.versions]));
   }
 
-  async newProject(name: string, files?: Record<string, FileContent>) {
-    if (!files) {
+  /** Creates a project from a template, by its id, or from the given files, and opens it. */
+  async newProject(name: string, from: string | Record<string, FileContent> = DEFAULT_TEMPLATE) {
+    let files: Record<string, FileContent>;
+    if (typeof from === 'string') {
       try {
-        files = await starterFiles(name, this.availableVersions());
+        files = await starterFiles(name, this.availableVersions(), from);
       } catch (e) {
         return this.notify('error', `Could not create the project: ${errorMessage(e)}`);
       }
+    } else {
+      files = from;
     }
     const id = randomId();
     await storage.saveProject({ id, name, updatedAt: Date.now(), files });

@@ -923,3 +923,76 @@ pre {
 .warn-text {
   color: var(--warn);
 }
+
+/* New project dialog */
+dialog.new-project {
+  width: min(520px, calc(100vw - 32px));
+  padding: 16px 18px;
+  background: var(--bg-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+}
+dialog.new-project::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+dialog.new-project h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.new-project-name {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.new-project-name input {
+  padding: 4px 8px;
+}
+.template-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  border: none;
+}
+.template-list legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+.template-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  row-gap: 2px;
+  align-items: baseline;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.template-card:hover {
+  background: var(--bg-hover);
+}
+.template-card.selected {
+  border-color: var(--accent-hover);
+  background: rgba(14, 99, 156, 0.18);
+}
+.template-title {
+  font-weight: 600;
+}
+.template-description {
+  grid-column: 2;
+  color: var(--text-dim);
+}
+.dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.dialog-buttons button {
+  padding: 4px 14px;
+}

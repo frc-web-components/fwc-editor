@@ -1,6 +1,6 @@
 # Known issues
 
-Open problems found while building the FRC dashboard template (`template/`). They're grouped by where the fix belongs.
+Open problems found while building the FRC dashboard template (`templates/dashboard/`). They're grouped by where the fix belongs.
 
 ## NT4 client (`packages/robot-react/src/`)
 
@@ -22,14 +22,14 @@ The tests ran in Node, which doesn't enforce CORS, so this is unverified. Check 
 `NT4Provider`'s constructor calls `this.connect('localhost')` ([NT4Provider.ts:31](packages/robot-react/src/nt4/NT4Provider.ts#L31)) when `useNt4Store` is first imported. When the saved mode is Robot, the dashboard starts connecting to `localhost`, then switches to the robot once `useRobotConnection` runs. It's harmless but wasteful. One fix is to drop the constructor's connect and let the app choose the first address.
 
 ### Placeholder NetworkTables keys
-`/FMSInfo` (published by WPILib's `DriverStation`) and `/SmartDashboard/Alerts` (WPILib's `Alert`) are standard. The heading, battery voltage, match time, auto chooser name and the three indicators in [topics.ts](template/src/dashboard/topics.ts) are examples. Teams have to match them to their robot code.
+`/FMSInfo` (published by WPILib's `DriverStation`) and `/SmartDashboard/Alerts` (WPILib's `Alert`) are standard. The heading, battery voltage, match time, auto chooser name and the three indicators in [topics.ts](templates/dashboard/src/dashboard/topics.ts) are examples. Teams have to match them to their robot code.
 
 ## Components (`packages/robot-react/src/components/`, `src/field3d/`)
 
 ### Images and models aren't shipped
 The components load their assets from URLs relative to the page, and the package includes none of them:
 
-- `Field` loads `./field-images/<image>`. The template copies the images into `public/field-images/`. A custom or newer field can be passed with the `fieldConfigs` prop.
+- `Field` loads `./field-images/<image>`. Each template has its own copy of the images in `public/field-images/`. A custom or newer field can be passed with the `fieldConfigs` prop.
 - `CanvasMjpgStream` shows `./no-camera-stream.jpg` until a stream connects. The template doesn't have that file, so the image is broken until a stream connects.
 - `Field3d` loads its field and robot models from `./3d-models/`. The template doesn't have them, so `Field3d` shows an empty scene.
 
@@ -38,7 +38,7 @@ In the editor's preview, those relative URLs only work because the preview runti
 ### Not checked against a real camera or real models
 The test page rendered every component and exercised each control, but `CanvasMjpgStream` wasn't run against a real MJPEG stream, and `Field3d` wasn't run with the 3D model files in place.
 
-## Template (`template/`)
+## Template (`templates/dashboard/`)
 
 ### Still on React 18
 The template used React 18 because `@frc-web-components/react@2.1.3` declared a `^18.3.1` peer. It no longer uses that package, and `@frc-web-components/robot-react` works with React 18 or later, so the template could move to React 19.

@@ -1,6 +1,7 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useStore } from '../lib/store';
 import { workspace } from '../workspace';
+import { NewProjectDialog } from './NewProjectDialog';
 import { APP_BUILD_DATE, APP_COMMIT, APP_COMMIT_URL, APP_VERSION } from '../version';
 
 /**
@@ -40,6 +41,7 @@ export function Toolbar() {
   const dirty = useStore(workspace.store, (s) => s.dirty.length);
   const busy = useStore(workspace.store, (s) => s.installing || s.building);
   const importer = useRef<HTMLInputElement>(null);
+  const [creating, setCreating] = useState(false);
 
   return (
     <header className="toolbar">
@@ -50,14 +52,8 @@ export function Toolbar() {
           <option key={p.id} value={p.id}>{p.id === projectId ? projectName : p.name}</option>
         ))}
       </select>
-      <button
-        onClick={() => {
-          const name = prompt('Project name:', 'My App');
-          if (name) void workspace.newProject(name);
-        }}
-      >
-        New
-      </button>
+      <button onClick={() => setCreating(true)} title="Start a project from a template">New</button>
+      <NewProjectDialog open={creating} onClose={() => setCreating(false)} />
       <button
         onClick={() => {
           const name = prompt('Rename project:', projectName);
