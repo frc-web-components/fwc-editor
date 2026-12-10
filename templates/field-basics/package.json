@@ -2,7 +2,7 @@
   "name": "frc-field-basics",
   "private": true,
   "version": "0.0.0",
-  "description": "A short, commented tour of the 2D Field: field and object events, dragging, drawing your own objects, and putting React content on the field.",
+  "description": "The 2D Field for students new to programming: click to move a target, drag the robot and a ball, and see how far apart things are. Three short, commented files.",
   "type": "module",
   "scripts": {
     "dev": "vite",

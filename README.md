@@ -49,7 +49,7 @@ Users can also add packages without rebuilding the site. In **Packages → Impor
 | --- | --- |
 | `dashboard/`: FRC Dashboard | The default. An example competition dashboard: match info, the auto chooser, a WPILib `Field2d`, robot status and alerts. The NetworkTables keys it reads are in `src/dashboard/topics.ts`. |
 | `field/`: Field Planner | A route planner built around the `Field` component. Click the field to add waypoints, drag them, set their headings, and send the route to the robot over NetworkTables. It shows the robot's pose with a trail behind it. Its files are examples of the Field's events, of field objects of your own (`useFieldObject`, `useFieldDraw`) and of React content on the field (`FieldElement`). The NetworkTables keys are in `src/planner/topics.ts`. |
-| `field-basics/`: Field Basics | A short, commented tour of the `Field` for teaching, in three files and no other libraries. Click to add game pieces, drag them and the robot, right-click to remove. `App.tsx` shows the Field's events, `FieldRobot`, `FieldPath` and `FieldElement`; `GamePiece.tsx` is an object of your own made with `useFieldObject`; `RangeRing.tsx` draws with `useFieldDraw`. It doesn't connect to a robot. |
+| `field-basics/`: Field Basics | The `Field` for students new to programming, in three short, commented files and no other libraries. Click to move a target, drag the robot and a ball, and click the ball to change its color; a label shows how far the robot is from the target. `App.tsx` shows the Field, its click event, a drag event on the robot and `FieldElement`; `Target.tsx` draws with `useFieldDraw`; `Ball.tsx` is an object of your own made with `useFieldObject`. It doesn't connect to a robot. |
 
 Work on them like any other project:
 
