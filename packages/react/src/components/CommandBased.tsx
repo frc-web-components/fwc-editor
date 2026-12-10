@@ -1,5 +1,4 @@
-import { ToggleButton } from './ToggleButton.js';
-import { cx, useStyles } from './util.js';
+import { cx, useStyles, useSyncedState } from './util.js';
 import type { StyleProps } from './util.js';
 
 const css = `
@@ -11,9 +10,22 @@ const css = `
   font-size: 16px;
   letter-spacing: 0.5px;
 }
-.fwc-robot-command > .fwc-toggle-button {
+.fwc-robot-command > button {
   width: 100%;
   height: 100%;
+  margin: 0;
+  border: none;
+  border-radius: 4px;
+  font-size: inherit;
+  font-family: inherit;
+  letter-spacing: inherit;
+  background: var(--frc-button-background-color, rgb(230, 230, 230));
+  color: var(--frc-button-text-color, black);
+}
+.fwc-robot-command > button.fwc-toggled {
+  background: var(--frc-button-toggled-background-color, black);
+  color: var(--frc-button-toggled-text-color, white);
+  font-weight: bold;
 }
 .fwc-robot-subsystem {
   display: inline-block;
@@ -61,9 +73,21 @@ export interface RobotCommandProps extends StyleProps {
 /** A button that shows whether a command is running and, if it's controllable, starts and stops it. */
 export function RobotCommand({ name = 'Command', running = false, controllable = false, label = '', onToggle, className, style }: RobotCommandProps) {
   useStyles('command-based', css);
+  const [isRunning, setRunning] = useSyncedState(running);
   return (
     <div className={cx('fwc-robot-command', className)} style={style}>
-      <ToggleButton disabled={!controllable} toggled={running} label={label || name} onToggle={onToggle} />
+      <button
+        type="button"
+        className={isRunning ? 'fwc-toggled' : undefined}
+        aria-pressed={isRunning}
+        onClick={() => {
+          if (!controllable) return;
+          setRunning(!isRunning);
+          onToggle?.(!isRunning);
+        }}
+      >
+        {label || name}
+      </button>
     </div>
   );
 }

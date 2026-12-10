@@ -79,9 +79,4 @@ export function VoltageView({ min = 0, max = 5, unit = 'V', className, ...props 
   return <NumberBar min={min} max={max} unit={unit} className={cx('fwc-voltage-view', className)} {...props} />;
 }
 
-/** One axis of an accelerometer, in g. */
-export function Accelerometer({ unit = 'g', ...props }: NumberBarProps) {
-  return <NumberBar unit={unit} {...props} />;
-}
-
 export default NumberBar;

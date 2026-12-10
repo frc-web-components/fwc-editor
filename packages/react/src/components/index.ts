@@ -7,48 +7,18 @@ export type { StyleProps } from './util.js';
 // WPILib structs as NetworkTables decodes them, for props that take struct topics.
 export type { ChassisSpeeds, Pose2d, Rotation2d, SwerveModuleState, Translation2d } from './structs.js';
 
-export { Axis } from './Axis.js';
-export type { AxisProps } from './Axis.js';
-export { Bar } from './Bar.js';
-export type { BarProps } from './Bar.js';
-export { NumberBar, VoltageView, Accelerometer } from './NumberBar.js';
+export { NumberBar, VoltageView } from './NumberBar.js';
 export type { NumberBarProps } from './NumberBar.js';
-export { ThreeAxisAccelerometer } from './ThreeAxisAccelerometer.js';
-export type { ThreeAxisAccelerometerProps } from './ThreeAxisAccelerometer.js';
 export { BooleanBox } from './BooleanBox.js';
 export type { BooleanBoxProps } from './BooleanBox.js';
-export { Encoder } from './Encoder.js';
-export type { EncoderProps } from './Encoder.js';
-export { Gauge } from './Gauge.js';
-export type { GaugeProps } from './Gauge.js';
 export { Gyro } from './Gyro.js';
 export type { GyroProps } from './Gyro.js';
-export { Label, NumberLabel } from './Labels.js';
-export type { LabelProps, NumberLabelProps } from './Labels.js';
-export { Icon, iconset } from './Icon.js';
-export type { IconName, IconProps } from './Icon.js';
 export { BasicFmsInfo, useFmsInfo, decodeFmsControlData } from './BasicFmsInfo.js';
 export type { BasicFmsInfoProps, FmsInfo } from './BasicFmsInfo.js';
 export { NetworkAlerts } from './NetworkAlerts.js';
 export type { AlertLevel, NetworkAlertsProps } from './NetworkAlerts.js';
-export { Logger } from './Logger.js';
-export type { LoggerProps, LogLevel } from './Logger.js';
-export { Pdp } from './Pdp.js';
-export type { PdpProps } from './Pdp.js';
-export { KeyValueTable } from './KeyValueTable.js';
-export type { KeyValueTableProps } from './KeyValueTable.js';
 
 // Controls
-export { NumberSlider } from './NumberSlider.js';
-export type { NumberSliderProps } from './NumberSlider.js';
-export { ToggleButton } from './ToggleButton.js';
-export type { ToggleButtonProps } from './ToggleButton.js';
-export { ToggleSwitch } from './ToggleSwitch.js';
-export type { ToggleSwitchProps } from './ToggleSwitch.js';
-export { ToggleGroup, Relay } from './ToggleGroup.js';
-export type { ToggleGroupProps, RelayProps, RelayValue } from './ToggleGroup.js';
-export { CheckboxGroup } from './CheckboxGroup.js';
-export type { CheckboxGroupProps } from './CheckboxGroup.js';
 export { SendableChooser } from './SendableChooser.js';
 export type { SendableChooserProps } from './SendableChooser.js';
 export { Preferences } from './Preferences.js';
@@ -64,8 +34,6 @@ export type {
 } from './Pid.js';
 export { RobotCommand, RobotSubsystem } from './CommandBased.js';
 export type { RobotCommandProps, RobotSubsystemProps } from './CommandBased.js';
-export { ScoringGrid } from './ScoringGrid.js';
-export type { ScoringGridProps } from './ScoringGrid.js';
 
 // Drawings
 export * from './drivebases/index.js';

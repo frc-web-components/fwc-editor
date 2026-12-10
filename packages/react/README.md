@@ -110,18 +110,20 @@ Each device's state is every field received or sent so far, merged, since messag
 The package also has dashboard components, written in React. Each one takes its data as props, so you bind it to NetworkTables with `useNTValue`, and reports edits through callbacks such as `onChange` and `onToggle`:
 
 ```tsx
-import { NumberSlider, useNTValue } from '@frc-web-components/react';
+import { BooleanBox, useNTValue } from '@frc-web-components/react';
 
-export function ArmSetpoint() {
-  const [setpoint = 0, setSetpoint] = useNTValue<number>('/SmartDashboard/Arm Setpoint');
-  return <NumberSlider value={setpoint} min={0} max={90} onChange={setSetpoint} />;
+export function IntakeSensor() {
+  const [hasNote = false] = useNTValue<boolean>('/SmartDashboard/Has Note');
+  return <BooleanBox value={hasNote} trueColor="green" falseColor="gray" label="Note" />;
 }
 ```
 
+The components are the ones a general UI library doesn't have. For text, sliders, switches, toggle buttons, checkboxes and tables, use a library such as [MUI](https://mui.com/material-ui/), as the editor's templates do.
+
 | Kind | Components |
 | --- | --- |
-| Readouts | `BooleanBox`, `NumberBar`, `VoltageView`, `Accelerometer`, `ThreeAxisAccelerometer`, `Bar`, `Axis`, `Gauge`, `Gyro`, `Encoder`, `Label`, `NumberLabel`, `Icon`, `Pdp`, `KeyValueTable`, `BasicFmsInfo`, `NetworkAlerts`, `Logger` |
-| Controls | `NumberSlider`, `ToggleButton`, `ToggleSwitch`, `ToggleGroup`, `Relay`, `CheckboxGroup`, `SendableChooser`, `Preferences`, `PidController`, `ProfiledPidController`, `PidCommand`, `RobotCommand`, `RobotSubsystem`, `ScoringGrid` |
+| Readouts | `BooleanBox`, `NumberBar`, `VoltageView`, `Gyro`, `BasicFmsInfo`, `NetworkAlerts` |
+| Controls | `SendableChooser`, `Preferences`, `PidController`, `ProfiledPidController`, `PidCommand`, `RobotCommand`, `RobotSubsystem` |
 | Drawings | `DifferentialDrivebase`, `MecanumDrivebase`, `SwerveDrivebase`, `Mechanism2d`, `LineChart` (with `LineChartData`, `LineChartAxis` and `LineChartLegend` inside) |
 | 2D field | `Field`, with `FieldRobot`, `FieldPath` and `FieldElement` inside, and objects of your own made with `useFieldObject` (see [2D field](#2d-field)). |
 | Canvas | `Canvas`, with `CanvasGroup`, `CanvasRect`, `CanvasCircle`, `CanvasNGon`, `CanvasLine`, `CanvasText` and `CanvasMjpgStream` inside. `useCanvasDraw` draws your own shapes. |
