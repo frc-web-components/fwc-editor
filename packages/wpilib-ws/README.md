@@ -19,8 +19,8 @@ import { WPILibWSClient } from '@frc-web-components/wpilib-ws';
 
 const client = new WPILibWSClient(); // ws://localhost:3300/wpilibws
 
-client.on('pwmEvent', (channel, payload) => {
-  console.log(`PWM ${channel} output`, payload['<duty_cycle']);
+client.on('dioEvent', (channel, payload) => {
+  console.log(`DIO ${channel} is`, payload['<>value']);
 });
 client.on('openConnection', () => {
   // robotMode: 1 autonomous, 2 teleoperated, 3 utility (test)
@@ -40,7 +40,7 @@ Every message is `{ type, device, data }`. `data` carries only the fields that c
 
 | Prefix | Direction |
 | --- | --- |
-| `<` | From the robot program (its outputs, such as `'<duty_cycle'`) |
+| `<` | From the robot program (its outputs, such as a PWM's `'<raw'`) |
 | `>` | To the robot program (its inputs, such as `'>enabled'`) |
 | `<>` | Both (such as a DIO's `'<>value'`) |
 
@@ -52,7 +52,9 @@ Every message is `{ type, device, data }`. `data` carries only the fields that c
 | CAN | `CANMotor`, `CANEncoder`, `CANGyro`, `CANAccel`, `CANAIn`, `CANDIO`, `CANDutyCycle` |
 | Other | `SimDevice`, whose fields are whatever the device defines |
 
-The driver station only reads new values when a message sets `'>new_data': true`. Joystick values are only seen with the next such message, too. Set the mode with `'>robotMode'`; WPILib still sends the legacy `'>autonomous'` and `'>test'` flags alongside it.
+A PWM device carries only the pulse width, `'<raw'`, in microseconds. A PWM motor controller reports its output, -1 to 1, as a SimDevice: type `SimDevice`, device `PWMMotorController[<channel>]`, field `'<Throttle'`. Other SimDevices named `Type:Name` (such as `Gyro:ADXRS450[1]` or `CANMotor:SparkMax[1]`) arrive as type `Type` and device `Name`, with whatever fields the device creates.
+
+The driver station only reads new values when a message has `'>new_data'`. Joystick values are only seen with the next such message, too. Set the mode with `'>robotMode'`; WPILib still sends the legacy `'>autonomous'` and `'>test'` flags alongside it.
 
 ## API
 

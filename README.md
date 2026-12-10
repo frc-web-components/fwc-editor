@@ -16,7 +16,7 @@ A browser-based React + TypeScript editor that runs as a static site served over
 | `packages/editor/` | The editor (`fwc-editor`), a static site. |
 | `packages/react/` | [`@frc-web-components/react`](packages/react/README.md): the NT4 client, the NetworkTables store, the React hooks and the dashboard components that dashboards are built with. |
 | `packages/wpilib-ws/` | [`@frc-web-components/wpilib-ws`](packages/wpilib-ws/README.md): a browser client for the simulator's WPILib 2027 WebSocket protocol (HALSim WS). `@frc-web-components/react` depends on it and wraps it in a store and hooks. |
-| `templates/` | The starter projects, one folder each: `dashboard/` (`frc-dashboard`) and `field/` (`frc-field-planner`). They depend on `@frc-web-components/react`. |
+| `templates/` | The starter projects, one folder each, listed under [Starter templates](#starter-templates). They depend on `@frc-web-components/react`. |
 
 `packages/wpilib-ws`, `packages/react` and the templates are npm workspaces, so the templates use the packages from this repository. They all use React 18. The editor uses React 19, so it has its own `node_modules` and `package-lock.json` instead of being a workspace: with one shared, hoisted `node_modules`, packages used by the templates would load the editor's React. `npm install` at the root installs both.
 
@@ -44,13 +44,17 @@ Users can also add packages without rebuilding the site. In **Packages → Impor
 
 ## Starter templates
 
-**New** in the editor's toolbar asks for a name and the template to start from. Each template is a standalone Vite + React + TypeScript app in `templates/<id>/`, built with `@frc-web-components/react`, which provides the NetworkTables connection and the dashboard components. The dashboard and the Field Planner also use Material UI, and a switch in their title bars connects them to a simulated robot (`localhost`) or a real one (by team number, at `10.TE.AM.2`). The field images in their `public/field-images/` are copied from the frc-web-components repository.
+**New** in the editor's toolbar asks for a name and the template to start from. Each template is a standalone Vite + React + TypeScript app in `templates/<id>/`, built with `@frc-web-components/react`, which provides the NetworkTables and simulator connections and the dashboard components. The dashboard and the Field Planner also use Material UI, and a switch in their title bars connects them to a simulated robot (`localhost`) or a real one (by team number, at `10.TE.AM.2`). The field images in their `public/field-images/` are copied from the frc-web-components repository.
 
 | Template | What it is |
 | --- | --- |
 | `dashboard/`: FRC Dashboard | The default. An example competition dashboard: match info, the auto chooser, a WPILib `Field2d`, robot status and alerts. The NetworkTables keys it reads are in `src/dashboard/topics.ts`. |
 | `field/`: Field Planner | A route planner built around the `Field` component. Click the field to add waypoints, drag them, set their headings, and send the route to the robot over NetworkTables. It shows the robot's pose with a trail behind it. Its files are examples of the Field's events, of field objects of your own (`useFieldObject`, `useFieldDraw`) and of React content on the field (`FieldElement`). The NetworkTables keys are in `src/planner/topics.ts`. |
 | `field-basics/`: Field Basics | The `Field` for students new to programming, in three short, commented files and no other libraries. Click to move a target, drag the robot and a ball, and click the ball to change its color; a label shows how far the robot is from the target. `App.tsx` shows the Field, its click event, a drag event on the robot and `FieldElement`; `Target.tsx` draws with `useFieldDraw`; `Ball.tsx` is an object of your own made with `useFieldObject`. It doesn't connect to a robot. |
+| `sim/`: Simulator Dashboard | Runs a robot program in the WPILib 2027 simulator from the page, over the simulator's WebSocket (HALSim WS). A driver station (modes, enable, emergency stop, alliance station, game data and a timed practice match), joystick 0 from the keyboard or a gamepad, and every device the robot program creates: motors, digital I/O, analog inputs, encoders, pneumatics, LED strips, PWMs and other SimDevices. Inputs can be changed: switch digital inputs, drag analog voltages, edit SimDevice inputs. Uses Material UI. |
+| `sim-basics/`: Simulation Basics | The simulator for students new to programming, in three short, commented files and no other libraries. Enable the robot, hold a button the robot program reads on DIO 0, and watch a light it sets on DIO 1. `App.tsx` connects and enables the robot, and has the robot code to try; `PushButton.tsx` sends a value to the robot program; `Light.tsx` shows one it sends back. |
+
+The simulator templates need the robot project to start the simulator's WebSocket server: `wpi.sim.addWebsocketsServer().defaultEnabled = true` in `build.gradle`. The simulator talks to one page at a time.
 
 Work on them like any other project:
 
@@ -59,6 +63,8 @@ npm install                  # at the repository root
 npm run dev:template         # builds @frc-web-components/react, then runs the dashboard's dev server
 npm run dev:field-template   # the same for the Field Planner
 npm run dev:field-basics     # the same for Field Basics
+npm run dev:sim-template     # the same for the Simulator Dashboard
+npm run dev:sim-basics       # the same for Simulation Basics
 npm run build -w frc-dashboard
 ```
 

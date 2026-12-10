@@ -14,6 +14,8 @@
     "dev:template": "npm run build:packages && npm run dev -w frc-dashboard",
     "dev:field-template": "npm run build:packages && npm run dev -w frc-field-planner",
     "dev:field-basics": "npm run build:packages && npm run dev -w frc-field-basics",
+    "dev:sim-template": "npm run build:packages && npm run dev -w frc-sim-dashboard",
+    "dev:sim-basics": "npm run build:packages && npm run dev -w frc-sim-basics",
     "registry": "cd packages/editor && npm run registry",
     "build:packages": "npm run build -w @frc-web-components/wpilib-ws && npm run build -w @frc-web-components/react",
     "build": "npm run build --workspaces && cd packages/editor && npm run build",

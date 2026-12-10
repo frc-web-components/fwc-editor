@@ -79,7 +79,7 @@ export interface WPILibWSClientEvents {
  *
  * ```ts
  * const client = new WPILibWSClient({ hostname: 'localhost' });
- * client.on('pwmEvent', (channel, payload) => console.log(channel, payload['<duty_cycle']));
+ * client.on('dioEvent', (channel, payload) => console.log(channel, payload['<>value']));
  * client.start();
  * client.driverStationUpdateToWpilib({ '>robotMode': 2, '>enabled': true, '>new_data': true });
  * ```

@@ -1,6 +1,7 @@
 // The WPILib WebSocket (HALSim WS) protocol: one JSON message per device update,
-// `{ type, device, data }`. The types follow WPILib 2027 (Systemcore): allwpilib
-// main's simulation/halsim_ws_core/doc/hardware_ws_api.md. The 2026 and earlier
+// `{ type, device, data }`. The types follow WPILib 2027 (Systemcore): what the
+// providers in allwpilib main's simulation/halsim_ws_core send and accept, which
+// differs in places from that folder's doc/hardware_ws_api.md. The 2026 and earlier
 // protocol differs (it has RoboRIO, Relay, dPWM, Accel and AO, and other PWM,
 // Encoder, Joystick and DriverStation fields) and isn't described here. The base
 // came from node-wpilib-ws's generated wpilib-ws-proto-messages.ts.
@@ -21,17 +22,15 @@ export interface LEDColor {
   b: number;
 }
 
-/** An addressable LED strip. Device: a device number. */
+/** An addressable LED strip. Device: its channel. Sent only; the server ignores writes. */
 export const AddressableLEDDeviceType = 'AddressableLED';
 export interface AddressableLEDPayload {
   /** If the LED strip is initialized in robot code */
   '<init'?: boolean;
-  /** DIO pin number */
-  '<output_port'?: number;
+  /** Where the strip starts in the LED buffer */
+  '<start'?: number;
   /** Number of LEDs */
   '<length'?: number;
-  /** True if the strip is outputting data */
-  '<running'?: boolean;
   /** One color per LED */
   '<data'?: LEDColor[];
 }
@@ -41,11 +40,11 @@ export const AIDeviceType = 'AI';
 export interface AIPayload {
   /** If the analog input is initialized in robot code */
   '<init'?: boolean;
-  /** Input voltage */
+  /** Input voltage. Writable: set it to drive an AnalogInput */
   '>voltage'?: number;
 }
 
-/** A CTRE Pneumatics Control Module. Device: the module number. */
+/** A CTRE Pneumatics Control Module. Device: the module number. Sent only. */
 export const CTREPCMDeviceType = 'CTREPCM';
 export interface CTREPCMPayload {
   /** If the PCM is initialized in robot code */
@@ -67,10 +66,8 @@ export interface DIOPayload {
   '<init'?: boolean;
   /** True if input, false if output */
   '<input'?: boolean;
-  /** Input or output state */
+  /** Input or output state. Writable: set it to drive a DigitalInput */
   '<>value'?: boolean;
-  /** Reserved for future use */
-  '<pulse_length'?: number;
 }
 
 /** A driver station mode: 0 unknown, 1 autonomous, 2 teleoperated, 3 utility (test). */
@@ -89,7 +86,9 @@ export interface OpModeInfo {
 
 /**
  * The driver station. Device: always "". The robot program only reads new
- * driver station and joystick values when a message sets '>new_data': true.
+ * driver station and joystick values when a message has '>new_data' (any value).
+ * The server ignores driver station and joystick messages while a real driver
+ * station is connected to the simulator.
  */
 export const DriverStationDeviceType = 'DriverStation';
 export interface DriverStationPayload {
@@ -99,9 +98,9 @@ export interface DriverStationPayload {
   '>enabled'?: boolean;
   /** The mode, independent of whether the robot is enabled */
   '>robotMode'?: RobotMode;
-  /** Legacy flag WPILib sends along with '>robotMode': true in autonomous. Set '>robotMode' instead. */
+  /** Sent only, along with '>robotMode': true in autonomous. The server ignores it; set '>robotMode' instead. */
   '>autonomous'?: boolean;
-  /** Legacy flag WPILib sends along with '>robotMode': true in utility (test) mode. Set '>robotMode' instead. */
+  /** Sent only, along with '>robotMode': true in utility (test) mode. The server ignores it; set '>robotMode' instead. */
   '>test'?: boolean;
   /**
    * The selected OpMode's id from '<opModes'; "0" or "" for none. The robot
@@ -116,17 +115,22 @@ export interface DriverStationPayload {
   '>fms'?: boolean;
   /** True if a DS application is connected */
   '>ds'?: boolean;
-  /** Station color and number */
-  '>station'?: 'red1' | 'red2' | 'red3' | 'blue1' | 'blue2' | 'blue3';
+  /** Station color and number. The server sends "unknown" when none is set, but only accepts the other six. */
+  '>station'?: 'red1' | 'red2' | 'red3' | 'blue1' | 'blue2' | 'blue3' | 'unknown';
   /** Match time countdown, in seconds, for each match period (e.g. for a 15 second period, starts at 15 and counts down to 0). If not in a match, -1 */
   '>match_time'?: number;
-  /** Game-specific data; arbitrary string contents */
+  /** Game-specific data; arbitrary string contents. Accepted, but the server doesn't send it */
   '>game_data'?: string;
 }
 
 /**
  * Duty cycle inputs, commonly used for absolute encoders. The position is
  * accumulated over multiple rotations. Device: a name such as "DutyCycleEncoder[1]".
+ *
+ * This and Gyro are SimDevices named "DutyCycle:..." or "Gyro:...": the server
+ * sends those under the name's type, and their fields are whatever the device
+ * creates, so devices may differ from the fields listed here. The CAN types
+ * arrive the same way.
  */
 export const DutyCycleDeviceType = 'DutyCycle';
 export interface DutyCyclePayload {
@@ -136,7 +140,7 @@ export interface DutyCyclePayload {
   '>position'?: number;
 }
 
-/** Relative encoder. Device: a device number. */
+/** Relative encoder. Device: its index. '>count' and '>rate' are writable. */
 export const EncoderDeviceType = 'Encoder';
 export interface EncoderPayload {
   /** If encoder is initialized in robot code */
@@ -189,9 +193,9 @@ export interface HALPayload {
 }
 
 /**
- * Joystick data is an input to the robot program and should be updated for each
- * joystick on a periodic basis. Device: the joystick number. The robot program
- * only sees it after a DriverStation message with '>new_data': true.
+ * Joystick data is an input to the robot program. Device: the joystick number,
+ * 0 to 5. Up to 12 axes, 8 POVs and 64 buttons. The robot program only sees it
+ * after a DriverStation message with '>new_data'.
  */
 export const JoystickDeviceType = 'Joystick';
 export interface JoystickPayload {
@@ -201,18 +205,18 @@ export interface JoystickPayload {
   '>povs'?: number[];
   /** One array element per button; true if button is pressed, false if button is released */
   '>buttons'?: boolean[];
-  /** Left rumble, value is 0-1 range */
+  /** Left rumble. Sent as a whole number, so 0 unless rumble is full */
   '<rumble_left'?: number;
-  /** Right rumble, value is 0-1 range */
+  /** Right rumble. Sent as a whole number, so 0 unless rumble is full */
   '<rumble_right'?: number;
   /** LED color as 0xRRGGBB */
   '<leds'?: number;
 }
 
 /**
- * PWMs control either motor controllers or servos. Typically only one of
- * '<duty_cycle' (motor controller), '<position' (servo) or '<raw' is used for a
- * given PWM. Device: the port index.
+ * A PWM output. Device: the port index. Sent only. It carries the pulse width,
+ * not the motor output: a PWMMotorController reports that as a SimDevice,
+ * "PWMMotorController[<channel>]", with the field '<Throttle' (-1 to 1).
  */
 export const PWMDeviceType = 'PWM';
 export interface PWMPayload {
@@ -220,19 +224,16 @@ export interface PWMPayload {
   '<init'?: boolean;
   /** Pulse time in microseconds */
   '<raw'?: number;
-  /** Motor controller output */
-  '<duty_cycle'?: number;
-  /** Servo position, 0.0 to 1.0 range */
-  '<position'?: number;
   /** Scales the PWM signal by squelching outputs with a 2-bit mask */
   '<output_period'?: number;
 }
 
-/** A solenoid. Device: "module,port", such as "0,1". See solenoidDeviceId. */
+/**
+ * A solenoid. Device: "module,port", such as "0,1" (see solenoidDeviceId). Sent
+ * only, for every port of every module, whether robot code uses it or not.
+ */
 export const SolenoidDeviceType = 'Solenoid';
 export interface SolenoidPayload {
-  /** If the solenoid is initialized in robot code */
-  '<init'?: boolean;
   /** The solenoid's state */
   '<output'?: boolean;
 }
@@ -252,7 +253,11 @@ export interface SystemcorePayload {
   '>3v3_faults'?: number;
 }
 
-/** A SimDevice. Device: generally "Name[index]". Its fields are whatever the device defines. */
+/**
+ * A SimDevice. Device: its name, generally "Name[index]". Its fields are whatever
+ * the device creates, prefixed by direction: an output "Throttle" is '<Throttle'.
+ * Fields are writable.
+ */
 export const SimDeviceType = 'SimDevice';
 export interface SimDevicePayload {
   [key: string]: unknown;

@@ -89,9 +89,15 @@ const useWpilibWsStore = create<WpilibWsState>()(
     };
 
     client.on('message', queue);
-    // The store freezes what it holds, so keep a copy of sent payloads: the caller
-    // may reuse and change theirs (a joystick's axes array, say).
-    client.on('sentMessage', (msg) => queue({ ...msg, data: structuredClone(msg.data) }));
+    // What the page sends is written right away (after anything still queued, to
+    // keep the order), so inputs bound to the store, such as a slider moved with
+    // the arrow keys, never step from a value a frame old. The store freezes what
+    // it holds, so keep a copy: the caller may reuse and change theirs (a
+    // joystick's axes array, say).
+    client.on('sentMessage', (msg) => {
+      queue({ ...msg, data: structuredClone(msg.data) });
+      flush();
+    });
 
     client.on('openConnection', () => {
       cancelFlush();

@@ -69,8 +69,9 @@ export function SimPanel() {
   }, [connect, disconnect]);
 
   const [ds, setDs] = useWpilibWsDevice('DriverStation');
-  const [output = 0] = useWpilibWsValue('PWM', 0, '<duty_cycle');
+  // A DigitalInput(0) in robot code reads the checkbox; a DigitalOutput(1) lights the light.
   const [limit, setLimit] = useWpilibWsValue('DIO', 0, '<>value');
+  const [light] = useWpilibWsValue('DIO', 1, '<>value');
 
   if (!isConnected) return <p>Waiting for the simulator…</p>;
   return (
@@ -78,7 +79,7 @@ export function SimPanel() {
       <button onClick={() => setDs({ '>robotMode': 2, '>enabled': !ds?.['>enabled'], '>new_data': true })}>
         {ds?.['>enabled'] ? 'Disable' : 'Enable'}
       </button>
-      <p>Drive motor: {output.toFixed(2)}</p>
+      <p>Light: {light ? 'on' : 'off'}</p>
       <label>
         <input type="checkbox" checked={limit ?? false} onChange={(e) => setLimit(e.target.checked)} /> Limit switch
       </label>
@@ -87,7 +88,7 @@ export function SimPanel() {
 }
 ```
 
-Field names keep the protocol's direction prefix: `<` is set by the robot program, `>` is set by you, and `<>` goes both ways. The types list each device type's fields, so the editor completes them. The driver station only reads new values when a message sets `'>new_data': true`. `'>robotMode'` is 1 for autonomous, 2 for teleoperated and 3 for utility (test).
+Field names keep the protocol's direction prefix: `<` is set by the robot program, `>` is set by you, and `<>` goes both ways. The types list each device type's fields, so the editor completes them. The driver station only reads new values when a message has `'>new_data'`. `'>robotMode'` is 1 for autonomous, 2 for teleoperated and 3 for utility (test). A PWM device carries only the pulse width (`'<raw'`): a PWM motor controller's output, -1 to 1, is the SimDevice `PWMMotorController[<channel>]`'s `'<Throttle'`.
 
 The device types are `AddressableLED`, `AI`, `CTREPCM`, `DIO`, `DriverStation`, `DutyCycle`, `Encoder`, `Gyro`, `HAL`, `Joystick`, `PWM`, `Solenoid`, `Systemcore` and `SimDevice`, and the CAN devices `CANMotor`, `CANEncoder`, `CANGyro`, `CANAccel`, `CANAIn`, `CANDIO` and `CANDutyCycle`. Any other type, such as a vendor's, still reaches the store, with untyped fields.
 
@@ -100,7 +101,9 @@ The device types are `AddressableLED`, `AI`, `CTREPCM`, `DIO`, `DriverStation`, 
 | `useWpilibWsStore` | The zustand store underneath: `devices` (type → device → state), the connection state, `connect`, `disconnect`, `update(type, device, payload)` and `client`. |
 | `WPILibWSClient`, `isMessageOfType`, `namedDeviceId`, `simDeviceId`, `solenoidDeviceId` and the payload types | From `@frc-web-components/wpilib-ws`. |
 
-Each device's state is every field received or sent so far, merged, since messages carry only what changed. Sent fields are merged too, so `'>enabled'` reads back what you sent. The devices are cleared each time a connection opens, and the simulator then sends their current state. The store is updated at most once a frame.
+The editor's Simulation Basics template is a first look at this for beginners, and its Simulator Dashboard template a full example.
+
+Each device's state is every field received or sent so far, merged, since messages carry only what changed. Sent fields are merged too, so `'>enabled'` reads back what you sent. The devices are cleared each time a connection opens, and the simulator then sends their current state. Messages from the simulator are written to the store at most once a frame; what you send is written right away.
 
 ## Components
 
