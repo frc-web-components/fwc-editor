@@ -14,10 +14,10 @@ A browser-based React + TypeScript editor that runs as a static site served over
 | Folder | What it is |
 | --- | --- |
 | `packages/editor/` | The editor (`fwc-editor`), a static site. |
-| `packages/robot-react/` | [`@frc-web-components/react`](packages/robot-react/README.md): the NT4 client, the NetworkTables store, the React hooks and the dashboard components that dashboards are built with. |
+| `packages/react/` | [`@frc-web-components/react`](packages/react/README.md): the NT4 client, the NetworkTables store, the React hooks and the dashboard components that dashboards are built with. |
 | `templates/` | The starter projects, one folder each: `dashboard/` (`frc-dashboard`) and `field/` (`frc-field-planner`). They depend on `@frc-web-components/react`. |
 
-`packages/robot-react` and the templates are npm workspaces, so the templates use the package from this repository. They all use React 18. The editor uses React 19, so it has its own `node_modules` and `package-lock.json` instead of being a workspace: with one shared, hoisted `node_modules`, packages used by the templates would load the editor's React. `npm install` at the root installs both.
+`packages/react` and the templates are npm workspaces, so the templates use the package from this repository. They all use React 18. The editor uses React 19, so it has its own `node_modules` and `package-lock.json` instead of being a workspace: with one shared, hoisted `node_modules`, packages used by the templates would load the editor's React. `npm install` at the root installs both.
 
 ## Build and deploy
 
@@ -32,7 +32,7 @@ Copy `packages/editor/dist/` to any static file server. Any sub-path works and n
 
 ## Choosing the offline packages
 
-Edit `packages/editor/registry.config.json`, then run `npm run registry` on a machine with internet. Each entry in `packages` is `name` or `name@range`. Each entry in `local` is a package folder in this repository, such as `../robot-react`: the script packs it with `npm pack`, whose `prepack` script builds it, and uses it in place of the package of that name on npm. The script adds:
+Edit `packages/editor/registry.config.json`, then run `npm run registry` on a machine with internet. Each entry in `packages` is `name` or `name@range`. Each entry in `local` is a package folder in this repository, such as `../react`: the script packs it with `npm pack`, whose `prepack` script builds it, and uses it in place of the package of that name on npm. The script adds:
 
 - every dependency and required peer dependency,
 - the matching `@types/*` package for packages that ship no `.d.ts` (when `autoTypes` is on).

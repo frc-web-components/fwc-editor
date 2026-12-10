@@ -3,11 +3,11 @@
   "version": "3.0.0-alpha.1",
   "description": "NetworkTables 4 client, React hooks and React components for building FRC robot dashboards",
   "license": "MIT",
-  "homepage": "https://github.com/frc-web-components/fwc-editor/tree/main/packages/robot-react",
+  "homepage": "https://github.com/frc-web-components/fwc-editor/tree/main/packages/react",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/frc-web-components/fwc-editor.git",
-    "directory": "packages/robot-react"
+    "directory": "packages/react"
   },
   "keywords": [
     "frc",

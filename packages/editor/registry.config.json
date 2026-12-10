@@ -1,6 +1,6 @@
 {
   "$comment": "Packages bundled into the offline registry (public/registry). Run `npm run registry` on a machine with internet after editing. Each entry is name or name@range; all dependencies and required peers are included automatically. With autoTypes, @types/* is added for packages that ship no .d.ts files. Each 'local' entry is a package folder in this repository, packed with npm pack and used in place of that name on npm.",
-  "local": ["../robot-react"],
+  "local": ["../react"],
   "registry": "https://registry.npmjs.org",
   "autoTypes": true,
   "packages": [

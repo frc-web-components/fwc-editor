@@ -11,7 +11,7 @@
 // tarballs are kept) and removes tarballs that are no longer needed.
 //
 // The config's "local" entries are package folders in this repository, such as
-// ../robot-react. Each is packed with `npm pack` (its prepack script builds it) and
+// ../react. Each is packed with `npm pack` (its prepack script builds it) and
 // takes the place of that name on npm; its dependencies still come from npm.
 
 import { execSync } from 'node:child_process';

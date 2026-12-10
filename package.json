@@ -4,7 +4,7 @@
   "description": "The FWC editor, the packages its dashboards are built from, and its starter templates",
   "type": "module",
   "workspaces": [
-    "packages/robot-react",
+    "packages/react",
     "templates/*"
   ],
   "scripts": {
