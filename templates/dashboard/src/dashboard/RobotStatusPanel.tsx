@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { BooleanBox, useNTValue, VoltageView } from '@frc-web-components/robot-react';
+import { BooleanBox, useNTValue, VoltageView } from '@frc-web-components/react';
 import { Panel } from './Panel';
 import { TOPICS } from './topics';
 

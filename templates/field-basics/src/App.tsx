@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Field, FieldElement, FieldRobot } from '@frc-web-components/robot-react';
+import { Field, FieldElement, FieldRobot } from '@frc-web-components/react';
 import { Ball } from './Ball';
 import { Target } from './Target';
 

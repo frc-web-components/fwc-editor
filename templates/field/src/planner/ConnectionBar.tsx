@@ -12,7 +12,7 @@ import {
   useConnectionSettings,
   useNTConnection,
   type ConnectionMode,
-} from '@frc-web-components/robot-react';
+} from '@frc-web-components/react';
 
 /** Title bar with the simulation/robot switch, the team number and the connection status. */
 export function ConnectionBar() {

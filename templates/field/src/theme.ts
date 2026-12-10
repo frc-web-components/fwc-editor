@@ -19,7 +19,7 @@ export const plannerColors = {
   trail: '#80deea',
 } as const;
 
-// The robot-react components draw their text and lines in the page's text color. These
+// The @frc-web-components/react components draw their text and lines in the page's text color. These
 // CSS variables match the rest of their colors, which default to a light page, to the
 // dark theme. Add more from the component docs as you use more components.
 const { text, primary, action } = theme.palette;

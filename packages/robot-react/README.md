@@ -1,9 +1,9 @@
-# @frc-web-components/robot-react
+# @frc-web-components/react
 
 A NetworkTables 4 client and React hooks for building FRC robot dashboards. The FWC editor's starter template is built with it.
 
 ```sh
-npm install @frc-web-components/robot-react
+npm install @frc-web-components/react
 ```
 
 It needs React 18 or later.
@@ -14,7 +14,7 @@ One NetworkTables connection is shared by the whole app. `useConnectionSettings`
 
 ```tsx
 import { useEffect } from 'react';
-import { addressFor, useConnectionSettings, useNt4Store } from '@frc-web-components/robot-react';
+import { addressFor, useConnectionSettings, useNt4Store } from '@frc-web-components/react';
 
 export function useRobotConnection() {
   const address = useConnectionSettings((s) => addressFor(s.mode, s.teamNumber));
@@ -28,7 +28,7 @@ export function useRobotConnection() {
 ## Reading and writing topics
 
 ```tsx
-import { useNTConnection, useNTValue } from '@frc-web-components/robot-react';
+import { useNTConnection, useNTValue } from '@frc-web-components/react';
 
 export function Speed() {
   const { isConnected } = useNTConnection();
@@ -49,14 +49,14 @@ export function Speed() {
 | `useConnectionSettings`, `addressFor`, `parseTeamNumber` | Simulation or robot, and the team number, remembered between visits. |
 | `NT4Provider`, `NT4_Client`, `StructDecoder`, `getRobotAddress` | The client the store is built on. |
 
-`ProtoDecoder` decodes protobuf-encoded topics. It's in `@frc-web-components/robot-react/proto`, so apps that don't import it don't load protobufjs.
+`ProtoDecoder` decodes protobuf-encoded topics. It's in `@frc-web-components/react/proto`, so apps that don't import it don't load protobufjs.
 
 ## Components
 
 The package also has dashboard components, written in React. Each one takes its data as props, so you bind it to NetworkTables with `useNTValue`, and reports edits through callbacks such as `onChange` and `onToggle`:
 
 ```tsx
-import { NumberSlider, useNTValue } from '@frc-web-components/robot-react';
+import { NumberSlider, useNTValue } from '@frc-web-components/react';
 
 export function ArmSetpoint() {
   const [setpoint = 0, setSetpoint] = useNTValue<number>('/SmartDashboard/Arm Setpoint');
@@ -81,7 +81,7 @@ The components put their own styles in the page, so there's no stylesheet to imp
 `Field` draws a game's field image, with the objects inside it on top, in the order they're written. Positions are in the Field's `unit` (meters by default) from the `origin` alliance's wall, and rotations in its `rotationUnit`.
 
 ```tsx
-import { Field, FieldPath, FieldRobot, useNTValue } from '@frc-web-components/robot-react';
+import { Field, FieldPath, FieldRobot, useNTValue } from '@frc-web-components/react';
 
 export function FieldView() {
   const [pose = [0, 0, 0]] = useNTValue<number[]>('/SmartDashboard/Field/Robot');
@@ -108,7 +108,7 @@ The objects get their own `onClick`, `onDoubleClick`, `onContextMenu`, `onPointe
 **Objects of your own.** `useFieldObject` makes a component a field object. Its `draw` runs on every frame with the canvas and conversions between field units and canvas pixels; its `hitTest` says whether a point is on the object, which is what lets it be clicked and dragged:
 
 ```tsx
-import { useFieldObject } from '@frc-web-components/robot-react';
+import { useFieldObject } from '@frc-web-components/react';
 
 function Target({ x, y, onMove }: { x: number; y: number; onMove: (dx: number, dy: number) => void }) {
   useFieldObject({
@@ -133,7 +133,7 @@ The editor's Field Basics template is a first look at the Field for beginners, a
 
 ### 3D field
 
-`Field3d` (with `Field3dObject`, `Field3dUrdf` and `Field3dPoseVisualizer` inside) and the `Urdf` viewer are in `@frc-web-components/robot-react/field3d`. They're in a separate entry point so that apps that don't use them don't load three.js. three.js and the URDF loader are optional peer dependencies, so install them to use it:
+`Field3d` (with `Field3dObject`, `Field3dUrdf` and `Field3dPoseVisualizer` inside) and the `Urdf` viewer are in `@frc-web-components/react/field3d`. They're in a separate entry point so that apps that don't use them don't load three.js. three.js and the URDF loader are optional peer dependencies, so install them to use it:
 
 ```sh
 npm install three urdf-loader @types/three
@@ -150,3 +150,7 @@ The components load their images and models from the app's own folder rather tha
 | `field-images/` | `Field`'s field images (the starter template already has them) |
 | `no-camera-stream.jpg` | `CanvasMjpgStream`, shown until a stream connects. Its `waitImage` prop changes the path. |
 | `3d-models/` | `Field3d`'s field and robot models. The `assetPathPrefix` prop changes the folder. |
+
+## License
+
+MIT

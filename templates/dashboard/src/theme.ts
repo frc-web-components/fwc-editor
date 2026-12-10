@@ -11,7 +11,7 @@ export const theme = createTheme({
 
 export const allianceColors = { red: '#e53935', blue: '#1e88e5' } as const;
 
-// The robot-react components draw their text and lines in the page's text color. These
+// The @frc-web-components/react components draw their text and lines in the page's text color. These
 // CSS variables match the rest of their colors, which default to a light page, to the
 // dark theme.
 const { text, primary, secondary, action, divider } = theme.palette;

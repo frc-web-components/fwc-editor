@@ -11,7 +11,7 @@ const ONLINE_REGISTRY = 'https://registry.npmjs.org';
 const tarballKey = (m: { name: string; version: string }) => `${m.name}@${m.version}`;
 /**
  * Where a downloaded tarball is cached. The key includes the integrity because a version's
- * contents can change: a local package such as robot-react is packed into the bundled
+ * contents can change: a local package such as @frc-web-components/react is packed into the bundled
  * registry again, under the same version, each time the registry is rebuilt. Imported
  * tarballs have no integrity and are kept under the plain "name@version".
  */

@@ -8,7 +8,7 @@ import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { useNTConnection } from '@frc-web-components/robot-react';
+import { useNTConnection } from '@frc-web-components/react';
 import { Panel } from './Panel';
 import { TOPICS } from './topics';
 import { formatLength, formatPose, usePlan, useUnsent } from './usePlan';

@@ -1,4 +1,4 @@
-import { useFieldObject } from '@frc-web-components/robot-react';
+import { useFieldObject } from '@frc-web-components/react';
 import { plannerColors } from '../theme';
 import { usePlan, type Waypoint } from './usePlan';
 

@@ -11,7 +11,7 @@
 // runs the app and only sends 'topics'.
 //
 // Bindings change without a rebuild. Topic values come from the project's own
-// NetworkTables store (useNt4Store from @frc-web-components/robot-react, as in the
+// NetworkTables store (useNt4Store from @frc-web-components/react, as in the
 // template), the same one `useNTValue` reads in the generated code.
 import type { HarnessBinding } from './codegen';
 

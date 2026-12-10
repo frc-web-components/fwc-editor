@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useFieldObject } from '@frc-web-components/robot-react';
+import { useFieldObject } from '@frc-web-components/react';
 
 // A ball you can drag around the field. Click it to change its color.
 //

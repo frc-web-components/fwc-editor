@@ -73,7 +73,7 @@ export function lockMatches(pkg: PackageJson, lock: Lockfile | undefined): boole
 
 /**
  * Whether the bundled registry has a different build of a version the lockfile names. A
- * local package such as robot-react is packed into the registry again, under the same
+ * local package such as @frc-web-components/react is packed into the registry again, under the same
  * version, each time the registry is rebuilt, so its integrity and dependencies can change.
  */
 export async function lockIsStale(lock: Lockfile | undefined, registry: Registry): Promise<boolean> {

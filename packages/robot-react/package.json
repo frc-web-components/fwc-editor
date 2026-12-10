@@ -1,7 +1,8 @@
 {
-  "name": "@frc-web-components/robot-react",
-  "version": "0.1.0",
+  "name": "@frc-web-components/react",
+  "version": "3.0.0-alpha.1",
   "description": "NetworkTables 4 client, React hooks and React components for building FRC robot dashboards",
+  "license": "MIT",
   "homepage": "https://github.com/frc-web-components/fwc-editor/tree/main/packages/robot-react",
   "repository": {
     "type": "git",
@@ -34,6 +35,10 @@
       "default": "./dist/field3d/index.js"
     },
     "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "alpha"
   },
   "files": [
     "dist"

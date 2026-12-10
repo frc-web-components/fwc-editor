@@ -102,7 +102,7 @@ const sameTarget = (a?: PreviewTarget, b?: PreviewTarget) => a?.path === b?.path
 export type NtTopic = [key: string, type: string, value: string];
 
 /** The package with the NetworkTables store (useNt4Store) and hooks (useNTValue), as in the template. */
-export const NT_PACKAGE = '@frc-web-components/robot-react';
+export const NT_PACKAGE = '@frc-web-components/react';
 /** Project files with the same store and hooks, in projects made before the package, without their extension. */
 const NT_STORE = '/src/store/useNt4Store';
 const NT_HOOKS = '/src/store/useNetworktables';

@@ -3,7 +3,7 @@ import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { alpha } from '@mui/material/styles';
-import { useNTValue } from '@frc-web-components/robot-react';
+import { useNTValue } from '@frc-web-components/react';
 import { allianceColors } from '../theme';
 import { Panel } from './Panel';
 import { TOPICS } from './topics';

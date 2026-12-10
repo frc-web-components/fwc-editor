@@ -1,4 +1,4 @@
-import { useFieldDraw } from '@frc-web-components/robot-react';
+import { useFieldDraw } from '@frc-web-components/react';
 
 // Draws a red and white target on the field, centered at x and y (in meters).
 export function Target({ x, y }: { x: number; y: number }) {

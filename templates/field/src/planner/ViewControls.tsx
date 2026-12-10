@@ -4,7 +4,7 @@ import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
-import { fieldConfigs } from '@frc-web-components/robot-react';
+import { fieldConfigs } from '@frc-web-components/react';
 import { usePlan, type ViewSettings } from './usePlan';
 
 /** The field to show and how to show it. */

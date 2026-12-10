@@ -41,4 +41,4 @@ The test page rendered every component and exercised each control, but `CanvasMj
 ## Template (`templates/dashboard/`)
 
 ### Still on React 18
-The template used React 18 because `@frc-web-components/react@2.1.3` declared a `^18.3.1` peer. It no longer uses that package, and `@frc-web-components/robot-react` works with React 18 or later, so the template could move to React 19.
+The template used React 18 because version 2 of `@frc-web-components/react`, which wrapped the web components, declared a `^18.3.1` peer. Version 3, the package in this repository, works with React 18 or later, so the template could move to React 19.

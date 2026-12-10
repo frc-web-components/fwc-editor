@@ -11,7 +11,7 @@ import {
   useNTValue,
   type FieldPoint,
   type FieldPointerEvent,
-} from '@frc-web-components/robot-react';
+} from '@frc-web-components/react';
 import { plannerColors } from '../theme';
 import { RobotTrail } from './RobotTrail';
 import { SelectionPopover } from './SelectionPopover';

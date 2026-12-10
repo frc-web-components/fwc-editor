@@ -1,5 +1,5 @@
 import Box from '@mui/material/Box';
-import { Gyro, useNTValue } from '@frc-web-components/robot-react';
+import { Gyro, useNTValue } from '@frc-web-components/react';
 import { Panel } from './Panel';
 import { TOPICS } from './topics';
 

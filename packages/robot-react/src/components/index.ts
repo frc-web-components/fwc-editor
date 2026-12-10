@@ -1,5 +1,5 @@
 // React components for robot dashboards. Each takes its data as props: bind them to
-// NetworkTables with useNTValue. The 3D field is in '@frc-web-components/robot-react/field3d'.
+// NetworkTables with useNTValue. The 3D field is in '@frc-web-components/react/field3d'.
 
 export type { StyleProps } from './util.js';
 

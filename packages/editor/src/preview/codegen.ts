@@ -148,7 +148,7 @@ export interface CodeOptions {
   targetPath: string;
   props: PropInfo[];
   bindings: Bindings;
-  /** The module that exports `useNTValue`: a project file, or a package such as '@frc-web-components/robot-react'. */
+  /** The module that exports `useNTValue`: a project file, or a package such as '@frc-web-components/react'. */
   hooksModule: string;
 }
 

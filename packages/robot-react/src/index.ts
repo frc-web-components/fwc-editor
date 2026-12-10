@@ -16,10 +16,10 @@ export type { SourceProviderEventEmitter } from './nt4/SourceProvider.js';
 export { NT4_Client, NT4_Topic } from './nt4/client/NT4.js';
 export { getRobotAddress, getRobotAddresses, getRobotAddressesFromTeamNumber } from './nt4/client/utils.js';
 export { default as StructDecoder } from './nt4/StructDecoder.js';
-// ProtoDecoder is in '@frc-web-components/robot-react/proto', so apps that don't
+// ProtoDecoder is in '@frc-web-components/react/proto', so apps that don't
 // decode protobuf topics never load protobufjs.
 export type { PropertyType } from './nt4/types.js';
 
-// Dashboard components. The 3D field is in '@frc-web-components/robot-react/field3d',
+// Dashboard components. The 3D field is in '@frc-web-components/react/field3d',
 // so apps that don't use it never load three.js.
 export * from './components/index.js';

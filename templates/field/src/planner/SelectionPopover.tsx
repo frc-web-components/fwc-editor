@@ -4,7 +4,7 @@ import Paper from '@mui/material/Paper';
 import Slider from '@mui/material/Slider';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { convertUnit, FieldElement, fieldConfigs } from '@frc-web-components/robot-react';
+import { convertUnit, FieldElement, fieldConfigs } from '@frc-web-components/react';
 import { formatLength, usePlan } from './usePlan';
 
 /**

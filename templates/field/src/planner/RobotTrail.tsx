@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useFieldDraw } from '@frc-web-components/robot-react';
+import { useFieldDraw } from '@frc-web-components/react';
 import { plannerColors } from '../theme';
 
 /** How long a point stays on the trail, in milliseconds. */

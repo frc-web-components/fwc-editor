@@ -1,5 +1,5 @@
 import Typography from '@mui/material/Typography';
-import { SendableChooser, useNTValue } from '@frc-web-components/robot-react';
+import { SendableChooser, useNTValue } from '@frc-web-components/react';
 import { Panel } from './Panel';
 import { TOPICS } from './topics';
 

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { useNt4Store } from '@frc-web-components/robot-react';
+import { useNt4Store } from '@frc-web-components/react';
 import { DEFAULT_GAME, TOPICS } from './topics';
 
 /** A place on the field and which way the robot faces there: meters and degrees, from the blue wall. */

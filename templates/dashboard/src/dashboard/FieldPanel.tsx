@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { useShallow } from 'zustand/react/shallow';
-import { Field, FieldPath, FieldRobot, useNt4Store, useNTValue } from '@frc-web-components/robot-react';
+import { Field, FieldPath, FieldRobot, useNt4Store, useNTValue } from '@frc-web-components/react';
 import { Panel } from './Panel';
 import { TOPICS } from './topics';
 
