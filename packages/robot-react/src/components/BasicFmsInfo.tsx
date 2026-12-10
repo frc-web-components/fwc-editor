@@ -13,7 +13,7 @@ const css = `
   flex-direction: column;
   justify-content: center;
   font-family: sans-serif;
-  color: var(--frc-basic-fms-info-text-color, #000);
+  color: var(--frc-basic-fms-info-text-color, currentColor);
 }
 .fwc-basic-fms-info p {
   margin: 5px 0;

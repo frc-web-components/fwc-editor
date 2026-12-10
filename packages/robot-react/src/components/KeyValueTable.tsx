@@ -29,10 +29,10 @@ const css = `
   overflow-y: auto;
 }
 .fwc-key-value-table tbody tr {
-  border-bottom: 1px solid #dddddd;
+  border-bottom: 1px solid var(--frc-key-value-table-border-color, rgba(127, 127, 127, 0.3));
 }
 .fwc-key-value-table tbody tr:nth-of-type(even) {
-  background-color: #f3f3f3;
+  background-color: var(--frc-key-value-table-stripe-color, rgba(127, 127, 127, 0.1));
 }
 `;
 

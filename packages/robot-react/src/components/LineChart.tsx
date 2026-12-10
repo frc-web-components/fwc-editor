@@ -8,7 +8,7 @@ const css = `
   display: inline-block;
   width: 700px;
   height: 400px;
-  color: var(--frc-line-chart-text-color, black);
+  color: var(--frc-line-chart-text-color, currentColor);
 }
 .fwc-line-chart-and-header {
   width: 100%;
@@ -75,10 +75,10 @@ const css = `
 .fwc-line-chart-border {
   fill: none;
   stroke-width: 1;
-  stroke: var(--frc-line-chart-border-color, black);
+  stroke: var(--frc-line-chart-border-color, currentColor);
 }
 .fwc-line-chart-grid line {
-  stroke: var(--frc-line-chart-grid-color, #eee);
+  stroke: var(--frc-line-chart-grid-color, rgba(127, 127, 127, 0.15));
 }
 .fwc-line-chart-axis {
   font-size: 10px;

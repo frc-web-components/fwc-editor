@@ -10,7 +10,7 @@ const css = `
   text-align: inherit;
   margin: 0;
   padding: 0;
-  color: var(--frc-label-text-color, black);
+  color: var(--frc-label-text-color, currentColor);
 }
 `;
 

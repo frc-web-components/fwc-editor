@@ -19,20 +19,20 @@ const css = `
   width: 100%;
 }
 .fwc-gyro label {
-  color: var(--frc-gyro-color, #000);
+  color: var(--frc-gyro-color, currentColor);
   text-align: center;
   display: block;
   font-size: 16px;
 }
 .fwc-gyro-edge,
 .fwc-gyro-tick {
-  stroke: var(--frc-gyro-color, #000);
+  stroke: var(--frc-gyro-color, currentColor);
 }
 .fwc-gyro-edge {
   fill: none;
 }
 .fwc-gyro-label {
-  fill: var(--frc-gyro-color, #000);
+  fill: var(--frc-gyro-color, currentColor);
 }
 .fwc-gyro-dial-circle {
   fill: var(--frc-gyro-dial-color, blue);

@@ -13,7 +13,7 @@ const css = `
   width: 150px;
   height: auto;
   font-family: sans-serif;
-  color: var(--frc-pid-controller-text-color, black);
+  color: var(--frc-pid-controller-text-color, currentColor);
 }
 .fwc-pid label {
   font-weight: bold;
@@ -28,9 +28,9 @@ const css = `
   border-radius: 3px;
   line-height: 36px;
   height: 36px;
-  border: 1px solid var(--frc-pid-controller-input-border-color, #e0e0e0);
-  color: var(--frc-pid-controller-text-color, black);
-  background: var(--frc-pid-controller-input-background-color, white);
+  border: 1px solid var(--frc-pid-controller-input-border-color, rgba(127, 127, 127, 0.3));
+  color: var(--frc-pid-controller-text-color, currentColor);
+  background: var(--frc-pid-controller-input-background-color, transparent);
 }
 .fwc-pid input[type='checkbox'] {
   justify-self: right;

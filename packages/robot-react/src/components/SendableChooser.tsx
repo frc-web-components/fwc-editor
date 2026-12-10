@@ -14,7 +14,7 @@ const css = `
   gap: 4px;
 }
 .fwc-sendable-chooser p {
-  color: var(--frc-sendable-chooser-label-color, black);
+  color: var(--frc-sendable-chooser-label-color, currentColor);
   margin: 0;
   font-size: 13px;
   padding-left: 3px;

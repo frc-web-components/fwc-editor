@@ -15,7 +15,7 @@ const css = `
 .fwc-encoder label {
   font-weight: bold;
   text-align: right;
-  color: var(--frc-encoder-label-color, #000);
+  color: var(--frc-encoder-label-color, currentColor);
 }
 .fwc-encoder span {
   width: 100%;

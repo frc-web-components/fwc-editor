@@ -27,13 +27,13 @@ const css = `
   right: 0;
   bottom: 0;
   background-color: var(--frc-toggle-switch-color, #ccc);
-  transition: 0.4s;
+  transition: background-color 0.4s;
 }
 .fwc-toggle-switch-knob {
   position: absolute;
   display: inline-block;
   background-color: white;
-  transition: 0.4s;
+  transition: transform 0.4s;
   border-radius: 50%;
 }
 .fwc-toggle-switch-label input:checked + .fwc-toggle-switch-track {

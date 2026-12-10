@@ -26,7 +26,7 @@ const css = `
 .fwc-axis text {
   font-weight: normal;
   font-size: 13px;
-  fill: var(--frc-axis-text-color, #000);
+  fill: var(--frc-axis-text-color, currentColor);
 }
 `;
 

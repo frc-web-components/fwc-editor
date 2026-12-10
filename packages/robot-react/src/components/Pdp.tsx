@@ -8,7 +8,7 @@ const css = `
   display: inline-block;
   width: 350px;
   margin: 5px;
-  color: var(--frc-label-text-color, black);
+  color: var(--frc-label-text-color, currentColor);
   font-family: sans-serif;
   font-size: 16px;
 }

@@ -25,7 +25,7 @@ const css = `
   padding-top: 2px;
   font-weight: bold;
   text-transform: uppercase;
-  color: var(--frc-3-axis-accelerometer-label-color, #000);
+  color: var(--frc-3-axis-accelerometer-label-color, currentColor);
 }
 .fwc-3-axis-accelerometer-row > .fwc-number-bar {
   width: 100%;

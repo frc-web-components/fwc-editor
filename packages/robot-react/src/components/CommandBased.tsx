@@ -20,7 +20,7 @@ const css = `
   font-family: sans-serif;
   font-size: 16px;
   padding: 5px;
-  color: var(--frc-label-text-color, black);
+  color: var(--frc-label-text-color, currentColor);
 }
 .fwc-robot-subsystem-body {
   display: flex;

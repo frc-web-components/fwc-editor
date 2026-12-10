@@ -1,6 +1,6 @@
 // Helpers shared by the components.
 
-import { useCallback, useEffect, useInsertionEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 
 /** Props every component's outer element takes. */
@@ -74,7 +74,9 @@ export function useElementSize<T extends Element>(): [(element: T | null) => voi
   const [element, setElement] = useState<T | null>(null);
   const [size, setSize] = useState<Size>({ width: 0, height: 0 });
 
-  useEffect(() => {
+  // A layout effect measures before the first paint, so size-dependent drawings don't
+  // show a frame drawn for 0x0. The observer catches later changes.
+  useLayoutEffect(() => {
     if (!element) return undefined;
     const update = () => {
       const { width, height } = element.getBoundingClientRect();

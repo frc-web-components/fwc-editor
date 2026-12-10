@@ -50,8 +50,8 @@ const css = `
 .fwc-preferences input {
   margin: 0;
   box-sizing: border-box;
-  color: var(--frc-preferences-input-text-color, black);
-  background: var(--frc-preferences-input-background-color, rgba(0, 0, 0, 0.1));
+  color: var(--frc-preferences-input-text-color, currentColor);
+  background: var(--frc-preferences-input-background-color, rgba(127, 127, 127, 0.2));
 }
 .fwc-preferences input:not([type='checkbox']) {
   width: 100%;
@@ -97,7 +97,7 @@ const css = `
 }
 .fwc-preferences-number {
   display: flex;
-  background: var(--frc-preferences-input-background-color, rgba(0, 0, 0, 0.1));
+  background: var(--frc-preferences-input-background-color, rgba(127, 127, 127, 0.2));
   box-sizing: border-box;
   height: 20px;
   border-radius: 2px;
@@ -111,7 +111,7 @@ const css = `
   background: none;
   line-height: 20px;
   font-size: 15px;
-  color: var(--frc-preferences-input-button-text-color, #444);
+  color: var(--frc-preferences-input-button-text-color, currentColor);
 }
 .fwc-preferences .fwc-preferences-number input {
   flex: 1;
@@ -120,7 +120,7 @@ const css = `
   min-width: 0;
 }
 .fwc-preferences label {
-  color: var(--frc-preferences-label-color, black);
+  color: var(--frc-preferences-label-color, currentColor);
   text-overflow: ellipsis;
   overflow: hidden;
   white-space: nowrap;

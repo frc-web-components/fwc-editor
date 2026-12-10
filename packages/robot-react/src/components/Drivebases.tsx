@@ -46,10 +46,10 @@ const css = `
   fill: none;
 }
 .fwc-differential-drivebase .fwc-drivebase-drivetrain {
-  stroke: var(--frc-differential-drivebase-drivetrain-color, #000);
+  stroke: var(--frc-differential-drivebase-drivetrain-color, currentColor);
 }
 .fwc-mecanum-drivebase .fwc-drivebase-drivetrain {
-  stroke: var(--frc-mecanum-drivebase-drivetrain-color, #000);
+  stroke: var(--frc-mecanum-drivebase-drivetrain-color, currentColor);
 }
 .fwc-drivebase-speed-pair {
   height: 100%;
@@ -99,7 +99,7 @@ const css = `
 .fwc-swerve-drivebase-base,
 .fwc-swerve-drivebase-arrow,
 .fwc-swerve-drivebase-module {
-  stroke: var(--frc-swerve-drive-color, black);
+  stroke: var(--frc-swerve-drive-color, currentColor);
 }
 `;
 

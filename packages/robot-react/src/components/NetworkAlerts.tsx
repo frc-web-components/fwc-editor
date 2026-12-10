@@ -10,7 +10,7 @@ const css = `
   width: 300px;
   height: auto;
   box-sizing: border-box;
-  color: var(--frc-network-alerts-text-color, black);
+  color: var(--frc-network-alerts-text-color, currentColor);
 }
 .fwc-network-alerts-container {
   display: flex;
@@ -20,6 +20,7 @@ const css = `
 }
 .fwc-network-alerts header {
   background: var(--frc-network-alerts-header-color, lightblue);
+  color: var(--frc-network-alerts-text-color, black);
   padding: 10px 0;
   text-align: center;
   font-weight: bold;
