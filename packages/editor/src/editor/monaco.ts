@@ -78,8 +78,16 @@ export function disposeModel(path: string) {
   getModel(path)?.dispose();
 }
 
+/**
+ * Disposes every model, as when another project opens, and restarts the TypeScript
+ * worker. The next project's models start again at version 1 under the same paths,
+ * and the worker would take them for files it has already checked: it keeps the old
+ * project's text and module resolutions, and reports "Cannot find module" errors that
+ * aren't there. Setting the compiler options restarts it.
+ */
 export function disposeAllModels() {
   for (const m of monaco.editor.getModels()) m.dispose();
+  for (const defaults of [ts.typescriptDefaults, ts.javascriptDefaults]) defaults.setCompilerOptions(compilerOptions);
 }
 
 /** Feeds TypeScript every .d.ts and package.json in node_modules. */
