@@ -3,6 +3,8 @@
 // can itself be previewed and used in other components.
 import { basename, dirname } from '../lib/path';
 import type { PropInfo, PropKind } from './props';
+import { emptyOf, shapeFits, shapeType } from './shape';
+import type { NtTopic } from '../workspace';
 
 export type Binding = { mode: 'value'; value: unknown } | { mode: 'topic'; topic: string };
 export type Bindings = Record<string, Binding>;
@@ -24,7 +26,14 @@ const NT_KINDS: Record<string, PropKind[]> = {
   'string[]': ['string[]'],
 };
 
-export const topicFits = (kind: PropKind, ntType: string) => NT_KINDS[ntType]?.includes(kind) ?? false;
+/**
+ * Whether a topic can be bound to a prop: a topic of a basic NT4 type to a prop of a kind
+ * that shows it, and a struct topic to an object prop it has the fields of.
+ */
+export function topicFits(prop: PropInfo, topic: NtTopic): boolean {
+  if (prop.kind === 'object' || prop.kind === 'object[]') return !!prop.shape && !!topic[4] && shapeFits(prop.shape, topic[4]);
+  return NT_KINDS[topic[1]]?.includes(prop.kind) ?? false;
+}
 
 /** The value shown until a topic has one, also the default in generated code. */
 export function emptyValue(p: PropInfo): unknown {
@@ -37,6 +46,8 @@ export function emptyValue(p: PropInfo): unknown {
       return '';
     case 'enum':
       return p.options?.[0] ?? '';
+    case 'object':
+      return p.shape ? emptyOf(p.shape) : {};
     default:
       return [];
   }
@@ -109,12 +120,18 @@ const quote = (s: string) =>
 function literal(v: unknown): string {
   if (typeof v === 'string') return quote(v);
   if (Array.isArray(v)) return `[${v.map(literal).join(', ')}]`;
+  if (typeof v === 'object' && v !== null) {
+    const fields = Object.entries(v).map(([k, f]) => `${/^[A-Za-z_$][\w$]*$/.test(k) ? k : quote(k)}: ${literal(f)}`);
+    return fields.length ? `{ ${fields.join(', ')} }` : '{}';
+  }
   return String(v);
 }
 
 /** The prop's value type, written for `useNTValue<...>`. */
 function typeOf(p: PropInfo): string {
-  return p.kind === 'enum' ? (p.options ?? []).map(quote).join(' | ') : p.kind;
+  if (p.kind === 'enum') return (p.options ?? []).map(quote).join(' | ');
+  if (p.shape) return shapeType(p.shape);
+  return p.kind;
 }
 
 /** A variable name for a topic's value, from the topic's last path segment. */

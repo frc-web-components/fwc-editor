@@ -16,9 +16,14 @@
 import { getModel, monaco } from '../editor/monaco';
 import { basename, dirname } from '../lib/path';
 import { isComponentName, isPackagePath } from './components';
+import type { Shape } from './shape';
 
-/** What the props panel can set a prop to. 'other' props (callbacks, children, objects) are set in code. */
-export type PropKind = 'string' | 'number' | 'boolean' | 'enum' | 'string[]' | 'number[]' | 'boolean[]' | 'other';
+/**
+ * What the props panel can set a prop to. 'object' and 'object[]' are plain data, such as
+ * a struct's fields, whose shape is read too. 'other' props (callbacks, children, class
+ * instances, big objects) are set in code.
+ */
+export type PropKind = 'string' | 'number' | 'boolean' | 'enum' | 'string[]' | 'number[]' | 'boolean[]' | 'object' | 'object[]' | 'other';
 
 export interface PropInfo {
   name: string;
@@ -28,6 +33,10 @@ export interface PropInfo {
   optional: boolean;
   /** The prop's JSDoc comment. */
   doc?: string;
+  /** The fields of an 'object' prop, or of an 'object[]' prop's items, as an array. */
+  shape?: Shape;
+  /** The prop's type as TypeScript writes it, such as `readonly SwerveModuleState[]`. */
+  typeText?: string;
 }
 
 export interface ComponentPropsInfo {
@@ -45,7 +54,16 @@ const KIND_TYPE = `type __Kind<T> =
   [T] extends [readonly string[]] ? 'string[]' :
   [T] extends [readonly number[]] ? 'number[]' :
   [T] extends [readonly boolean[]] ? 'boolean[]' :
-  'other';`;
+  [T] extends [(...args: any[]) => any] ? 'other' :
+  [T] extends [readonly (infer E)[]] ? ([E] extends [(...args: any[]) => any] ? 'other' : [E] extends [object] ? 'object[]' : 'other') :
+  [T] extends [object] ? 'object' :
+  'other';
+type __Def<T> = Exclude<T, undefined | null>;
+type __Elem<T> = T extends readonly (infer E)[] ? E : never;`;
+
+/** How deep object props are read, and how many fields an object may have. Bigger ones, like `style`, are set in code. */
+const MAX_DEPTH = 4;
+const MAX_FIELDS = 24;
 
 // React's own props, and lit's ReactiveElement members, which @lit/react wrappers expose as props.
 const IGNORED = new Set(['key', 'ref', 'renderRoot', 'renderOptions', 'isUpdatePending', 'hasUpdated', 'updateComplete']);
@@ -80,6 +98,110 @@ async function completions(worker: Worker, file: string, offset: number): Promis
   const info = (await worker.getCompletionsAtPosition(file, offset)) as { isMemberCompletion?: boolean; entries?: CompletionEntry[] } | undefined;
   if (!info?.isMemberCompletion) return [];
   return (info.entries ?? []).filter((e) => e.kind === 'property' || e.kind === 'method');
+}
+
+/** The kind in a `__Kinds` member's quick info, such as `(property) value: "number"`. */
+const kindOf = (display: string) => (/:\s*"([^"]+)"\s*$/.exec(display)?.[1] ?? 'other') as PropKind;
+
+/** The type in a prop's quick info, such as `(property) states?: readonly State[] | undefined`. */
+function typeTextOf(display: string): string | undefined {
+  const type = /^\(property\)\s+[^:]+?\??:\s*([\s\S]+)$/.exec(display)?.[1];
+  return type?.replace(/\s*\|\s*undefined$/, '').trim() || undefined;
+}
+
+interface Probe {
+  worker: Worker;
+  file: string;
+  model: monaco.editor.ITextModel;
+  prefix: string;
+  head: string[];
+}
+
+/** The shape a member's kind stands for, or for 'object' kinds, undefined until its own fields are read. */
+function leafShape(kind: PropKind): Shape | 'object' | 'object[]' | undefined {
+  switch (kind) {
+    case 'number':
+    case 'boolean':
+    case 'string':
+      return { t: kind };
+    case 'enum':
+      return { t: 'string' };
+    case 'number[]':
+    case 'boolean[]':
+    case 'string[]':
+      return { t: 'array', of: { t: kind.slice(0, -2) as 'number' | 'boolean' | 'string' } };
+    case 'object':
+    case 'object[]':
+      return kind;
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * The shapes of object types, each given as a type expression in the probe file. One
+ * object that has a callback, a class instance or too many fields has no shape. Nested
+ * objects are read together, a level at a time.
+ */
+async function readObjectShapes(probe: Probe, exprs: string[], depth: number): Promise<(Shape | undefined)[]> {
+  if (depth > MAX_DEPTH) return exprs.map(() => undefined);
+  const { worker, file, model } = probe;
+  const holes = withHoles(
+    probe.prefix,
+    [
+      ...probe.head,
+      ...exprs.flatMap((e, i) => [
+        // Each field's kind, as with the props...
+        `const __fields${i}: { [K in keyof (${e})]-?: __Kind<__Def<(${e})[K]>> } = { };`,
+        // ...and which fields are optional.
+        `const __object${i}: ${e} = { };`,
+      ]),
+    ],
+  );
+  model.setValue(holes.text);
+
+  const read = await Promise.all(
+    exprs.map(async (_, i) => {
+      const [fieldsAt, objectAt] = [holes.at[i * 2], holes.at[i * 2 + 1]];
+      const [members, plain] = await Promise.all([completions(worker, file, fieldsAt), completions(worker, file, objectAt)]);
+      if (!members.length || members.length > MAX_FIELDS) return undefined;
+      const kinds = await Promise.all(
+        members.map(async (m) => {
+          const details = (await worker.getCompletionEntryDetails(file, fieldsAt, m.name)) as { displayParts?: SymbolPart[] } | undefined;
+          return leafShape(kindOf(details?.displayParts?.map((p) => p.text).join('') ?? ''));
+        }),
+      );
+      if (kinds.includes(undefined)) return undefined;
+      const optional = plain.filter((m) => /\boptional\b/.test(m.kindModifiers ?? '')).map((m) => m.name);
+      return { names: members.map((m) => m.name), kinds: kinds as (Shape | 'object' | 'object[]')[], optional };
+    }),
+  );
+
+  // The nested objects of every object here, read in one go.
+  const nested: string[] = [];
+  read.forEach((r, i) =>
+    r?.kinds.forEach((k, j) => {
+      const member = `(${exprs[i]})[${JSON.stringify(r.names[j])}]`;
+      if (k === 'object') nested.push(`__Def<${member}>`);
+      else if (k === 'object[]') nested.push(`__Elem<__Def<${member}>>`);
+    }),
+  );
+  const nestedShapes = nested.length ? await readObjectShapes(probe, nested, depth + 1) : [];
+
+  let next = 0;
+  return read.map((r) => {
+    if (!r) return undefined;
+    const fields: Record<string, Shape> = {};
+    let ok = true;
+    r.kinds.forEach((k, j) => {
+      if (k === 'object' || k === 'object[]') {
+        const inner = nestedShapes[next++];
+        if (!inner) ok = false;
+        else fields[r.names[j]] = k === 'object' ? inner : { t: 'array', of: inner };
+      } else fields[r.names[j]] = k;
+    });
+    return ok ? { t: 'object' as const, fields, ...(r.optional.length ? { optional: r.optional } : {}) } : undefined;
+  });
 }
 
 export interface ComponentRef {
@@ -144,9 +266,10 @@ export async function readComponentProps(c: ComponentRef): Promise<ComponentProp
           worker.getCompletionEntryDetails(file, propsAt, e.name),
         ])) as Details[];
         const display = k?.displayParts?.map((p) => p.text).join('') ?? '';
-        const kind = (/:\s*"([^"]+)"\s*$/.exec(display)?.[1] ?? 'other') as PropKind;
+        const kind = kindOf(display);
         const doc = d?.documentation?.map((p) => p.text).join('').trim();
-        return { name: e.name, kind, optional: /\boptional\b/.test(e.kindModifiers ?? ''), doc: doc || undefined } as PropInfo;
+        const typeText = typeTextOf(d?.displayParts?.map((p) => p.text).join('') ?? '');
+        return { name: e.name, kind, optional: /\boptional\b/.test(e.kindModifiers ?? ''), doc: doc || undefined, typeText } as PropInfo;
       }),
     );
 
@@ -160,6 +283,18 @@ export async function readComponentProps(c: ComponentRef): Promise<ComponentProp
       model.setValue(second.text);
       const lists = await Promise.all(second.at.map((at) => completions(worker, file, at)));
       enums.forEach((p, i) => (p.options = lists[i].map((e) => e.name)));
+    }
+
+    // A third reads the fields of object props, a level at a time.
+    const objects = details.filter((p) => p.kind === 'object' || p.kind === 'object[]');
+    if (objects.length) {
+      const exprs = objects.map((p) => (p.kind === 'object' ? `__Def<__Props[${JSON.stringify(p.name)}]>` : `__Elem<__Def<__Props[${JSON.stringify(p.name)}]>>`));
+      const shapes = await readObjectShapes({ worker, file, model, prefix, head }, exprs, 1);
+      objects.forEach((p, i) => {
+        const shape = shapes[i];
+        if (!shape) p.kind = 'other';
+        else p.shape = p.kind === 'object' ? shape : { t: 'array', of: shape };
+      });
     }
 
     const settable = (p: PropInfo) => p.kind !== 'other' && (p.kind !== 'enum' || !!p.options?.length);

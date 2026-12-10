@@ -37,6 +37,34 @@ function buildTree(topics: NtTopic[]): TopicNode {
   return root;
 }
 
+/** A field of a struct or array topic's value, with the fields below it. */
+interface FieldNode {
+  name: string;
+  /** The path below the topic, such as "0/angle". */
+  path: string;
+  /** A short text of its value, for a field that isn't a struct or array. */
+  value?: string;
+  children: Map<string, FieldNode>;
+}
+
+/** The fields of a topic's value as a tree, in the order of the struct's fields. */
+function buildFieldTree(fields: [string, string][]): FieldNode {
+  const root: FieldNode = { name: '', path: '', children: new Map() };
+  for (const [path, value] of fields) {
+    let node = root;
+    for (const part of path.split('/')) {
+      let child = node.children.get(part);
+      if (!child) {
+        child = { name: part, path: node.path ? `${node.path}/${part}` : part, children: new Map() };
+        node.children.set(part, child);
+      }
+      node = child;
+    }
+    node.value = value;
+  }
+  return root;
+}
+
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 /** Folders first, then topics, each by name. */
 const sorted = (n: TopicNode) =>
@@ -73,12 +101,38 @@ export function TopicsPanel() {
     workspace.setDragTopic(topic);
   };
 
+  // The fields of a struct or array topic, below it.
+  const renderFields = (topic: NtTopic, node: FieldNode, depth: number): React.ReactNode =>
+    [...node.children.values()].map((f) => {
+      const key = `${topic[0]}#${f.path}`;
+      const isDir = f.children.size > 0;
+      const open = isDir && expanded.has(key);
+      const isArray = isDir && [...f.children.keys()].every((k) => /^\d+$/.test(k));
+      return (
+        <div key={key}>
+          <div
+            className="tree-row topic-row topic-field"
+            style={{ paddingLeft: 8 + depth * 12 }}
+            title={`${topic[0]} › ${f.path.split('/').join(' › ')}${f.value ? ' = ' + f.value : ''}`}
+            onClick={() => isDir && toggle(key)}
+          >
+            <span className="tree-icon">{isDir ? (open ? '▾' : '▸') : ''}</span>
+            <span className="tree-name">{f.name}</span>
+            {isDir ? <span className="topic-count">{isArray ? `[${f.children.size}]` : ''}</span> : <span className="topic-value">{f.value}</span>}
+          </div>
+          {open && renderFields(topic, f, depth + 1)}
+        </div>
+      );
+    });
+
   const render = (node: TopicNode, depth: number): React.ReactNode =>
     sorted(node).map((n) => {
-      const isDir = n.children.size > 0;
-      // While filtering, every folder with a match is open.
-      const open = isDir && (!!query || expanded.has(n.path));
       const t = n.topic;
+      // A struct or array topic opens to show its fields.
+      const fields = t?.[3]?.length ? t[3] : undefined;
+      const isDir = n.children.size > 0 || !!fields;
+      // While filtering, every folder with a match is open.
+      const open = isDir && ((!!query && n.children.size > 0) || expanded.has(n.path));
       return (
         <div key={n.path}>
           <div
@@ -98,6 +152,7 @@ export function TopicsPanel() {
               <span className="topic-count">{n.count}</span>
             )}
           </div>
+          {open && fields && renderFields(t!, buildFieldTree(fields), depth + 1)}
           {open && render(n, depth + 1)}
         </div>
       );

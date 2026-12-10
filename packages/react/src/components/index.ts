@@ -1,7 +1,11 @@
 // React components for robot dashboards. Each takes its data as props: bind them to
-// NetworkTables with useNTValue. The 3D field is in '@frc-web-components/react/field3d'.
+// NetworkTables with useNTValue. Props that take a struct topic are typed with the
+// struct's fields (see structs.ts), so the topic's value goes straight in. The 3D field
+// is in '@frc-web-components/react/field3d'.
 
 export type { StyleProps } from './util.js';
+// WPILib structs as NetworkTables decodes them, for props that take struct topics.
+export type { ChassisSpeeds, Pose2d, Rotation2d, SwerveModuleState, Translation2d } from './structs.js';
 
 export { Axis } from './Axis.js';
 export type { AxisProps } from './Axis.js';
@@ -64,8 +68,7 @@ export { ScoringGrid } from './ScoringGrid.js';
 export type { ScoringGridProps } from './ScoringGrid.js';
 
 // Drawings
-export { DifferentialDrivebase, MecanumDrivebase, SwerveDrivebase } from './Drivebases.js';
-export type { DifferentialDrivebaseProps, MecanumDrivebaseProps, SwerveDrivebaseProps } from './Drivebases.js';
+export * from './drivebases/index.js';
 export { Mechanism2d, useMechanism2dRoots } from './Mechanism2d.js';
 export type { Mechanism2dLine, Mechanism2dProps, Mechanism2dRoot } from './Mechanism2d.js';
 export { LineChart, LineChartAxis, LineChartData, LineChartLegend } from './LineChart.js';

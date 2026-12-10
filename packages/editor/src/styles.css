@@ -770,6 +770,10 @@ pre {
 .topic-row.is-topic {
   cursor: grab;
 }
+/* The fields of a struct or array topic's value. */
+.topic-field .tree-name {
+  opacity: 0.8;
+}
 .topic-value,
 .topic-count {
   flex-shrink: 0;

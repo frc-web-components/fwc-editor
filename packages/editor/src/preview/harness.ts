@@ -66,8 +66,10 @@ interface HarnessDeps {
 }
 
 // Tells the editor which topics the store has, with their types and a short text of
-// their values, at most a few times a second. Runs in the preview iframe, from its
-// source text, so it may only use its arguments and browser globals.
+// their values, at most a few times a second. Struct and array values also get their
+// fields, for the topics tree, and structs their shape (see shape.ts), from the struct's
+// schema, to match them to props. Runs in the preview iframe, from its source text, so it
+// may only use its arguments and browser globals.
 function reportTopics(store: NtStore) {
   if (typeof store !== 'function' || typeof store.getState !== 'function') return;
   const show = (v: unknown): string => {
@@ -76,8 +78,73 @@ function reportTopics(store: NtStore) {
     if (typeof v === 'string') return v.length > 40 ? JSON.stringify(v.slice(0, 40) + '…') : JSON.stringify(v);
     if (typeof v === 'boolean') return String(v);
     if (v instanceof Uint8Array) return `${v.length} bytes`;
-    return v === undefined || v === null ? '' : '…';
+    // A struct's fields are shown below it, and its type beside it.
+    return '';
   };
+
+  type Shape = { t: string; of?: Shape; fields?: Record<string, Shape> };
+  const isLeaf = (v: unknown) => v === null || typeof v !== 'object' || v instanceof Uint8Array;
+
+  // The fields of a struct or array, as paths below the topic, up to a limit.
+  const MAX_FIELDS = 100;
+  const fieldsOf = (value: unknown): [string, string][] | undefined => {
+    if (isLeaf(value)) return undefined;
+    const out: [string, string][] = [];
+    let more = 0;
+    const walk = (v: unknown, path: string) => {
+      if (out.length >= MAX_FIELDS) {
+        more++;
+        return;
+      }
+      if (isLeaf(v)) {
+        out.push([path, show(v)]);
+        return;
+      }
+      const entries = Array.isArray(v) ? v.map((item, i) => [String(i), item] as const) : Object.entries(v as object);
+      if (!entries.length && path) out.push([path, Array.isArray(v) ? '[0]' : '{}']);
+      for (const [key, item] of entries) walk(item, path ? `${path}/${key}` : key);
+    };
+    walk(value, '');
+    if (more) out.push(['…', `${more} more`]);
+    return out;
+  };
+
+  // A struct's shape from its schema, which the store keeps at /.schema/struct:<name>.
+  const NUMBERS = ['int8', 'int16', 'int32', 'int64', 'uint8', 'uint16', 'uint32', 'uint64', 'float', 'float32', 'double', 'float64'];
+  const schemaShape = (topics: Record<string, TopicState>, name: string, depth: number): Shape | undefined => {
+    const schema = topics[`/.schema/struct:${name}`]?.value as { valueSchemas?: { name: string; type: string; enum: unknown; arrayLength: number | null }[] } | undefined;
+    if (!schema?.valueSchemas || depth > 5) return undefined;
+    const fields: Record<string, Shape> = {};
+    for (const v of schema.valueSchemas) {
+      let field: Shape | undefined;
+      if (v.type === 'char') field = { t: 'string' };
+      else if (v.enum) field = { t: 'unknown' };
+      else if (v.type === 'bool') field = { t: 'boolean' };
+      else if (NUMBERS.includes(v.type)) field = { t: 'number' };
+      else field = schemaShape(topics, v.type, depth + 1);
+      if (!field) return undefined;
+      fields[v.name] = v.arrayLength !== null && v.type !== 'char' ? { t: 'array', of: field } : field;
+    }
+    return { t: 'object', fields };
+  };
+  // Without the schema, the shape of the value itself.
+  const valueShape = (v: unknown): Shape => {
+    if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') return { t: typeof v };
+    if (Array.isArray(v)) return { t: 'array', of: v.length ? valueShape(v[0]) : { t: 'unknown' } };
+    if (isLeaf(v)) return { t: 'unknown' };
+    const fields: Record<string, Shape> = {};
+    for (const [key, field] of Object.entries(v as object)) fields[key] = valueShape(field);
+    return { t: 'object', fields };
+  };
+  const structShape = (topics: Record<string, TopicState>, type: string, value: unknown): Shape | undefined => {
+    if (!type.startsWith('struct:')) return undefined;
+    const array = type.endsWith('[]');
+    const name = type.slice('struct:'.length, array ? -2 : undefined);
+    const item = schemaShape(topics, name, 0) ?? (array ? (Array.isArray(value) && value.length ? valueShape(value[0]) : undefined) : valueShape(value));
+    if (!item) return array ? { t: 'array', of: { t: 'unknown' } } : undefined;
+    return array ? { t: 'array', of: item } : item;
+  };
+
   let last = '';
   let timer: ReturnType<typeof setTimeout> | undefined;
   const report = () => {
@@ -85,7 +152,16 @@ function reportTopics(store: NtStore) {
     const s = store.getState();
     const topics = Object.keys(s.topics)
       .sort()
-      .map((key) => [key, s.topics[key].type, show(s.topics[key].value)]);
+      .map((key) => {
+        const { type, value } = s.topics[key];
+        const row: unknown[] = [key, type, show(value)];
+        // Schemas are for decoding, not for showing.
+        if (type === 'structschema') return row;
+        const fields = fieldsOf(value);
+        const shape = structShape(s.topics, type, value);
+        if (fields || shape) row.push(fields, shape);
+        return row;
+      });
     const message = { connected: !!s.isConnected, address: String(s.address ?? ''), topics };
     const text = JSON.stringify(message);
     if (text !== last) {

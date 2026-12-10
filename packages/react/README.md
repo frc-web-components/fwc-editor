@@ -126,7 +126,7 @@ export function ArmSetpoint() {
 | 2D field | `Field`, with `FieldRobot`, `FieldPath` and `FieldElement` inside, and objects of your own made with `useFieldObject` (see [2D field](#2d-field)). |
 | Canvas | `Canvas`, with `CanvasGroup`, `CanvasRect`, `CanvasCircle`, `CanvasNGon`, `CanvasLine`, `CanvasText` and `CanvasMjpgStream` inside. `useCanvasDraw` draws your own shapes. |
 
-`useFmsInfo(key)` and `useMechanism2dRoots(key)` read WPILib's `FMSInfo` and `Mechanism2d` tables into the props those components take. `useNTSubtree(key)` reads any table as a tree.
+`useFmsInfo(key)` and `useMechanism2dRoots(key)` read WPILib's `FMSInfo` and `Mechanism2d` tables into the props those components take, and `useSwerveDrive(table)` does the same for `SwerveDrivebase`. It reads the swerve drive telemetry that YAMS and YAGSL 2027 publish, and Elastic reads, under `/Mechanisms/<drive name>`: struct module states (`states/current`, `states/desired`), the `rotation`, `maxModuleVelocity` and the robot-relative `chassis/current`. `SwerveDrivebase`'s props are those structs (`SwerveModuleState[]`, `Rotation2d`, `ChassisSpeeds`, `Translation2d[]`, exported as types with `Pose2d`), so each topic can also be bound to its prop on its own. It also reads YAGSL's older `/SmartDashboard/swerve` table and a `SwerveDrive` sendable with `Front Left Angle`, `Front Left Velocity` and so on. `useNTSubtree(key)` reads any table as a tree.
 
 The components put their own styles in the page, so there's no stylesheet to import. Their colors come from `--frc-*` CSS variables, such as `--frc-bar-foreground`, which you can set on any parent to theme them.
 

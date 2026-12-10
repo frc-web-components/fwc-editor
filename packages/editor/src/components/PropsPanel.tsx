@@ -5,6 +5,7 @@ import { workspace, type NtTopic, type WorkspaceState } from '../workspace';
 import { emptyValue, topicFits, type Binding } from '../preview/codegen';
 import { componentLabel } from '../preview/components';
 import type { PropInfo, PropKind } from '../preview/props';
+import { emptyOf, valueFits } from '../preview/shape';
 import { TOPIC_MIME } from '../lib/drag';
 import { NtStatus } from './TopicsPanel';
 
@@ -16,8 +17,13 @@ const KIND_LABEL: Record<PropKind, string> = {
   'string[]': 'list of text',
   'number[]': 'list of numbers',
   'boolean[]': 'list of true / false',
+  object: 'struct',
+  'object[]': 'list of structs',
   other: '',
 };
+
+/** What a prop takes, in words, or as its TypeScript type for structs, such as `Rotation2d`. */
+const kindLabel = (p: PropInfo) => ((p.kind === 'object' || p.kind === 'object[]') && p.typeText) || KIND_LABEL[p.kind];
 
 type Topics = NtTopic[];
 const NO_TOPICS: Topics = [];
@@ -130,7 +136,7 @@ function PropRow({ prop, binding, topics, nt, ntAvailable }: RowProps) {
     else if (m === 'topic') workspace.setBinding(prop.name, { mode: 'topic', topic: '' });
     else workspace.setBinding(prop.name, undefined);
   };
-  const type = prop.kind === 'enum' ? prop.options!.map((o) => JSON.stringify(o)).join(' | ') : KIND_LABEL[prop.kind];
+  const type = prop.kind === 'enum' ? prop.options!.map((o) => JSON.stringify(o)).join(' | ') : kindLabel(prop);
 
   // A topic dragged from the topics tree can be dropped on the props it fits.
   const drag = useStore(workspace.store, (s) => s.dragTopic);
@@ -138,7 +144,7 @@ function PropRow({ prop, binding, topics, nt, ntAvailable }: RowProps) {
   useEffect(() => {
     if (!drag) setOver(false);
   }, [drag]);
-  const fits = !!drag && ntAvailable && topicFits(prop.kind, drag[1]);
+  const fits = !!drag && ntAvailable && topicFits(prop, drag);
   const onDragOver = (e: DragEvent) => {
     if (!drag) return;
     // Also for props it doesn't fit, so their text inputs don't take the topic's name.
@@ -208,6 +214,22 @@ function ValueInput({ prop, value, onChange }: { prop: PropInfo; value: unknown;
       return <input value={String(value ?? '')} onChange={(e) => onChange(e.target.value)} aria-label={label} />;
     case 'number':
       return <DraftInput type="number" value={value} format={(v) => String(v ?? '')} parse={parseNumber} onChange={onChange} aria-label={label} />;
+    case 'object':
+    case 'object[]': {
+      // Structs are typed as JSON, such as {"value": 1.57} for a Rotation2d.
+      const shape = prop.shape!;
+      return (
+        <DraftInput
+          value={value}
+          format={(v) => JSON.stringify(v)}
+          parse={(text) => parseJson(text, (v) => valueFits(shape, v))}
+          onChange={onChange}
+          placeholder={JSON.stringify(shape.t === 'array' ? [emptyOf(shape.of)] : emptyOf(shape))}
+          title={`JSON with the fields of ${kindLabel(prop)}`}
+          aria-label={label}
+        />
+      );
+    }
     default:
       return (
         <DraftInput
@@ -219,6 +241,16 @@ function ValueInput({ prop, value, onChange }: { prop: PropInfo; value: unknown;
           aria-label={label}
         />
       );
+  }
+}
+
+/** The JSON in `text`, if it parses and passes `check`. */
+function parseJson(text: string, check: (v: unknown) => boolean): unknown {
+  try {
+    const v: unknown = JSON.parse(text);
+    return check(v) ? v : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -263,13 +295,13 @@ function DraftInput<T>({ value, format, parse, onChange, ...rest }: DraftInputPr
 
 function TopicInput({ prop, topic, topics, connected }: { prop: PropInfo; topic: string; topics: Topics; connected: boolean }) {
   const listId = useId();
-  const fitting = topics.filter(([, type]) => topicFits(prop.kind, type));
+  const fitting = topics.filter((t) => topicFits(prop, t));
   const key = topic.trim();
   const known = key ? topics.find(([k]) => k === key) : undefined;
   let hint: string | undefined;
-  if (known && !topicFits(prop.kind, known[1])) hint = `That topic is a ${known[1]}, not ${KIND_LABEL[prop.kind]}`;
+  if (known && !topicFits(prop, known)) hint = `That topic is a ${known[1]}, which doesn't fit ${kindLabel(prop)}`;
   else if (key && !known && connected) hint = 'Nothing is published there yet';
-  else if (!key && connected && !fitting.length) hint = `No ${KIND_LABEL[prop.kind]} topics yet. Type the topic's name.`;
+  else if (!key && connected && !fitting.length) hint = `No ${kindLabel(prop)} topics yet. Type the topic's name.`;
 
   return (
     <>

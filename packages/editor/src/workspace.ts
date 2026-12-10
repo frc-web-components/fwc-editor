@@ -23,6 +23,7 @@ import { findComponentExports, readComponentProps, type ComponentPropsInfo } fro
 import { APP_PATH, HARNESS_PATH, appEntry, harnessEntry, type StoreImport } from './preview/harness';
 import { canHoldComponents, componentLabel, findComponents, findImports, isComponentName, isPackagePath, type FoundComponent } from './preview/components';
 import { defaultTargetPath, emptyValue, generateComponent, harnessBindings, type Binding, type Bindings, type HarnessBinding } from './preview/codegen';
+import type { Shape } from './preview/shape';
 
 export type ConsoleLevel = 'log' | 'info' | 'warn' | 'error' | 'debug' | 'system';
 export interface ConsoleEntry {
@@ -98,8 +99,12 @@ export interface PreviewTarget {
 
 const sameTarget = (a?: PreviewTarget, b?: PreviewTarget) => a?.path === b?.path && a?.name === b?.name;
 
-/** A NetworkTables topic: its name, its NT4 type, and a short text of its value. */
-export type NtTopic = [key: string, type: string, value: string];
+/**
+ * A NetworkTables topic: its name, its NT4 type, and a short text of its value. A struct
+ * or array value also has its fields, as paths below the topic with short texts of their
+ * values ("0/angle/value", "1.571"), and a struct its shape, to match it to props.
+ */
+export type NtTopic = [key: string, type: string, value: string, fields?: [path: string, value: string][], shape?: Shape];
 
 /** The package with the NetworkTables store (useNt4Store) and hooks (useNTValue), as in the template. */
 export const NT_PACKAGE = '@frc-web-components/react';
