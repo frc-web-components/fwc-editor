@@ -43,12 +43,13 @@ Users can also add packages without rebuilding the site. In **Packages → Impor
 
 ## Starter templates
 
-**New** in the editor's toolbar asks for a name and the template to start from. Each template is a standalone Vite + React + TypeScript app in `templates/<id>/`, built with Material UI and `@frc-web-components/robot-react`, which provides the NetworkTables connection and the dashboard components. A switch in each one's title bar connects it to a simulated robot (`localhost`) or a real one (by team number, at `10.TE.AM.2`). The field images in their `public/field-images/` are copied from the frc-web-components repository.
+**New** in the editor's toolbar asks for a name and the template to start from. Each template is a standalone Vite + React + TypeScript app in `templates/<id>/`, built with `@frc-web-components/robot-react`, which provides the NetworkTables connection and the dashboard components. The dashboard and the Field Planner also use Material UI, and a switch in their title bars connects them to a simulated robot (`localhost`) or a real one (by team number, at `10.TE.AM.2`). The field images in their `public/field-images/` are copied from the frc-web-components repository.
 
 | Template | What it is |
 | --- | --- |
 | `dashboard/`: FRC Dashboard | The default. An example competition dashboard: match info, the auto chooser, a WPILib `Field2d`, robot status and alerts. The NetworkTables keys it reads are in `src/dashboard/topics.ts`. |
 | `field/`: Field Planner | A route planner built around the `Field` component. Click the field to add waypoints, drag them, set their headings, and send the route to the robot over NetworkTables. It shows the robot's pose with a trail behind it. Its files are examples of the Field's events, of field objects of your own (`useFieldObject`, `useFieldDraw`) and of React content on the field (`FieldElement`). The NetworkTables keys are in `src/planner/topics.ts`. |
+| `field-basics/`: Field Basics | A short, commented tour of the `Field` for teaching, in three files and no other libraries. Click to add game pieces, drag them and the robot, right-click to remove. `App.tsx` shows the Field's events, `FieldRobot`, `FieldPath` and `FieldElement`; `GamePiece.tsx` is an object of your own made with `useFieldObject`; `RangeRing.tsx` draws with `useFieldDraw`. It doesn't connect to a robot. |
 
 Work on them like any other project:
 
@@ -56,6 +57,7 @@ Work on them like any other project:
 npm install                  # at the repository root
 npm run dev:template         # builds robot-react, then runs the dashboard's dev server
 npm run dev:field-template   # the same for the Field Planner
+npm run dev:field-basics     # the same for Field Basics
 npm run build -w frc-dashboard
 ```
 

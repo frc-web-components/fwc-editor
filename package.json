@@ -12,6 +12,7 @@
     "dev": "cd packages/editor && npm run dev",
     "dev:template": "npm run build -w @frc-web-components/robot-react && npm run dev -w frc-dashboard",
     "dev:field-template": "npm run build -w @frc-web-components/robot-react && npm run dev -w frc-field-planner",
+    "dev:field-basics": "npm run build -w @frc-web-components/robot-react && npm run dev -w frc-field-basics",
     "registry": "cd packages/editor && npm run registry",
     "build": "npm run build --workspaces && cd packages/editor && npm run build",
     "build:full": "npm run registry && npm run build",

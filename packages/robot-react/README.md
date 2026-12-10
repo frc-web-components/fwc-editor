@@ -129,7 +129,7 @@ Canvas pixels are device pixels, so multiply sizes meant in CSS pixels by `pixel
 
 **React content on the field.** `FieldElement` puts any React content, such as a label, a chip or a card with buttons, at a point on the field and keeps it there as the field is resized or turned. It stays upright unless it's given a `rotation`. `anchor` picks which of its points sits on `x` and `y`, and `offset` moves it some pixels from there. Its own controls work as usual, and field events list it in `objects`; with `interactive={false}` it lets the pointer through instead.
 
-The editor's Field Planner template is a worked example of all of these.
+The editor's Field Basics template is a short tour of all of these, and its Field Planner template a fuller example.
 
 ### 3D field
 
