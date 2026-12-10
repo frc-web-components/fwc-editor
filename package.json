@@ -4,18 +4,20 @@
   "description": "The FWC editor, the packages its dashboards are built from, and its starter templates",
   "type": "module",
   "workspaces": [
+    "packages/wpilib-ws",
     "packages/react",
     "templates/*"
   ],
   "scripts": {
     "postinstall": "cd packages/editor && npm install",
     "dev": "cd packages/editor && npm run dev",
-    "dev:template": "npm run build -w @frc-web-components/react && npm run dev -w frc-dashboard",
-    "dev:field-template": "npm run build -w @frc-web-components/react && npm run dev -w frc-field-planner",
-    "dev:field-basics": "npm run build -w @frc-web-components/react && npm run dev -w frc-field-basics",
+    "dev:template": "npm run build:packages && npm run dev -w frc-dashboard",
+    "dev:field-template": "npm run build:packages && npm run dev -w frc-field-planner",
+    "dev:field-basics": "npm run build:packages && npm run dev -w frc-field-basics",
     "registry": "cd packages/editor && npm run registry",
+    "build:packages": "npm run build -w @frc-web-components/wpilib-ws && npm run build -w @frc-web-components/react",
     "build": "npm run build --workspaces && cd packages/editor && npm run build",
     "build:full": "npm run registry && npm run build",
-    "typecheck": "npm run build -w @frc-web-components/react && npm run typecheck --workspaces && cd packages/editor && npm run typecheck"
+    "typecheck": "npm run build:packages && npm run typecheck --workspaces && cd packages/editor && npm run typecheck"
   }
 }

@@ -51,6 +51,57 @@ export function Speed() {
 
 `ProtoDecoder` decodes protobuf-encoded topics. It's in `@frc-web-components/react/proto`, so apps that don't import it don't load protobufjs.
 
+## The simulator's WebSocket (HALSim WS)
+
+A simulated robot can also serve the WPILib WebSocket protocol, with WPILib's `halsim_ws_server` extension. This package supports the WPILib 2027 (Systemcore) version of the protocol. Through it, a page sees the robot program's hardware, such as PWMs, solenoids, LED strips and CAN motor controllers. It can also drive the simulator's inputs, such as the driver station, joysticks, DIOs and encoders. The client is [`@frc-web-components/wpilib-ws`](../wpilib-ws/README.md). This package keeps it in a zustand store, `useWpilibWsStore`.
+
+The store doesn't connect by itself, because the simulator's server takes one client at a time. Connect where the app needs it:
+
+```tsx
+import { useEffect } from 'react';
+import { useWpilibWsConnection, useWpilibWsDevice, useWpilibWsValue } from '@frc-web-components/react';
+
+export function SimPanel() {
+  const { isConnected, connect, disconnect } = useWpilibWsConnection();
+  useEffect(() => {
+    connect(); // ws://localhost:3300/wpilibws; retries until the simulator is running
+    return disconnect;
+  }, [connect, disconnect]);
+
+  const [ds, setDs] = useWpilibWsDevice('DriverStation');
+  const [output = 0] = useWpilibWsValue('PWM', 0, '<duty_cycle');
+  const [limit, setLimit] = useWpilibWsValue('DIO', 0, '<>value');
+
+  if (!isConnected) return <p>Waiting for the simulator…</p>;
+  return (
+    <>
+      <button onClick={() => setDs({ '>robotMode': 2, '>enabled': !ds?.['>enabled'], '>new_data': true })}>
+        {ds?.['>enabled'] ? 'Disable' : 'Enable'}
+      </button>
+      <p>Drive motor: {output.toFixed(2)}</p>
+      <label>
+        <input type="checkbox" checked={limit ?? false} onChange={(e) => setLimit(e.target.checked)} /> Limit switch
+      </label>
+    </>
+  );
+}
+```
+
+Field names keep the protocol's direction prefix: `<` is set by the robot program, `>` is set by you, and `<>` goes both ways. The types list each device type's fields, so the editor completes them. The driver station only reads new values when a message sets `'>new_data': true`. `'>robotMode'` is 1 for autonomous, 2 for teleoperated and 3 for utility (test).
+
+The device types are `AddressableLED`, `AI`, `CTREPCM`, `DIO`, `DriverStation`, `DutyCycle`, `Encoder`, `Gyro`, `HAL`, `Joystick`, `PWM`, `Solenoid`, `Systemcore` and `SimDevice`, and the CAN devices `CANMotor`, `CANEncoder`, `CANGyro`, `CANAccel`, `CANAIn`, `CANDIO` and `CANDutyCycle`. Any other type, such as a vendor's, still reaches the store, with untyped fields.
+
+| Export | What it does |
+| --- | --- |
+| `useWpilibWsDevice(type, device?)` | A device's state and a function that sends fields of it. `device` is a port number, a device string such as `"ADXRS450[0]"`, a CAN device such as `"SparkMax[1]"`, a Solenoid's `"module,port"` (`solenoidDeviceId(0, 1)`), or left out for `DriverStation` and `Systemcore`. |
+| `useWpilibWsValue(type, device, field)` | One field and a function that sends it. Re-renders only when that field changes. |
+| `useWpilibWsDevices(type)` | Every device of a type seen so far, by device. |
+| `useWpilibWsConnection()` | `isConnected`, `isStarted`, `hostname`, `port`, `connect({ hostname?, port?, uri? })` and `disconnect`. |
+| `useWpilibWsStore` | The zustand store underneath: `devices` (type → device → state), the connection state, `connect`, `disconnect`, `update(type, device, payload)` and `client`. |
+| `WPILibWSClient`, `isMessageOfType`, `namedDeviceId`, `simDeviceId`, `solenoidDeviceId` and the payload types | From `@frc-web-components/wpilib-ws`. |
+
+Each device's state is every field received or sent so far, merged, since messages carry only what changed. Sent fields are merged too, so `'>enabled'` reads back what you sent. The devices are cleared each time a connection opens, and the simulator then sends their current state. The store is updated at most once a frame.
+
 ## Components
 
 The package also has dashboard components, written in React. Each one takes its data as props, so you bind it to NetworkTables with `useNTValue`, and reports edits through callbacks such as `onChange` and `onToggle`:

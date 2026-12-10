@@ -20,6 +20,57 @@ export { default as StructDecoder } from './nt4/StructDecoder.js';
 // decode protobuf topics never load protobufjs.
 export type { PropertyType } from './nt4/types.js';
 
+// The WPILib 2027 WebSocket (HALSim WS) store and hooks, for the robot simulator's
+// halsim_ws_server. The client is @frc-web-components/wpilib-ws.
+export { default as useWpilibWsStore } from './store/useWpilibWsStore.js';
+export type { WpilibWsConnectOptions, WpilibWsDeviceState, WpilibWsState } from './store/useWpilibWsStore.js';
+export {
+  useWpilibWsConnection,
+  useWpilibWsDevice,
+  useWpilibWsDevices,
+  useWpilibWsValue,
+} from './store/useWpilibWs.js';
+export {
+  isMessageOfType,
+  namedDeviceId,
+  simDeviceId,
+  solenoidDeviceId,
+  WPILibWSClient,
+} from '@frc-web-components/wpilib-ws';
+export type {
+  AddressableLEDPayload,
+  AIPayload,
+  AnyWPILibWSDeviceType,
+  CANAccelPayload,
+  CANAInPayload,
+  CANDIOPayload,
+  CANDutyCyclePayload,
+  CANEncoderPayload,
+  CANGyroPayload,
+  CANMotorPayload,
+  CTREPCMPayload,
+  DIOPayload,
+  DriverStationPayload,
+  DutyCyclePayload,
+  EncoderPayload,
+  GyroPayload,
+  HALPayload,
+  JoystickPayload,
+  LEDColor,
+  OpModeInfo,
+  PayloadOf,
+  PWMPayload,
+  RobotMode,
+  SimDevicePayload,
+  SolenoidPayload,
+  SystemcorePayload,
+  WPILibWSClientConfig,
+  WPILibWSClientEvents,
+  WPILibWSDeviceType,
+  WPILibWSMessage,
+  WPILibWSPayloads,
+} from '@frc-web-components/wpilib-ws';
+
 // Dashboard components. The 3D field is in '@frc-web-components/react/field3d',
 // so apps that don't use it never load three.js.
 export * from './components/index.js';

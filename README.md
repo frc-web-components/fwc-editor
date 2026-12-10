@@ -15,9 +15,10 @@ A browser-based React + TypeScript editor that runs as a static site served over
 | --- | --- |
 | `packages/editor/` | The editor (`fwc-editor`), a static site. |
 | `packages/react/` | [`@frc-web-components/react`](packages/react/README.md): the NT4 client, the NetworkTables store, the React hooks and the dashboard components that dashboards are built with. |
+| `packages/wpilib-ws/` | [`@frc-web-components/wpilib-ws`](packages/wpilib-ws/README.md): a browser client for the simulator's WPILib 2027 WebSocket protocol (HALSim WS). `@frc-web-components/react` depends on it and wraps it in a store and hooks. |
 | `templates/` | The starter projects, one folder each: `dashboard/` (`frc-dashboard`) and `field/` (`frc-field-planner`). They depend on `@frc-web-components/react`. |
 
-`packages/react` and the templates are npm workspaces, so the templates use the package from this repository. They all use React 18. The editor uses React 19, so it has its own `node_modules` and `package-lock.json` instead of being a workspace: with one shared, hoisted `node_modules`, packages used by the templates would load the editor's React. `npm install` at the root installs both.
+`packages/wpilib-ws`, `packages/react` and the templates are npm workspaces, so the templates use the packages from this repository. They all use React 18. The editor uses React 19, so it has its own `node_modules` and `package-lock.json` instead of being a workspace: with one shared, hoisted `node_modules`, packages used by the templates would load the editor's React. `npm install` at the root installs both.
 
 ## Build and deploy
 
