@@ -15,7 +15,7 @@ import type { BuildMessage } from './bundler/protocol';
 import { exportDocument, findEntry, previewDocument } from './bundler/html';
 import { PREVIEW_RUNTIME } from './preview/runtime';
 import { Registry, type AvailablePackage } from './npm/registry';
-import { extractTree, installedVersions, lockMatches, resolveTree } from './npm/install';
+import { extractTree, installedVersions, lockIsStale, lockMatches, resolveTree } from './npm/install';
 import type { Lockfile, PackageJson } from './npm/types';
 import { disposeAllModels, disposeModel, getModel, revealPosition, setNodeModulesTypes, upsertModel } from './editor/monaco';
 import { starterFiles, withStandaloneTooling, withoutStandaloneTooling } from './template';
@@ -662,7 +662,10 @@ class Workspace {
     }
   }
 
-  /** Resolves (if package.json changed), extracts node_modules, updates types, rebuilds. */
+  /**
+   * Resolves (if package.json changed, or the registry has a different build of a locked
+   * version), extracts node_modules, updates types, rebuilds.
+   */
   async install(force = false) {
     this.set({ installing: true, installError: undefined, installMessage: 'Reading package.json' });
     const progress = (installMessage: string) => this.set({ installMessage });
@@ -671,7 +674,7 @@ class Workspace {
       const pkg = this.readPackageJson();
       let lock = this.readLock();
       let warnings: string[] = this.state.installWarnings;
-      if (force || !lockMatches(pkg, lock)) {
+      if (force || !lockMatches(pkg, lock) || (await lockIsStale(lock, this.registry))) {
         const r = await resolveTree(pkg, this.registry, force ? undefined : lock, progress);
         lock = r.lock;
         warnings = r.warnings;

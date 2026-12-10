@@ -71,6 +71,22 @@ export function lockMatches(pkg: PackageJson, lock: Lockfile | undefined): boole
   return same(pkg.dependencies, root.dependencies) && same(pkg.devDependencies, root.devDependencies);
 }
 
+/**
+ * Whether the bundled registry has a different build of a version the lockfile names. A
+ * local package such as robot-react is packed into the registry again, under the same
+ * version, each time the registry is rebuilt, so its integrity and dependencies can change.
+ */
+export async function lockIsStale(lock: Lockfile | undefined, registry: Registry): Promise<boolean> {
+  for (const [loc, entry] of Object.entries(lock?.packages ?? {})) {
+    if (!loc) continue;
+    const { name, version, integrity } = entry as LockEntry;
+    if (!integrity) continue;
+    const current = await registry.bundledVersion(name ?? loc.slice(loc.lastIndexOf('node_modules/') + 13), version);
+    if (current?.integrity && current.integrity !== integrity) return true;
+  }
+  return false;
+}
+
 export async function resolveTree(
   pkg: PackageJson,
   registry: Registry,

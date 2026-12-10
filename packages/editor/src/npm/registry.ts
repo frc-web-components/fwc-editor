@@ -194,6 +194,14 @@ export class Registry {
     return this.allowOnline() ? [this.bundled, this.imported, this.online] : [this.bundled, this.imported];
   }
 
+  /**
+   * The bundled registry's metadata for one version, if it has it. Reads only the bundled
+   * index, which is local, so checking a whole lockfile costs no network requests.
+   */
+  async bundledVersion(name: string, version: string): Promise<VersionMeta | undefined> {
+    return (await this.bundled.getPackument(name))?.versions[version];
+  }
+
   /** Merges every source's versions; the earlier source wins when a version appears twice. */
   async getPackument(name: string): Promise<Packument | null> {
     let merged: Packument | null = null;
