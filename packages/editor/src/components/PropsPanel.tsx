@@ -1,12 +1,11 @@
 import { useEffect, useId, useState, type DragEvent, type InputHTMLAttributes, type ReactNode } from 'react';
 import { useStore } from '../lib/store';
 import { dirname } from '../lib/path';
-import { workspace, type NtTopic, type WorkspaceState } from '../workspace';
-import { emptyValue, topicFits, type Binding } from '../preview/codegen';
+import { ntItem, simItem, simName, workspace, type NtTopic, type SimSignal, type WorkspaceState } from '../workspace';
+import { bindingTo, emptyValue, topicFits, type Binding } from '../preview/codegen';
 import { componentLabel } from '../preview/components';
 import type { PropInfo, PropKind } from '../preview/props';
 import { emptyOf, valueFits } from '../preview/shape';
-import { TOPIC_MIME } from '../lib/drag';
 import { NtStatus } from './TopicsPanel';
 
 const KIND_LABEL: Record<PropKind, string> = {
@@ -27,6 +26,7 @@ const kindLabel = (p: PropInfo) => ((p.kind === 'object' || p.kind === 'object[]
 
 type Topics = NtTopic[];
 const NO_TOPICS: Topics = [];
+const NO_SIGNALS: SimSignal[] = [];
 
 /** Copies text. navigator.clipboard needs a secure context, which plain HTTP is not. */
 async function copyText(text: string): Promise<boolean> {
@@ -56,6 +56,8 @@ export function PropsPanel({ tabs }: { tabs: ReactNode }) {
   const bindings = useStore(workspace.store, (s) => s.bindings);
   const ntAvailable = useStore(workspace.store, (s) => s.ntAvailable);
   const nt = useStore(workspace.store, (s) => s.nt);
+  const simAvailable = useStore(workspace.store, (s) => s.simAvailable);
+  const sim = useStore(workspace.store, (s) => s.sim);
   const [showCode, setShowCode] = useState(false);
   if (!target) return null;
   const { path } = target;
@@ -99,7 +101,16 @@ export function PropsPanel({ tabs }: { tabs: ReactNode }) {
           <table className="props-table">
             <tbody>
               {info.props.map((p) => (
-                <PropRow key={p.name} prop={p} binding={bindings[p.name]} topics={topics} nt={nt} ntAvailable={ntAvailable} />
+                <PropRow
+                  key={p.name}
+                  prop={p}
+                  binding={bindings[p.name]}
+                  topics={topics}
+                  nt={nt}
+                  ntAvailable={ntAvailable}
+                  sim={sim}
+                  simAvailable={simAvailable}
+                />
               ))}
             </tbody>
           </table>
@@ -127,27 +138,30 @@ interface RowProps {
   topics: Topics;
   nt: WorkspaceState['nt'];
   ntAvailable: boolean;
+  sim: WorkspaceState['sim'];
+  simAvailable: boolean;
 }
 
-function PropRow({ prop, binding, topics, nt, ntAvailable }: RowProps) {
+function PropRow({ prop, binding, topics, nt, ntAvailable, sim, simAvailable }: RowProps) {
   const mode = binding?.mode ?? 'none';
   const setMode = (m: string) => {
     if (m === 'value') workspace.setBinding(prop.name, { mode: 'value', value: emptyValue(prop) });
     else if (m === 'topic') workspace.setBinding(prop.name, { mode: 'topic', topic: '' });
+    else if (m === 'sim') workspace.setBinding(prop.name, { mode: 'sim', type: '', device: '', field: '' });
     else workspace.setBinding(prop.name, undefined);
   };
   const type = prop.kind === 'enum' ? prop.options!.map((o) => JSON.stringify(o)).join(' | ') : kindLabel(prop);
 
-  // A topic dragged from the topics tree can be dropped on the props it fits.
+  // A topic or device field dragged from the topics tree can be dropped on the props it fits.
   const drag = useStore(workspace.store, (s) => s.dragTopic);
   const [over, setOver] = useState(false);
   useEffect(() => {
     if (!drag) setOver(false);
   }, [drag]);
-  const fits = !!drag && ntAvailable && topicFits(prop, drag);
+  const fits = !!drag && (drag.ref.source === 'nt' ? ntAvailable : simAvailable) && topicFits(prop, drag);
   const onDragOver = (e: DragEvent) => {
     if (!drag) return;
-    // Also for props it doesn't fit, so their text inputs don't take the topic's name.
+    // Also for props it doesn't fit, so their text inputs don't take the dragged text.
     e.preventDefault();
     e.dataTransfer.dropEffect = fits ? 'copy' : 'none';
     if (fits) setOver(true);
@@ -156,14 +170,13 @@ function PropRow({ prop, binding, topics, nt, ntAvailable }: RowProps) {
     if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
   };
   const onDrop = (e: DragEvent) => {
-    const topic = e.dataTransfer.getData(TOPIC_MIME) || drag?.[0];
     e.preventDefault();
     setOver(false);
     workspace.setDragTopic(undefined);
-    if (fits && topic) workspace.setBinding(prop.name, { mode: 'topic', topic });
+    if (fits) workspace.setBinding(prop.name, bindingTo(drag.ref));
   };
   const dropClass = !drag ? '' : !fits ? 'drop-no' : over ? 'drop-ok drop-over' : 'drop-ok';
-  const dropTitle = drag && !fits ? `${drag[0]} is a ${drag[1]}, which ${prop.name} can't show` : undefined;
+  const dropTitle = drag && !fits ? `${drag.name} is a ${drag.type}, which ${prop.name} can't show` : undefined;
 
   return (
     <tr className={dropClass} title={dropTitle} onDragOver={onDragOver} onDragEnter={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
@@ -183,6 +196,9 @@ function PropRow({ prop, binding, topics, nt, ntAvailable }: RowProps) {
           <option value="topic" disabled={!ntAvailable}>
             Topic
           </option>
+          <option value="sim" disabled={!simAvailable} title="A field of a device in the robot simulator, through its WebSocket">
+            Simulator
+          </option>
         </select>
       </td>
       <td className="prop-input">
@@ -190,6 +206,7 @@ function PropRow({ prop, binding, topics, nt, ntAvailable }: RowProps) {
           <ValueInput prop={prop} value={binding.value} onChange={(value) => workspace.setBinding(prop.name, { mode: 'value', value })} />
         )}
         {binding?.mode === 'topic' && <TopicInput prop={prop} topic={binding.topic} topics={topics} connected={!!nt?.connected} />}
+        {binding?.mode === 'sim' && <SimInput prop={prop} binding={binding} signals={sim?.signals ?? NO_SIGNALS} connected={!!sim?.connected} />}
       </td>
     </tr>
   );
@@ -295,11 +312,11 @@ function DraftInput<T>({ value, format, parse, onChange, ...rest }: DraftInputPr
 
 function TopicInput({ prop, topic, topics, connected }: { prop: PropInfo; topic: string; topics: Topics; connected: boolean }) {
   const listId = useId();
-  const fitting = topics.filter((t) => topicFits(prop, t));
+  const fitting = topics.filter((t) => topicFits(prop, ntItem(t)));
   const key = topic.trim();
   const known = key ? topics.find(([k]) => k === key) : undefined;
   let hint: string | undefined;
-  if (known && !topicFits(prop, known)) hint = `That topic is a ${known[1]}, which doesn't fit ${kindLabel(prop)}`;
+  if (known && !topicFits(prop, ntItem(known))) hint = `That topic is a ${known[1]}, which doesn't fit ${kindLabel(prop)}`;
   else if (key && !known && connected) hint = 'Nothing is published there yet';
   else if (!key && connected && !fitting.length) hint = `No ${kindLabel(prop)} topics yet. Type the topic's name.`;
 
@@ -319,6 +336,42 @@ function TopicInput({ prop, topic, topics, connected }: { prop: PropInfo; topic:
           </option>
         ))}
       </datalist>
+      {hint && <div className="prop-hint">{hint}</div>}
+    </>
+  );
+}
+
+type SimBinding = Extract<Binding, { mode: 'sim' }>;
+
+/** Picks a field of a simulated device, from those the simulator reports that fit the prop. */
+function SimInput({ prop, binding, signals, connected }: { prop: PropInfo; binding: SimBinding; signals: SimSignal[]; connected: boolean }) {
+  const id = (type: string, device: string, field: string) => JSON.stringify([type, device, field]);
+  const current = binding.type ? id(binding.type, binding.device, binding.field) : '';
+  const fitting = signals.filter((s) => topicFits(prop, simItem(s)));
+  const known = current ? signals.find((s) => id(s[0], s[1], s[2]) === current) : undefined;
+  const listed = fitting.some((s) => id(s[0], s[1], s[2]) === current);
+  let hint: string | undefined;
+  if (known && !topicFits(prop, simItem(known))) hint = `That field is a ${known[3]}, which doesn't fit ${kindLabel(prop)}`;
+  else if (current && !known && connected) hint = "The simulator doesn't have that device now";
+  else if (!current && connected && !fitting.length) hint = `No ${kindLabel(prop)} device fields yet`;
+  else if (!connected) hint = 'Start the robot simulator, with its WebSocket server, and pick Simulation in the Sources tab';
+
+  const pick = (value: string) => {
+    if (!value) return;
+    const [type, device, field] = JSON.parse(value) as [string, string, string];
+    workspace.setBinding(prop.name, { mode: 'sim', type, device, field });
+  };
+  return (
+    <>
+      <select value={current} onChange={(e) => pick(e.target.value)} aria-label={`Device field for ${prop.name}`}>
+        {!current && <option value="">Pick a device field…</option>}
+        {current && !listed && <option value={current}>{simName(binding.type, binding.device, binding.field)}</option>}
+        {fitting.map((s) => (
+          <option key={id(s[0], s[1], s[2])} value={id(s[0], s[1], s[2])}>
+            {simName(s[0], s[1], s[2])}
+          </option>
+        ))}
+      </select>
       {hint && <div className="prop-hint">{hint}</div>}
     </>
   );

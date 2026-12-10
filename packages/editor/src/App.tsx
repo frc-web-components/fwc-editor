@@ -13,7 +13,7 @@ import { Notice, StatusBar, Toolbar } from './components/Toolbar';
 type SideTab = 'files' | 'topics' | 'packages';
 const SIDE_TABS: [SideTab, string][] = [
   ['files', 'Files'],
-  ['topics', 'Topics'],
+  ['topics', 'Sources'],
   ['packages', 'Packages'],
 ];
 

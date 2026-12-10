@@ -3,16 +3,25 @@
 // if there is one, with props from the editor's props panel:
 //
 //   editor ──{ type: 'bindings' }──▶ harness: props are fixed values or topic names
-//   editor ──{ type: 'connect' }───▶ harness: the robot address, from the Topics tab
-//   editor ◀──{ type: 'ready' }───── harness: asks for the current bindings
-//   editor ◀──{ type: 'topics' }──── harness: the NetworkTables topics the project's store sees
+//   editor ──{ type: 'connect' }───▶ harness: the robot address, from the Sources tab
+//   editor ◀──{ type: 'ready' }───── harness: asks for the current bindings and robot
+//   editor ◀──{ type: 'topics' }──── harness: the NetworkTables topics the project's store sees,
+//                                    and the simulated devices its WPILib WebSocket store sees
 //
 // When the whole app is previewed, APP_PATH is built instead of the app's entry: it
-// runs the app and only sends 'topics'.
+// runs the app and sends 'ready' and 'topics'. On 'connect' it connects the app's
+// NetworkTables store, and sets the app's connection settings (useConnectionSettings),
+// which the templates' title bars pick the robot with. When the app's title bar changes
+// them, it tells the editor:
+//
+//   editor ◀──{ type: 'robot' }───── app: the robot the app picked
+//
+// The app connects to the simulator's WebSocket itself.
 //
 // Bindings change without a rebuild. Topic values come from the project's own
 // NetworkTables store (useNt4Store from @frc-web-components/react, as in the
-// template), the same one `useNTValue` reads in the generated code.
+// template), the same one `useNTValue` reads in the generated code. Device fields come
+// from its WPILib WebSocket store (useWpilibWsStore), which `useWpilibWsValue` reads.
 import type { HarnessBinding } from './codegen';
 
 export const HARNESS_PATH = '/__fwc__/preview-entry.ts';
@@ -26,9 +35,11 @@ export interface StoreImport {
   name: string;
 }
 
-function importStore(s: StoreImport): string {
+/** Imports a store as `as`, or declares `as` undefined without one. */
+function importStore(s: StoreImport | undefined, as: string): string {
+  if (!s) return `const ${as} = undefined;`;
   const from = JSON.stringify(s.from);
-  return s.name === 'default' ? `import store from ${from};` : `import { ${s.name} as store } from ${from};`;
+  return s.name === 'default' ? `import ${as} from ${from};` : `import { ${s.name} as ${as} } from ${from};`;
 }
 
 interface TopicState {
@@ -42,11 +53,31 @@ interface NtState {
   connect?: (address: string) => void;
 }
 /** The parts of a zustand store hook the harness uses. */
-interface NtStore {
-  <U>(select: (s: NtState) => U): U;
-  getState(): NtState;
+interface ZustandStore<S> {
+  <U>(select: (s: S) => U): U;
+  getState(): S;
   subscribe(listener: () => void): () => void;
 }
+type NtStore = ZustandStore<NtState>;
+
+type Devices = Record<string, Record<string, Record<string, unknown>>>;
+interface SimState {
+  devices: Devices;
+  isConnected?: boolean;
+  isStarted?: boolean;
+  hostname?: string;
+  port?: number;
+  connect?: (options?: { hostname?: string }) => void;
+  disconnect?: () => void;
+}
+type SimStore = ZustandStore<SimState>;
+
+/** The app's connection settings, as useConnectionSettings keeps them. */
+interface RobotSettings {
+  mode: 'simulation' | 'robot';
+  teamNumber: number | null;
+}
+type SettingsStore = ZustandStore<RobotSettings> & { setState(patch: Partial<RobotSettings>): void };
 
 interface HarnessDeps {
   React: typeof import('react');
@@ -56,22 +87,28 @@ interface HarnessDeps {
   exportName: string;
   Wrapper?: unknown;
   store?: unknown;
+  /** The project's WPILib WebSocket store. */
+  sim?: unknown;
   /** Null until the editor has read the component's props, so required ones have values. */
   bindings: Record<string, HarnessBinding> | null;
   /** The robot to connect to, chosen in the editor. */
   address: string;
   /** The component, as people know it, for messages: "Card in /src/Card.tsx". */
   label: string;
-  reportTopics: typeof reportTopics;
+  reportData: typeof reportData;
 }
 
-// Tells the editor which topics the store has, with their types and a short text of
-// their values, at most a few times a second. Struct and array values also get their
-// fields, for the topics tree, and structs their shape (see shape.ts), from the struct's
-// schema, to match them to props. Runs in the preview iframe, from its source text, so it
-// may only use its arguments and browser globals.
-function reportTopics(store: NtStore) {
-  if (typeof store !== 'function' || typeof store.getState !== 'function') return;
+// Tells the editor which topics the NetworkTables store has, and which device fields
+// the WPILib WebSocket store has, with their types and a short text of their values, at
+// most a few times a second. Struct and array values also get their fields, for the
+// topics tree, and structs their shape (see shape.ts), from the struct's schema, to match
+// them to props. Runs in the preview iframe, from its source text, so it may only use its
+// arguments and browser globals.
+function reportData(rawNt: unknown, rawSim: unknown) {
+  const isStore = (s: unknown) => typeof s === 'function' && typeof (s as { getState?: unknown }).getState === 'function';
+  const store = isStore(rawNt) ? (rawNt as NtStore) : undefined;
+  const sim = isStore(rawSim) ? (rawSim as SimStore) : undefined;
+  if (!store && !sim) return;
   const show = (v: unknown): string => {
     if (Array.isArray(v)) return `[${v.length}]`;
     if (typeof v === 'number') return String(Math.round(v * 1000) / 1000);
@@ -145,10 +182,21 @@ function reportTopics(store: NtStore) {
     return array ? { t: 'array', of: item } : item;
   };
 
-  let last = '';
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const report = () => {
-    timer = undefined;
+  // A device field's value has no NT4 type, so it gets the one its value would have.
+  const BASIC: Record<string, string> = { number: 'double', boolean: 'boolean', string: 'string' };
+  const simType = (v: unknown): string => {
+    if (BASIC[typeof v]) return BASIC[typeof v];
+    if (v instanceof Uint8Array) return 'raw';
+    if (Array.isArray(v)) {
+      const item = v.length ? BASIC[typeof v[0]] : undefined;
+      if (item && v.every((x) => typeof x === typeof v[0])) return item + '[]';
+      return v.length && v.every((x) => !isLeaf(x) && !Array.isArray(x)) ? 'object[]' : 'array';
+    }
+    return isLeaf(v) ? 'unknown' : 'object';
+  };
+
+  const ntReport = () => {
+    if (!store) return null;
     const s = store.getState();
     const topics = Object.keys(s.topics)
       .sort()
@@ -162,16 +210,45 @@ function reportTopics(store: NtStore) {
         if (fields || shape) row.push(fields, shape);
         return row;
       });
-    const message = { connected: !!s.isConnected, address: String(s.address ?? ''), topics };
+    return { connected: !!s.isConnected, address: String(s.address ?? ''), topics };
+  };
+
+  const simReport = () => {
+    if (!sim) return null;
+    const s = sim.getState();
+    const signals: unknown[][] = [];
+    for (const [type, byDevice] of Object.entries(s.devices ?? {})) {
+      for (const [device, fields] of Object.entries(byDevice)) {
+        for (const [field, value] of Object.entries(fields)) {
+          const valueType = simType(value);
+          const row: unknown[] = [type, device, field, valueType, show(value)];
+          const subfields = fieldsOf(value);
+          const shape = valueType === 'object' || valueType === 'object[]' ? valueShape(value) : undefined;
+          if (subfields || shape) row.push(subfields, shape);
+          signals.push(row);
+        }
+      }
+    }
+    const address = s.hostname ? `${s.hostname}:${s.port ?? 3300}` : '';
+    return { connected: !!s.isConnected, started: !!s.isStarted, address, signals };
+  };
+
+  let last = '';
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const report = () => {
+    timer = undefined;
+    const message = { nt: ntReport(), sim: simReport() };
     const text = JSON.stringify(message);
     if (text !== last) {
       last = text;
       parent.postMessage({ __fwc: 1, type: 'topics', ...message }, '*');
     }
   };
-  store.subscribe(() => {
+  const schedule = () => {
     if (timer === undefined) timer = setTimeout(report, 300);
-  });
+  };
+  store?.subscribe(schedule);
+  sim?.subscribe(schedule);
   report();
 }
 
@@ -185,19 +262,26 @@ function harness(deps: HarnessDeps) {
   let bindings = deps.bindings;
   const listeners = new Set<() => void>();
 
-  const raw = deps.store as NtStore | undefined;
-  const store = typeof raw === 'function' && typeof raw.getState === 'function' ? raw : undefined;
+  const isStore = (s: unknown) => typeof s === 'function' && typeof (s as { getState?: unknown }).getState === 'function';
+  const store = isStore(deps.store) ? (deps.store as NtStore) : undefined;
+  const sim = isStore(deps.sim) ? (deps.sim as SimStore) : undefined;
   const noTopics: Record<string, TopicState> = {};
+  const noDevices: Devices = {};
   const useTopics = store ? () => store((s) => s.topics) : () => noTopics;
-  if (store) deps.reportTopics(store);
+  const useDevices = sim ? () => sim((s) => s.devices) : () => noDevices;
+  deps.reportData(store, sim);
 
   // The editor picks the robot, so the project's own connection code isn't needed here.
+  // Only the simulator has the WPILib WebSocket, on this computer.
   let address: string | undefined;
   const connect = (to: string) => {
-    const c = store?.getState().connect;
-    if (to === address || typeof c !== 'function') return;
+    if (to === address) return;
     address = to;
-    c(to);
+    const c = store?.getState().connect;
+    if (typeof c === 'function') c(to);
+    const s = sim?.getState();
+    if (to === 'localhost') s?.connect?.({ hostname: 'localhost' });
+    else s?.disconnect?.();
   };
   connect(deps.address);
 
@@ -248,13 +332,16 @@ function harness(deps: HarnessDeps) {
   function Live() {
     const current = React.useSyncExternalStore(subscribe, () => bindings);
     const topics = useTopics();
+    const devices = useDevices();
     const props: Record<string, unknown> = {};
     if (current === null) return null;
     for (const [name, b] of Object.entries(current)) {
-      if ('topic' in b) {
-        const v = topics[b.topic]?.value;
-        props[name] = v === undefined ? b.fallback : Array.isArray(v) ? v.slice() : v;
-      } else props[name] = b.value;
+      if ('value' in b) {
+        props[name] = b.value;
+        continue;
+      }
+      const v = 'topic' in b ? topics[b.topic]?.value : devices[b.sim[0]]?.[b.sim[1]]?.[b.sim[2]];
+      props[name] = v === undefined ? b.fallback : Array.isArray(v) ? v.slice() : v;
     }
     if (!isComponent) return h('pre', { style: box }, `${deps.label} is not a React component.`);
     return h(Boundary, { resetKey: JSON.stringify(current) }, h(Target!, props));
@@ -281,6 +368,8 @@ export interface HarnessOptions {
   wrapperPath?: string;
   /** The project's NetworkTables store. */
   store?: StoreImport;
+  /** The project's WPILib WebSocket store. */
+  simStore?: StoreImport;
   bindings: Record<string, HarnessBinding> | null;
   /** The robot to connect to: "localhost", a team number or an address. */
   address: string;
@@ -293,22 +382,71 @@ export function harnessEntry(o: HarnessOptions): string {
     `import { createRoot } from 'react-dom/client';`,
     `import * as target from ${q(o.componentPath)};`,
     o.wrapperPath ? `import Wrapper from ${q(o.wrapperPath)};` : `const Wrapper = undefined;`,
-    o.store ? importStore(o.store) : `const store = undefined;`,
+    importStore(o.store, 'store'),
+    importStore(o.simStore, 'sim'),
     '',
-    `(${harness.toString()})({ React, createRoot, target, Wrapper, store, bindings: ${q(o.bindings)}, address: ${q(o.address)}, exportName: ${q(o.exportName)}, label: ${q(o.label)}, reportTopics: ${reportTopics.toString()} });`,
+    `(${harness.toString()})({ React, createRoot, target, Wrapper, store, sim, bindings: ${q(o.bindings)}, address: ${q(o.address)}, exportName: ${q(o.exportName)}, label: ${q(o.label)}, reportData: ${reportData.toString()} });`,
     '',
   ].join('\n');
 }
 
-/** Built instead of the app's entry, so the editor sees the app's topics too. */
+// Connects the app to the robot picked in the editor's Sources tab, and tells the editor
+// when the app picks another one itself. Runs in the preview iframe, from its source
+// text, so it may only use its arguments and browser globals.
+function followRobot(rawNt: unknown, rawSettings: unknown) {
+  const isStore = (s: unknown) => typeof s === 'function' && typeof (s as { getState?: unknown }).getState === 'function';
+  const nt = isStore(rawNt) ? (rawNt as NtStore) : undefined;
+  const settings = isStore(rawSettings) && typeof (rawSettings as { setState?: unknown }).setState === 'function' ? (rawSettings as SettingsStore) : undefined;
+  if (!nt && !settings) return;
+  // Set while applying the editor's choice, so it isn't sent back.
+  let applying = false;
+  addEventListener('message', (e: MessageEvent) => {
+    if (e.source !== parent || e.data?.__fwc !== 1 || e.data.type !== 'connect') return;
+    const mode = e.data.mode === 'robot' ? 'robot' : 'simulation';
+    const teamNumber = typeof e.data.team === 'number' ? e.data.team : null;
+    const s = settings?.getState();
+    if (settings && s && (s.mode !== mode || s.teamNumber !== teamNumber)) {
+      applying = true;
+      try {
+        settings.setState({ mode, teamNumber });
+      } finally {
+        applying = false;
+      }
+    }
+    // For apps that don't use the settings. In apps that do, they connect to the same address, which changes nothing.
+    const connect = nt?.getState().connect;
+    if (typeof connect === 'function') connect(String(e.data.address));
+  });
+  // The app's own title bar picks a robot too: the Sources tab follows it.
+  settings?.subscribe(() => {
+    if (applying) return;
+    const { mode, teamNumber } = settings.getState();
+    parent.postMessage({ __fwc: 1, type: 'robot', mode, team: teamNumber }, '*');
+  });
+  parent.postMessage({ __fwc: 1, type: 'ready' }, '*');
+}
+
+/** Built instead of the app's entry, so the editor sees the app's topics and simulated devices too, and picks its robot. */
 export const APP_PATH = '/__fwc__/app-entry.ts';
 
-export function appEntry(entryPath: string, store: StoreImport): string {
+export interface AppStores {
+  /** The NetworkTables store. */
+  store?: StoreImport;
+  /** The WPILib WebSocket store. */
+  sim?: StoreImport;
+  /** The connection settings the templates' title bars use. */
+  settings?: StoreImport;
+}
+
+export function appEntry(entryPath: string, stores: AppStores): string {
   return [
     `import ${JSON.stringify(entryPath)};`,
-    importStore(store),
+    importStore(stores.store, 'store'),
+    importStore(stores.sim, 'sim'),
+    importStore(stores.settings, 'settings'),
     '',
-    `(${reportTopics.toString()})(store);`,
+    `(${reportData.toString()})(store, sim);`,
+    `(${followRobot.toString()})(store, settings);`,
     '',
   ].join('\n');
 }

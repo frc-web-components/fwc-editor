@@ -1,16 +1,28 @@
-// Bindings from a previewed component's props to fixed values or NetworkTables topics,
-// and the React code they turn into. The generated component takes no props, so it
+// Bindings from a previewed component's props to fixed values, NetworkTables topics or
+// fields of simulated devices, and the React code they turn into. The generated component takes no props, so it
 // can itself be previewed and used in other components.
 import { basename, dirname } from '../lib/path';
 import type { PropInfo, PropKind } from './props';
-import { emptyOf, shapeFits, shapeType } from './shape';
-import type { NtTopic } from '../workspace';
+import { emptyOf, shapeFits, shapeType, type Shape } from './shape';
+import type { DataRef } from '../workspace';
+import { simHookArgs } from '../lib/drag';
 
-export type Binding = { mode: 'value'; value: unknown } | { mode: 'topic'; topic: string };
+export type Binding =
+  | { mode: 'value'; value: unknown }
+  | { mode: 'topic'; topic: string }
+  /** A field of a device the robot simulator reports over its WebSocket. */
+  | { mode: 'sim'; type: string; device: string; field: string };
 export type Bindings = Record<string, Binding>;
 
 /** What the preview harness receives for one prop. */
-export type HarnessBinding = { value: unknown } | { topic: string; fallback: unknown };
+export type HarnessBinding =
+  | { value: unknown }
+  | { topic: string; fallback: unknown }
+  | { sim: [type: string, device: string, field: string]; fallback: unknown };
+
+/** The binding to a topic or a device field. */
+export const bindingTo = (ref: DataRef): Binding =>
+  ref.source === 'nt' ? { mode: 'topic', topic: ref.topic } : { mode: 'sim', type: ref.type, device: ref.device, field: ref.field };
 
 // NetworkTables (NT4) topic types, and the prop kinds that can show them.
 const NT_KINDS: Record<string, PropKind[]> = {
@@ -27,12 +39,12 @@ const NT_KINDS: Record<string, PropKind[]> = {
 };
 
 /**
- * Whether a topic can be bound to a prop: a topic of a basic NT4 type to a prop of a kind
- * that shows it, and a struct topic to an object prop it has the fields of.
+ * Whether a topic or device field can be bound to a prop: a value of a basic NT4 type to a
+ * prop of a kind that shows it, and a struct to an object prop it has the fields of.
  */
-export function topicFits(prop: PropInfo, topic: NtTopic): boolean {
-  if (prop.kind === 'object' || prop.kind === 'object[]') return !!prop.shape && !!topic[4] && shapeFits(prop.shape, topic[4]);
-  return NT_KINDS[topic[1]]?.includes(prop.kind) ?? false;
+export function topicFits(prop: PropInfo, data: { type: string; shape?: Shape }): boolean {
+  if (prop.kind === 'object' || prop.kind === 'object[]') return !!prop.shape && !!data.shape && shapeFits(prop.shape, data.shape);
+  return NT_KINDS[data.type]?.includes(prop.kind) ?? false;
 }
 
 /** The value shown until a topic has one, also the default in generated code. */
@@ -54,7 +66,7 @@ export function emptyValue(p: PropInfo): unknown {
 }
 
 const isComplete = (b: Binding | undefined): b is Binding =>
-  !!b && (b.mode === 'value' ? b.value !== undefined : b.topic.trim() !== '');
+  !!b && (b.mode === 'value' ? b.value !== undefined : b.mode === 'topic' ? b.topic.trim() !== '' : b.type !== '' && b.field !== '');
 
 /**
  * The bindings to send to the preview harness. Until the props have been read, every
@@ -66,7 +78,8 @@ export function harnessBindings(bindings: Bindings, props?: PropInfo[]): Record<
     if (!isComplete(b)) continue;
     const prop = props?.find((p) => p.name === name);
     if (props && !prop) continue;
-    out[name] = b.mode === 'value' ? { value: b.value } : { topic: b.topic.trim(), fallback: prop ? emptyValue(prop) : undefined };
+    const fallback = prop ? emptyValue(prop) : undefined;
+    out[name] = b.mode === 'value' ? { value: b.value } : b.mode === 'topic' ? { topic: b.topic.trim(), fallback } : { sim: [b.type, b.device, b.field], fallback };
   }
   return out;
 }
@@ -134,10 +147,15 @@ function typeOf(p: PropInfo): string {
   return p.kind;
 }
 
-/** A variable name for a topic's value, from the topic's last path segment. */
-function variableFor(topic: string, prop: string, used: Set<string>): string {
-  const segment = topic.split('/').filter(Boolean).pop() ?? '';
-  let name = words(segment).map((w, i) => (i ? upperFirst(w) : w[0].toLowerCase() + w.slice(1))).join('');
+/** A variable name for a value, from `base`, such as a topic's last path segment. */
+function variableFor(base: string, prop: string, used: Set<string>): string {
+  // The first word starts in lower case, acronyms too: "PWM 0 speed" is pwm0Speed, "PWMMotorController" pwmMotorController.
+  const lower = (w: string) => {
+    const caps = /^[A-Z]*/.exec(w)![0].length;
+    const n = caps === w.length || /\d/.test(w[caps]) ? caps : Math.max(1, caps - 1);
+    return w.slice(0, n).toLowerCase() + w.slice(n);
+  };
+  let name = words(base).map((w, i) => (i ? upperFirst(w) : lower(w))).join('');
   if (!/^[A-Za-z]/.test(name)) name = words(prop).map((w, i) => (i ? upperFirst(w) : w)).join('') || 'value';
   if (RESERVED.has(name)) name += 'Value';
   let unique = name;
@@ -147,7 +165,7 @@ function variableFor(topic: string, prop: string, used: Set<string>): string {
 }
 
 function attribute(p: PropInfo, b: Binding, variable?: string): string {
-  if (b.mode === 'topic') return p.kind.endsWith('[]') ? `${p.name}={[...${variable}]}` : `${p.name}={${variable}}`;
+  if (b.mode !== 'value') return p.kind.endsWith('[]') ? `${p.name}={[...${variable}]}` : `${p.name}={${variable}}`;
   const v = b.value;
   if (typeof v === 'string') return /["&\\\n\r{}<>]/.test(v) ? `${p.name}={${quote(v)}}` : `${p.name}="${v}"`;
   if (v === true) return p.name;
@@ -167,6 +185,8 @@ export interface CodeOptions {
   bindings: Bindings;
   /** The module that exports `useNTValue`: a project file, or a package such as '@frc-web-components/react'. */
   hooksModule: string;
+  /** The package that exports `useWpilibWsValue`. */
+  simModule: string;
 }
 
 /** A component that renders the previewed one with its bindings, as TSX source. */
@@ -178,9 +198,14 @@ export function generateComponent(o: CodeOptions): string {
   const importClause = exported === 'default' ? imported : imported === exported ? `{ ${imported} }` : `{ ${exported} as ${imported} }`;
 
   const bound = o.props.flatMap((p) => (isComplete(o.bindings[p.name]) ? [{ p, b: o.bindings[p.name] }] : []));
-  const used = new Set([name, imported, 'useNTValue']);
+  const used = new Set([name, imported, 'useNTValue', 'useWpilibWsValue']);
   const variables = new Map<string, string>(); // `${topic} ${type}` -> variable
   const hooks: string[] = [];
+  const imports = new Map<string, Set<string>>(); // module -> names
+  const use = (module: string, hook: string) => {
+    if (!imports.has(module)) imports.set(module, new Set());
+    imports.get(module)!.add(hook);
+  };
   // Children go between the tags, as text or the topic's value.
   let children: string | undefined;
   const attrs = bound.flatMap(({ p, b }) => {
@@ -189,15 +214,22 @@ export function generateComponent(o: CodeOptions): string {
       children = /^[^{}<>&\n\r]+$/.test(text) && text.trim() === text ? text : `{${literal(text)}}`;
       return [];
     }
-    if (b.mode !== 'topic') return [attribute(p, b)];
-    const topic = b.topic.trim();
-    const key = `${topic} ${typeOf(p)}`;
+    if (b.mode === 'value') return [attribute(p, b)];
+    const key = b.mode === 'topic' ? `${b.topic.trim()} ${typeOf(p)}` : `${JSON.stringify([b.type, b.device, b.field])} ${typeOf(p)}`;
     let variable = variables.get(key);
-    if (!variable) {
-      variable = variableFor(topic, p.name, used);
-      variables.set(key, variable);
+    if (!variable && b.mode === 'topic') {
+      const topic = b.topic.trim();
+      variable = variableFor(topic.split('/').filter(Boolean).pop() ?? '', p.name, used);
       hooks.push(`  const [${variable} = ${literal(emptyValue(p))}] = useNTValue<${typeOf(p)}>(${quote(topic)});`);
+      use(o.hooksModule, 'useNTValue');
+    } else if (!variable && b.mode === 'sim') {
+      // A SimDevice's name says what it is better than its type does.
+      variable = variableFor(`${b.type === 'SimDevice' ? '' : b.type} ${b.device} ${b.field}`, p.name, used);
+      // The cast: the hook's type for a field may be unknown (a SimDevice's are), or wider than the prop's.
+      hooks.push(`  const [${variable} = ${literal(emptyValue(p))}] = useWpilibWsValue(${simHookArgs(b.type, b.device, b.field)}) as [${typeOf(p)} | undefined, unknown];`);
+      use(o.simModule, 'useWpilibWsValue');
     }
+    variables.set(key, variable!);
     if (p.name === 'children') {
       children = `{${variable}}`;
       return [];
@@ -217,10 +249,14 @@ export function generateComponent(o: CodeOptions): string {
   const lines: string[] = [];
   // Project files are imported by a relative path, packages by their name.
   const specifier = (module: string) => (module.startsWith('/') ? relativeImport(o.targetPath, module) : module);
-  if (hooks.length) lines.push(`import { useNTValue } from ${quote(specifier(o.hooksModule))};`);
+  for (const [module, names] of imports) lines.push(`import { ${[...names].join(', ')} } from ${quote(specifier(module))};`);
   const from = specifier(o.componentPath);
   lines.push(`import ${importClause} from ${quote(from)};`, '');
-  lines.push(`/** ${imported}${hooks.length ? ' showing values from NetworkTables' : ' with its props set'}. */`);
+  const sources = [
+    ...(bound.some(({ b }) => b.mode === 'topic') ? ['NetworkTables'] : []),
+    ...(bound.some(({ b }) => b.mode === 'sim') ? ['the robot simulator'] : []),
+  ];
+  lines.push(`/** ${imported}${sources.length ? ' showing values from ' + sources.join(' and ') : ' with its props set'}. */`);
   lines.push(`export default function ${name}() {`);
   if (hooks.length) lines.push(...hooks, '');
   lines.push(...jsx, '}', '');

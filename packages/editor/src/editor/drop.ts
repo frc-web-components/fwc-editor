@@ -1,9 +1,9 @@
-// Text dropped into the code editor, such as a topic from the topics tree.
+// Text dropped into the code editor, such as a topic or a simulated device's field from the topics tree.
 //
 // Monaco's own drop handling is turned off: its standalone build inserts dropped text
 // as an unparsed snippet, so "abc" lands as "abc$0". This inserts the text itself.
 import { monaco } from './monaco';
-import { TOPIC_MIME } from '../lib/drag';
+import { SIM_MIME, TOPIC_MIME, simHookArgs, simHookCall } from '../lib/drag';
 
 /** A topic's name, quoted unless it is dropped inside a string or a comment. */
 function topicText(model: monaco.editor.ITextModel, at: monaco.Position, topic: string): string {
@@ -24,10 +24,25 @@ function topicText(model: monaco.editor.ITextModel, at: monaco.Position, topic: 
   return inText ? topic : `'${topic.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 }
 
+/** A call that reads a simulated device's field, or only its arguments when dropped as in useWpilibWsValue(|). */
+function simText(model: monaco.editor.ITextModel, at: monaco.Position, data: string): string {
+  let ref: unknown;
+  try {
+    ref = JSON.parse(data);
+  } catch {
+    return '';
+  }
+  if (!Array.isArray(ref) || ref.length !== 3 || !ref.every((r) => typeof r === 'string')) return '';
+  const [type, device, field] = ref as [string, string, string];
+  const before = model.getLineContent(at.lineNumber).slice(0, at.column - 1);
+  return /useWpilibWsValue\s*\(\s*$/.test(before) ? simHookArgs(type, device, field) : simHookCall(type, device, field);
+}
+
 export function handleDrops(editor: monaco.editor.IStandaloneCodeEditor): monaco.IDisposable {
   const node = editor.getContainerDomNode();
   const caret = editor.createDecorationsCollection();
-  const hasText = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].some((t) => t === 'text/plain' || t === TOPIC_MIME);
+  const hasText = (e: DragEvent) =>
+    !!e.dataTransfer && [...e.dataTransfer.types].some((t) => t === 'text/plain' || t === TOPIC_MIME || t === SIM_MIME);
   const positionAt = (e: DragEvent) => {
     const target = editor.getTargetAtClientPoint(e.clientX, e.clientY);
     return target?.position ?? undefined;
@@ -52,7 +67,8 @@ export function handleDrops(editor: monaco.editor.IStandaloneCodeEditor): monaco
     const at = positionAt(e) ?? editor.getPosition();
     if (!at) return;
     const topic = e.dataTransfer!.getData(TOPIC_MIME);
-    const text = topic ? topicText(model, at, topic) : e.dataTransfer!.getData('text/plain');
+    const sim = e.dataTransfer!.getData(SIM_MIME);
+    const text = topic ? topicText(model, at, topic) : sim ? simText(model, at, sim) : e.dataTransfer!.getData('text/plain');
     if (!text) return;
     const range = monaco.Range.fromPositions(at);
     editor.pushUndoStop();

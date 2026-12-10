@@ -783,6 +783,24 @@ pre {
 .topic-row.is-topic {
   cursor: grab;
 }
+/* A source's header in the topics tree: NetworkTables or Simulation, with its status. */
+.topic-section {
+  font-weight: 600;
+  gap: 8px;
+  padding-left: 8px;
+}
+.topic-section .tree-name {
+  flex: none;
+}
+.topic-section .nt-status {
+  margin-left: auto;
+  font-weight: normal;
+  min-width: 0;
+}
+.topics-section-message {
+  margin: 2px 0 4px;
+  padding: 0 10px 0 28px;
+}
 /* The fields of a struct or array topic's value. */
 .topic-field .tree-name {
   opacity: 0.8;
@@ -859,10 +877,6 @@ pre {
 }
 .team-input.invalid {
   border-color: var(--error);
-}
-.robot-note {
-  margin: 0;
-  padding: 6px 10px 0;
 }
 
 /* component preview buttons and menu */

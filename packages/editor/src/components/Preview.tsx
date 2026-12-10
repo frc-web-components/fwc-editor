@@ -28,7 +28,6 @@ export function Preview() {
   const bindings = useStore(workspace.store, (s) => s.bindings);
   const props = useStore(workspace.store, (s) => s.componentProps);
   const propsError = useStore(workspace.store, (s) => s.componentPropsError);
-  const address = useStore(workspace.store, (s) => robotAddress(s.robot));
   const [active, components] = useActiveComponents();
   // One button for the active file's component, or a list to pick one from.
   const only = components.length === 1 ? components[0] : undefined;
@@ -43,9 +42,17 @@ export function Preview() {
         sendBindings();
         sendAddress();
       }
-      else if (e.data.type === 'topics') {
-        const { connected, address, topics } = e.data;
-        workspace.setNt({ connected: !!connected, address: String(address), topics: Array.isArray(topics) ? topics : [] });
+      else if (e.data.type === 'robot') {
+        const team = typeof e.data.team === 'number' ? e.data.team : null;
+        workspace.setRobot({ mode: e.data.mode === 'robot' ? 'robot' : 'simulation', team });
+      } else if (e.data.type === 'topics') {
+        const { nt, sim } = e.data;
+        workspace.setData(
+          nt ? { connected: !!nt.connected, address: String(nt.address), topics: Array.isArray(nt.topics) ? nt.topics : [] } : undefined,
+          sim
+            ? { connected: !!sim.connected, started: !!sim.started, address: String(sim.address), signals: Array.isArray(sim.signals) ? sim.signals : [] }
+            : undefined,
+        );
       }
     };
     window.addEventListener('message', onMessage);
@@ -58,11 +65,13 @@ export function Preview() {
   };
   useEffect(sendBindings, [bindings, props, propsError]);
 
-  // The app picks its robot itself, in its title bar.
+  // The robot picked in the Sources tab, for a previewed component or the app.
+  const robot = useStore(workspace.store, (s) => s.robot);
   const sendAddress = () => {
-    if (workspace.state.componentPreview) frame.current?.contentWindow?.postMessage({ __fwc: 1, type: 'connect', address: robotAddress(workspace.state.robot) }, '*');
+    const r = workspace.state.robot;
+    frame.current?.contentWindow?.postMessage({ __fwc: 1, type: 'connect', address: robotAddress(r), mode: r.mode, team: r.team }, '*');
   };
-  useEffect(sendAddress, [address]);
+  useEffect(sendAddress, [robot]);
 
   const popOut = () => {
     const url = URL.createObjectURL(new Blob([doc], { type: 'text/html' }));

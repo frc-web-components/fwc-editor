@@ -70,9 +70,13 @@ export interface WorkspaceState {
   ntAvailable: boolean;
   /** NetworkTables as the preview sees it. */
   nt?: { connected: boolean; address: string; topics: NtTopic[] };
-  /** The topic being dragged from the topics tree, so props it fits can show it. */
-  dragTopic?: NtTopic;
-  /** The robot a previewed component connects to, chosen in the Topics tab. */
+  /** Whether the project has the WPILib WebSocket store (useWpilibWsStore), which simulator bindings use. */
+  simAvailable: boolean;
+  /** The robot simulator's devices as the preview sees them, through its WebSocket (HALSim WS). */
+  sim?: SimState;
+  /** The topic or device field being dragged from the topics tree, so props it fits can show it. */
+  dragTopic?: DragItem;
+  /** The robot the preview connects to, chosen in the Sources tab or the app's own title bar. */
   robot: RobotTarget;
   /** The components of the packages looked at so far: their names, or why they couldn't be listed. Empty while looking. */
   packageComponents: Record<string, { names?: string[]; error?: string }>;
@@ -106,8 +110,56 @@ const sameTarget = (a?: PreviewTarget, b?: PreviewTarget) => a?.path === b?.path
  */
 export type NtTopic = [key: string, type: string, value: string, fields?: [path: string, value: string][], shape?: Shape];
 
+/**
+ * A field of a device the robot simulator reports over its WebSocket: the device's type
+ * ("PWM"), the device ("0", "ADXRS450[0]", or "" for DriverStation), the field ("<speed"),
+ * a type for its value named as NT4 names them ("double", "boolean[]"; "object" for others),
+ * and, as for topics, a short text of the value, its fields and its shape.
+ */
+export type SimSignal = [
+  type: string,
+  device: string,
+  field: string,
+  valueType: string,
+  value: string,
+  fields?: [path: string, value: string][],
+  shape?: Shape,
+];
+
+/** The simulator's WebSocket as the preview sees it. `started` is whether the page asked to connect. */
+export interface SimState {
+  connected: boolean;
+  started: boolean;
+  address: string;
+  signals: SimSignal[];
+}
+
+/** Where a prop's value can come from: a NetworkTables topic, or a field of a simulated device. */
+export type DataRef = { source: 'nt'; topic: string } | { source: 'sim'; type: string; device: string; field: string };
+
+/** Something dragged from the topics tree: where it comes from, a name for messages, and what its value is. */
+export interface DragItem {
+  ref: DataRef;
+  name: string;
+  type: string;
+  shape?: Shape;
+}
+
+/** How a simulated device's field is named in messages: "PWM 0 › <speed". */
+export const simName = (type: string, device: string, field: string) => `${type}${device ? ' ' + device : ''} › ${field}`;
+
+export const ntItem = (t: NtTopic): DragItem => ({ ref: { source: 'nt', topic: t[0] }, name: t[0], type: t[1], shape: t[4] });
+export const simItem = (s: SimSignal): DragItem => ({
+  ref: { source: 'sim', type: s[0], device: s[1], field: s[2] },
+  name: simName(s[0], s[1], s[2]),
+  type: s[3],
+  shape: s[6],
+});
+
 /** The package with the NetworkTables store (useNt4Store) and hooks (useNTValue), as in the template. */
 export const NT_PACKAGE = '@frc-web-components/react';
+/** The package with the WPILib WebSocket client, which NT_PACKAGE's useWpilibWsStore uses. */
+const SIM_CLIENT_PACKAGE = '@frc-web-components/wpilib-ws';
 /** Project files with the same store and hooks, in projects made before the package, without their extension. */
 const NT_STORE = '/src/store/useNt4Store';
 const NT_HOOKS = '/src/store/useNetworktables';
@@ -161,6 +213,7 @@ class Workspace {
     installed: {},
     bindings: {},
     ntAvailable: false,
+    simAvailable: false,
     robot: prefs.get<RobotTarget>('robot', { mode: 'simulation', team: null }),
     packageComponents: {},
   });
@@ -268,6 +321,7 @@ class Workspace {
       componentPropsError: undefined,
       bindings: {},
       nt: undefined,
+      sim: undefined,
     });
     await this.install();
   }
@@ -380,7 +434,7 @@ class Workspace {
     }
     const previewed = this.state.componentPreview;
     if (previewed && !isPackagePath(previewed.path) && !this.files.has(previewed.path)) {
-      this.set({ componentPreview: undefined, componentProps: undefined, componentPropsError: undefined, bindings: {}, nt: undefined });
+      this.set({ componentPreview: undefined, componentProps: undefined, componentPropsError: undefined, bindings: {}, nt: undefined, sim: undefined });
     }
     const component = this.state.componentPreview;
     let found: FoundComponent | undefined;
@@ -401,11 +455,13 @@ class Workspace {
       }
     }
     const store = this.ntModules()?.store;
+    const simStore = this.simStore();
     const ntAvailable = !!store;
-    if (ntAvailable !== this.state.ntAvailable) this.set({ ntAvailable });
+    const simAvailable = !!simStore;
+    if (ntAvailable !== this.state.ntAvailable || simAvailable !== this.state.simAvailable) this.set({ ntAvailable, simAvailable });
     const appEntryPath = findEntry(this.files);
-    // The app is built from a wrapper that also reports its topics to the editor.
-    const entry = component ? HARNESS_PATH : appEntryPath && store ? APP_PATH : appEntryPath;
+    // The app is built from a wrapper that also reports its topics and simulated devices to the editor.
+    const entry = component ? HARNESS_PATH : appEntryPath && (store || simStore) ? APP_PATH : appEntryPath;
     if (!entry) {
       this.set({ buildErrors: [{ text: 'No entry point. Add <script type="module" src="/src/main.tsx"> to index.html or create src/main.tsx.' }] });
       return;
@@ -428,12 +484,13 @@ class Workspace {
           label: `${componentLabel(component.path, component.name)} in ${component.path}`,
           wrapperPath: this.projectFile(PREVIEW_WRAPPER),
           store,
+          simStore,
           bindings: this.previewBindings(),
           address: robotAddress(this.state.robot),
         });
         await this.bundler.write([[HARNESS_PATH, source]]);
       } else if (entry === APP_PATH) {
-        await this.bundler.write([[APP_PATH, appEntry(appEntryPath!, store!)]]);
+        await this.bundler.write([[APP_PATH, appEntry(appEntryPath!, { store, sim: simStore, settings: this.packageExport('useConnectionSettings') })]]);
       }
       const r = await this.bundler.build(entry, 'development');
       // Messages about the copy are about the file: the copy only adds a line at the end.
@@ -477,6 +534,18 @@ class Workspace {
       return { store: { from: NT_PACKAGE, name: 'useNt4Store' }, hooks: NT_PACKAGE };
     }
     return undefined;
+  }
+
+  /** Where the WPILib WebSocket store comes from, if the project has it: the package, from the version that added it. */
+  private simStore(): StoreImport | undefined {
+    if (!this.nodeModules.has(`/node_modules/${SIM_CLIENT_PACKAGE}/package.json`)) return undefined;
+    return this.packageExport('useWpilibWsStore');
+  }
+
+  /** An export of the installed NT_PACKAGE, if its version has it. */
+  private packageExport(name: string): StoreImport | undefined {
+    const index = this.nodeModules.get(`/node_modules/${NT_PACKAGE}/dist/index.js`);
+    return index && new RegExp(`\\b${name}\\b`).test(decoder.decode(index)) ? { from: NT_PACKAGE, name } : undefined;
   }
 
   // Without a name for a default export, which is how the first version saved them.
@@ -562,6 +631,7 @@ class Workspace {
       componentPropsError: undefined,
       bindings: target ? prefs.get<Bindings>(this.bindingsKey(target), {}) : {},
       nt: undefined,
+      sim: undefined,
     });
     await this.rebuild();
   }
@@ -606,18 +676,20 @@ class Workspace {
     return harnessBindings(this.state.bindings, componentProps?.props);
   }
 
-  setNt(nt: WorkspaceState['nt']) {
-    this.set({ nt });
+  /** What the preview reports: its NetworkTables topics and its simulated devices. */
+  setData(nt: WorkspaceState['nt'], sim: SimState | undefined) {
+    this.set({ nt, sim });
   }
 
-  /** Changes the robot a previewed component connects to, without a rebuild. */
+  /** Changes the robot the preview connects to, without a rebuild. */
   setRobot(robot: RobotTarget) {
     if (robot.mode === 'robot' && robot.team === null) return;
+    if (robot.mode === this.state.robot.mode && robot.team === this.state.robot.team) return;
     this.set({ robot });
     prefs.set('robot', robot);
   }
 
-  setDragTopic(dragTopic: NtTopic | undefined) {
+  setDragTopic(dragTopic: DragItem | undefined) {
     if (dragTopic !== this.state.dragTopic) this.set({ dragTopic });
   }
 
@@ -640,6 +712,7 @@ class Workspace {
       props: componentProps.props,
       bindings,
       hooksModule: this.ntModules()?.hooks ?? NT_PACKAGE,
+      simModule: NT_PACKAGE,
     });
   }
 

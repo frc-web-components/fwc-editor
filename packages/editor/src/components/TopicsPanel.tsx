@@ -1,43 +1,73 @@
-import { useEffect, useMemo, useState, type DragEvent } from 'react';
+import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from 'react';
 import { useStore } from '../lib/store';
 import { prefs } from '../lib/storage';
-import { TOPIC_MIME } from '../lib/drag';
-import { NT_PACKAGE, workspace, type NtTopic, type RobotTarget, type WorkspaceState } from '../workspace';
+import { SIM_MIME, TOPIC_MIME, simHookCall } from '../lib/drag';
+import {
+  NT_PACKAGE,
+  ntItem,
+  simItem,
+  workspace,
+  type DragItem,
+  type RobotTarget,
+  type SimState,
+  type WorkspaceState,
+} from '../workspace';
 import { componentLabel } from '../preview/components';
+
+/** A topic, or a field of a simulated device: what the tree shows of it, and what dragging it carries. */
+interface Leaf {
+  item: DragItem;
+  /** Its value's type, for the type filter. */
+  type: string;
+  /** A short text of its value; empty for a struct, whose fields show below it. */
+  value: string;
+  /** A struct or array value's fields, as paths below it with short texts of their values. */
+  fields?: [path: string, value: string][];
+  /** What the name filter matches. */
+  name: string;
+  /** Its tooltip. */
+  title: string;
+  /** The drag data: its own type, and text for anywhere else. */
+  drag: [mime: string, data: string, text: string];
+}
+
+interface Entry {
+  /** Where it is in the tree, like folders. */
+  parts: string[];
+  leaf: Leaf;
+}
 
 interface TopicNode {
   name: string;
-  /** The topic name up to and including this node, which is also the topic's name when it is one. */
-  path: string;
-  topic?: NtTopic;
+  /** Names it in the set of open folders. */
+  key: string;
+  leaf?: Leaf;
   children: Map<string, TopicNode>;
-  /** How many topics are at or below this node. */
+  /** How many topics or fields are at or below this node. */
   count: number;
 }
 
-/** Groups topics by the parts of their names between slashes, like folders. */
-function buildTree(topics: NtTopic[]): TopicNode {
-  const root: TopicNode = { name: '', path: '', children: new Map(), count: 0 };
-  for (const t of topics) {
-    const lead = t[0].startsWith('/') ? '/' : '';
-    const parts = t[0].split('/').filter(Boolean);
+/** Groups entries by their parts, like folders. `keyOf` names a folder from the parts down to it. */
+function buildTree(entries: Entry[], keyOf: (parts: string[]) => string): TopicNode {
+  const root: TopicNode = { name: '', key: '', children: new Map(), count: 0 };
+  for (const { parts, leaf } of entries) {
     let node = root;
     node.count++;
     parts.forEach((part, i) => {
       let child = node.children.get(part);
       if (!child) {
-        child = { name: part, path: lead + parts.slice(0, i + 1).join('/'), children: new Map(), count: 0 };
+        child = { name: part, key: keyOf(parts.slice(0, i + 1)), children: new Map(), count: 0 };
         node.children.set(part, child);
       }
       child.count++;
       node = child;
     });
-    if (node !== root) node.topic = t;
+    if (node !== root) node.leaf = leaf;
   }
   return root;
 }
 
-/** A field of a struct or array topic's value, with the fields below it. */
+/** A field of a struct or array value, with the fields below it. */
 interface FieldNode {
   name: string;
   /** The path below the topic, such as "0/angle". */
@@ -47,7 +77,7 @@ interface FieldNode {
   children: Map<string, FieldNode>;
 }
 
-/** The fields of a topic's value as a tree, in the order of the struct's fields. */
+/** The fields of a value as a tree, in the order of the struct's fields. */
 function buildFieldTree(fields: [string, string][]): FieldNode {
   const root: FieldNode = { name: '', path: '', children: new Map() };
   for (const [path, value] of fields) {
@@ -74,65 +104,122 @@ const sorted = (n: TopicNode) =>
 const fieldMatches = (node: FieldNode, query: string): boolean =>
   node.value !== undefined ? node.value.toLowerCase().includes(query) : [...node.children.values()].some((c) => fieldMatches(c, query));
 
-/** Whether a topic's value, or the value of one of its fields, contains `query`. */
-const valueMatches = (t: NtTopic, query: string) =>
-  t[2].toLowerCase().includes(query) || !!t[3]?.some(([, v]) => v.toLowerCase().includes(query));
+/** Whether a value, or the value of one of its fields, contains `query`. */
+const valueMatches = (leaf: Leaf, query: string) =>
+  leaf.value.toLowerCase().includes(query) || !!leaf.fields?.some(([, v]) => v.toLowerCase().includes(query));
 
 const EXPANDED_KEY = 'topicsExpanded';
+const COLLAPSED_SOURCES_KEY = 'topicsCollapsedSources';
 
-/** NetworkTables topics as a tree. Topics can be dragged onto the previewed component's props, or into code. */
+/** What the directions in a device field's name mean, as WPILib's WebSocket protocol uses them. */
+const DIRECTIONS = '< the robot program sets it · > the page sets it · <> both';
+
+function ntEntries(nt: WorkspaceState['nt'], component: boolean): Entry[] {
+  return (nt?.topics ?? []).map((t) => ({
+    parts: t[0].split('/').filter(Boolean),
+    leaf: {
+      item: ntItem(t),
+      type: t[1],
+      value: t[2],
+      fields: t[3]?.length ? t[3] : undefined,
+      name: t[0],
+      title: `${t[0]}\n${t[1]}${t[2] ? ' = ' + t[2] : ''}${component ? '\nDrag onto a prop, or into code' : '\nDrag into code'}`,
+      drag: [TOPIC_MIME, t[0], t[0]],
+    },
+  }));
+}
+
+function simEntries(sim: SimState | undefined, component: boolean): Entry[] {
+  return (sim?.signals ?? []).map((s) => {
+    const [type, device, field, valueType, value, fields] = s;
+    // DriverStation and RoboRIO have no device, so their fields are right below their type.
+    const parts = device ? [type, device, field] : [type, field];
+    return {
+      parts,
+      leaf: {
+        item: simItem(s),
+        type: valueType,
+        value,
+        fields: fields?.length ? fields : undefined,
+        name: parts.join('/'),
+        title:
+          `${simHookCall(type, device, field)}\n${valueType}${value ? ' = ' + value : ''}\n${DIRECTIONS}` +
+          (component ? '\nDrag onto a prop, or into code' : '\nDrag into code'),
+        drag: [SIM_MIME, JSON.stringify([type, device, field]), simHookCall(type, device, field)],
+      },
+    };
+  });
+}
+
+/** NetworkTables topics and the simulator's devices as trees. Either can be dragged onto the previewed component's props, or into code. */
 export function TopicsPanel() {
   const nt = useStore(workspace.store, (s) => s.nt);
   const ntAvailable = useStore(workspace.store, (s) => s.ntAvailable);
+  const sim = useStore(workspace.store, (s) => s.sim);
+  const simAvailable = useStore(workspace.store, (s) => s.simAvailable);
+  const robot = useStore(workspace.store, (s) => s.robot);
   const component = useStore(workspace.store, (s) => s.componentPreview);
   const [nameFilter, setNameFilter] = useState('');
   const [valueFilter, setValueFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [expanded, setExpanded] = useState(() => new Set(prefs.get<string[]>(EXPANDED_KEY, [])));
+  const [collapsed, setCollapsed] = useState(() => new Set(prefs.get<string[]>(COLLAPSED_SOURCES_KEY, [])));
 
   const nameQuery = nameFilter.trim().toLowerCase();
   const valueQuery = valueFilter.trim().toLowerCase();
   const filtering = !!(nameQuery || valueQuery || typeFilter);
-  // The types published now, for the type filter. A chosen type stays listed after its topics are gone.
+
+  const allNt = useMemo(() => (ntAvailable ? ntEntries(nt, !!component) : []), [nt, ntAvailable, component]);
+  const allSim = useMemo(() => (simAvailable ? simEntries(sim, !!component) : []), [sim, simAvailable, component]);
+  // The types there are now, for the type filter. A chosen type stays listed after its topics are gone.
   const types = useMemo(() => {
-    const set = new Set((nt?.topics ?? []).map((t) => t[1]));
+    const set = new Set([...allNt, ...allSim].map((e) => e.leaf.type));
     if (typeFilter) set.add(typeFilter);
     return [...set].sort(collator.compare);
-  }, [nt, typeFilter]);
-  const topics = useMemo(() => {
-    const all = nt?.topics ?? [];
-    if (!filtering) return all;
-    return all.filter(
-      (t) =>
-        (!nameQuery || t[0].toLowerCase().includes(nameQuery)) &&
-        (!typeFilter || t[1] === typeFilter) &&
-        (!valueQuery || valueMatches(t, valueQuery)),
-    );
-  }, [nt, filtering, nameQuery, valueQuery, typeFilter]);
-  const tree = useMemo(() => buildTree(topics), [topics]);
+  }, [allNt, allSim, typeFilter]);
+  const filter = (entries: Entry[]) =>
+    filtering
+      ? entries.filter(
+          ({ leaf }) =>
+            (!nameQuery || leaf.name.toLowerCase().includes(nameQuery)) &&
+            (!typeFilter || leaf.type === typeFilter) &&
+            (!valueQuery || valueMatches(leaf, valueQuery)),
+        )
+      : entries;
+  const shownNt = useMemo(() => filter(allNt), [allNt, filtering, nameQuery, valueQuery, typeFilter]);
+  const shownSim = useMemo(() => filter(allSim), [allSim, filtering, nameQuery, valueQuery, typeFilter]);
+  const ntTree = useMemo(() => buildTree(shownNt, (parts) => '/' + parts.join('/')), [shownNt]);
+  const simTree = useMemo(() => buildTree(shownSim, (parts) => 'sim:' + JSON.stringify(parts)), [shownSim]);
 
-  const toggle = (path: string) => {
+  const toggle = (key: string) => {
     const next = new Set(expanded);
-    if (!next.delete(path)) next.add(path);
+    if (!next.delete(key)) next.add(key);
     setExpanded(next);
     prefs.set(EXPANDED_KEY, [...next]);
   };
-
-  const onDragStart = (e: DragEvent, topic: NtTopic) => {
-    e.dataTransfer.setData(TOPIC_MIME, topic[0]);
-    e.dataTransfer.setData('text/plain', topic[0]);
-    e.dataTransfer.effectAllowed = 'copy';
-    workspace.setDragTopic(topic);
+  const toggleSource = (source: string) => {
+    const next = new Set(collapsed);
+    if (!next.delete(source)) next.add(source);
+    setCollapsed(next);
+    prefs.set(COLLAPSED_SOURCES_KEY, [...next]);
   };
 
-  // The fields of a struct or array topic, below it. While filtering by value, only the
+  const onDragStart = (e: DragEvent, leaf: Leaf) => {
+    const [mime, data, text] = leaf.drag;
+    e.dataTransfer.setData(mime, data);
+    e.dataTransfer.setData('text/plain', text);
+    e.dataTransfer.effectAllowed = 'copy';
+    workspace.setDragTopic(leaf.item);
+  };
+
+  // The fields of a struct or array value, below it. While filtering by value, only the
   // fields with a matching value show, with the fields that hold them open.
-  const renderFields = (topic: NtTopic, node: FieldNode, depth: number): React.ReactNode =>
+  const renderFields = (owner: TopicNode, leaf: Leaf, node: FieldNode, depth: number): ReactNode =>
     [...node.children.values()].map((f) => {
-      const key = `${topic[0]}#${f.path}`;
+      const key = `${owner.key}#${f.path}`;
       const isDir = f.children.size > 0;
       const matched = !!valueQuery && fieldMatches(f, valueQuery);
-      if (valueQuery && !matched && !topic[2].toLowerCase().includes(valueQuery)) return null;
+      if (valueQuery && !matched && !leaf.value.toLowerCase().includes(valueQuery)) return null;
       const open = isDir && (matched || expanded.has(key));
       const isArray = isDir && [...f.children.keys()].every((k) => /^\d+$/.test(k));
       return (
@@ -140,67 +227,81 @@ export function TopicsPanel() {
           <div
             className="tree-row topic-row topic-field"
             style={{ paddingLeft: 8 + depth * 12 }}
-            title={`${topic[0]} › ${f.path.split('/').join(' › ')}${f.value ? ' = ' + f.value : ''}`}
+            title={`${leaf.item.name} › ${f.path.split('/').join(' › ')}${f.value ? ' = ' + f.value : ''}`}
             onClick={() => isDir && toggle(key)}
           >
             <span className="tree-icon">{isDir ? (open ? '▾' : '▸') : ''}</span>
             <span className="tree-name">{f.name}</span>
             {isDir ? <span className="topic-count">{isArray ? `[${f.children.size}]` : ''}</span> : <span className="topic-value">{f.value}</span>}
           </div>
-          {open && renderFields(topic, f, depth + 1)}
+          {open && renderFields(owner, leaf, f, depth + 1)}
         </div>
       );
     });
 
-  const render = (node: TopicNode, depth: number): React.ReactNode =>
+  const render = (node: TopicNode, depth: number): ReactNode =>
     sorted(node).map((n) => {
-      const t = n.topic;
-      // A struct or array topic opens to show its fields.
-      const fields = t?.[3]?.length ? t[3] : undefined;
+      const leaf = n.leaf;
+      // A struct or array opens to show its fields.
+      const fields = leaf?.fields;
       const isDir = n.children.size > 0 || !!fields;
-      // While filtering, every folder with a match is open, and so is a topic whose fields matched the value filter.
-      const fieldMatched = !!valueQuery && !!fields && !t![2].toLowerCase().includes(valueQuery);
-      const open = isDir && ((filtering && n.children.size > 0) || fieldMatched || expanded.has(n.path));
+      // While filtering, every folder with a match is open, and so is a leaf whose fields matched the value filter.
+      const fieldMatched = !!valueQuery && !!fields && !leaf!.value.toLowerCase().includes(valueQuery);
+      const open = isDir && ((filtering && n.children.size > 0) || fieldMatched || expanded.has(n.key));
       return (
-        <div key={n.path}>
+        <div key={n.key}>
           <div
-            className={'tree-row topic-row' + (t ? ' is-topic' : '')}
+            className={'tree-row topic-row' + (leaf ? ' is-topic' : '')}
             style={{ paddingLeft: 8 + depth * 12 }}
-            title={t ? `${t[0]}\n${t[1]}${t[2] ? ' = ' + t[2] : ''}${component ? '\nDrag onto a prop, or into code' : '\nDrag into code'}` : n.path}
-            draggable={!!t}
-            onDragStart={t && ((e) => onDragStart(e, t))}
+            title={leaf ? leaf.title : n.name}
+            draggable={!!leaf}
+            onDragStart={leaf && ((e) => onDragStart(e, leaf))}
             onDragEnd={() => workspace.setDragTopic(undefined)}
-            onClick={() => isDir && toggle(n.path)}
+            onClick={() => isDir && toggle(n.key)}
           >
             <span className="tree-icon">{isDir ? (open ? '▾' : '▸') : ''}</span>
             <span className="tree-name">{n.name}</span>
-            {t ? (
-              <span className={'topic-value' + (t[2] ? '' : ' type')}>{t[2] || t[1]}</span>
+            {leaf ? (
+              <span className={'topic-value' + (leaf.value ? '' : ' type')}>{leaf.value || leaf.type}</span>
             ) : (
               <span className="topic-count">{n.count}</span>
             )}
           </div>
-          {open && fields && renderFields(t!, buildFieldTree(fields), depth + 1)}
+          {open && fields && renderFields(n, leaf!, buildFieldTree(fields), depth + 1)}
           {open && render(n, depth + 1)}
         </div>
       );
     });
 
+  const section = (source: string, title: string, status: ReactNode, tree: TopicNode, message: string | undefined) => {
+    const open = !collapsed.has(source);
+    return (
+      <div className="topics-section">
+        <div className="tree-row topic-section" onClick={() => toggleSource(source)} aria-expanded={open}>
+          <span className="tree-icon">{open ? '▾' : '▸'}</span>
+          <span className="tree-name">{title}</span>
+          {status}
+        </div>
+        {open && message && <p className="props-message muted topics-section-message">{message}</p>}
+        {open && render(tree, 1)}
+      </div>
+    );
+  };
+
+  const any = allNt.length > 0 || allSim.length > 0;
   return (
     <div className="topics-panel">
       <div className="panel-toolbar">
-        <span className="panel-title">Topics</span>
-        <NtStatus available={ntAvailable} nt={nt} />
+        <span className="panel-title">Sources</span>
       </div>
-      {ntAvailable &&
-        (component ? <RobotPicker /> : <p className="muted small robot-note">The app picks its robot in its own title bar.</p>)}
+      {(ntAvailable || simAvailable) && <RobotPicker />}
       <div className="topics-filter">
         <input
           type="search"
           value={nameFilter}
           onChange={(e) => setNameFilter(e.target.value)}
           placeholder="Filter by name"
-          aria-label="Filter topics by name"
+          aria-label="Filter topics and devices by name"
         />
         <div className="topics-filter-row">
           <input
@@ -208,10 +309,10 @@ export function TopicsPanel() {
             value={valueFilter}
             onChange={(e) => setValueFilter(e.target.value)}
             placeholder="Filter by value"
-            aria-label="Filter topics by value"
-            title="Matches a topic's value, or the value of one of its fields"
+            aria-label="Filter topics and devices by value"
+            title="Matches a value, or the value of one of its fields"
           />
-          <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="Filter topics by type">
+          <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="Filter topics and devices by type">
             <option value="">Any type</option>
             {types.map((type) => (
               <option key={type} value={type}>
@@ -222,28 +323,48 @@ export function TopicsPanel() {
         </div>
       </div>
       <div className="tree-scroll">
-        <TopicsMessage ntAvailable={ntAvailable} nt={nt} shown={topics.length} filtered={filtering} />
-        {render(tree, 0)}
+        {!ntAvailable && !simAvailable && (
+          <p className="props-message muted">
+            This project has no NetworkTables store. Install {NT_PACKAGE}, as in the FRC dashboard template: topics are read with its useNt4Store, and
+            the simulator's devices with its useWpilibWsStore.
+          </p>
+        )}
+        {ntAvailable &&
+          section('nt', 'NetworkTables', <NtStatus available nt={nt} />, ntTree, ntMessage(nt, shownNt.length, filtering))}
+        {simAvailable &&
+          section('sim', 'Simulation', <SimStatus sim={sim} />, simTree, simMessage(sim, shownSim.length, filtering, !!component, robot))}
       </div>
-      {ntAvailable && !!nt?.topics.length && (
+      {any && (
         <p className="topics-hint muted small">
           {component
-            ? `Drag a topic onto a prop of ${componentLabel(component.path, component.name)}, or into code.`
-            : 'Drag a topic into code. To drag topics onto props, preview a component: press ▶ in the file tree or above a component.'}
+            ? `Drag a topic or device field onto a prop of ${componentLabel(component.path, component.name)}, or into code.`
+            : 'Drag a topic or device field into code. To drag onto props, preview a component: press ▶ in the file tree or above a component.'}
         </p>
       )}
     </div>
   );
 }
 
-function TopicsMessage({ ntAvailable, nt, shown, filtered }: { ntAvailable: boolean; nt: WorkspaceState['nt']; shown: number; filtered: boolean }) {
-  let text: string | undefined;
-  if (!ntAvailable) text = `This project has no NetworkTables store. Install ${NT_PACKAGE}, as in the FRC dashboard template: topics are read with its useNt4Store.`;
-  else if (!nt) text = 'Waiting for the preview…';
-  else if (!nt.connected && !nt.topics.length) text = 'Start the robot simulator, or connect to a robot.';
-  else if (!nt.topics.length) text = 'Nothing is published yet.';
-  else if (!shown && filtered) text = 'No topic matches the filter.';
-  return text ? <p className="props-message muted">{text}</p> : null;
+function ntMessage(nt: WorkspaceState['nt'], shown: number, filtered: boolean): string | undefined {
+  if (!nt) return 'Waiting for the preview…';
+  if (!nt.connected && !nt.topics.length) return 'Start the robot simulator, or connect to a robot.';
+  if (!nt.topics.length) return 'Nothing is published yet.';
+  if (!shown && filtered) return 'No topic matches the filter.';
+  return undefined;
+}
+
+function simMessage(sim: SimState | undefined, shown: number, filtered: boolean, component: boolean, robot: RobotTarget): string | undefined {
+  if (!sim) return 'Waiting for the preview…';
+  if (!sim.started && !sim.signals.length) {
+    if (!component) {
+      return "The app doesn't connect to the simulator's WebSocket. Apps connect with useWpilibWsStore's connect, as in the Simulator Dashboard template. A previewed component connects from here.";
+    }
+    return robot.mode === 'robot' ? "Only the simulator has these devices: pick Simulation to see them." : 'Connecting…';
+  }
+  if (!sim.connected && !sim.signals.length) return "Start the robot simulator with WPILib's WebSocket server (halsim_ws_server).";
+  if (!sim.signals.length) return 'No devices yet.';
+  if (!shown && filtered) return 'No device field matches the filter.';
+  return undefined;
 }
 
 export function NtStatus({ available, nt }: { available: boolean; nt: WorkspaceState['nt'] }) {
@@ -260,8 +381,27 @@ export function NtStatus({ available, nt }: { available: boolean; nt: WorkspaceS
       ● {showAddress(nt.address)} · {nt.topics.length} topics
     </span>
   ) : (
-    <span className="nt-status warn" title="Start the robot simulator, or pick a robot in the Topics tab">
+    <span className="nt-status warn" title="Start the robot simulator, or pick a robot in the Sources tab">
       ○ Not connected to {nt.address ? showAddress(nt.address) : 'a robot'}
+    </span>
+  );
+}
+
+/** The simulator's WebSocket: connected, trying to, or not asked to. */
+function SimStatus({ sim }: { sim: SimState | undefined }) {
+  if (!sim) return <span className="nt-status">Connecting…</span>;
+  if (sim.connected) {
+    const devices = new Set(sim.signals.map(([type, device]) => `${type}\u0000${device}`)).size;
+    return (
+      <span className="nt-status ok" title={`Connected to the simulator at ${sim.address}, ${devices} devices`}>
+        ● {sim.address} · {devices} devices
+      </span>
+    );
+  }
+  if (!sim.started) return <span className="nt-status">Not connected</span>;
+  return (
+    <span className="nt-status warn" title="Start the robot simulator with its WebSocket server">
+      ○ Not connected to {sim.address || 'the simulator'}
     </span>
   );
 }
@@ -276,7 +416,7 @@ function parseTeam(text: string): number | null {
   return n > 0 ? n : null;
 }
 
-/** Picks the robot a previewed component connects to: the simulator, or a team's robot. */
+/** Picks the robot the preview connects to: the simulator, or a team's robot. The app's own title bar follows it. */
 function RobotPicker() {
   const robot = useStore(workspace.store, (s) => s.robot);
   // The team number is applied on Enter or blur, so the client doesn't connect to each partial number.
