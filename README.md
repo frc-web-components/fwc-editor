@@ -98,7 +98,7 @@ The template's `src/dashboard/NumberCard.tsx` is an example to try it on.
 
 ## NetworkTables topics
 
-The **Topics** tab in the sidebar shows the topics the preview sees as a tree, grouped by the parts of their names, with each topic's current value (or its type, for values without a short form). Struct and array topics open, like folders, to show their fields and items with their values, such as `0 › angle › value` of a `SwerveModuleVelocity[]` (the first 100 for big values). It works for the whole app and for a previewed component, in projects that use `@frc-web-components/react` as the template does. Type in the filter box to find a topic.
+The **Topics** tab in the sidebar shows the topics the preview sees as a tree, grouped by the parts of their names, with each topic's current value (or its type, for values without a short form). Struct and array topics open, like folders, to show their fields and items with their values, such as `0 › angle › value` of a `SwerveModuleVelocity[]` (the first 100 for big values). It works for the whole app and for a previewed component, in projects that use `@frc-web-components/react` as the template does. To find a topic, filter by name, by value (a struct or array topic matches on its fields' values, and opens to show the fields that match) or by type; the filters combine.
 
 While a component is previewed, the tab also picks the robot it connects to: **Simulation** (`localhost`) or **Robot**, by team number. The choice is remembered and changing it doesn't rebuild. The whole app picks its robot in its own title bar.
 

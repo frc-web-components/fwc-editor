@@ -758,14 +758,27 @@ pre {
   height: 100%;
 }
 .topics-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   padding: 6px 8px 2px;
 }
-.topics-filter input {
+.topics-filter input,
+.topics-filter select {
   width: 100%;
+  min-width: 0;
   background: var(--bg-3);
   border: 1px solid var(--border);
   border-radius: 3px;
   padding: 3px 6px;
+}
+.topics-filter-row {
+  display: flex;
+  gap: 4px;
+}
+.topics-filter-row select {
+  width: auto;
+  max-width: 45%;
 }
 .topic-row.is-topic {
   cursor: grab;

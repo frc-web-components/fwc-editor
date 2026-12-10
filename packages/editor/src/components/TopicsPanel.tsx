@@ -70,6 +70,14 @@ const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'bas
 const sorted = (n: TopicNode) =>
   [...n.children.values()].sort((a, b) => Number(b.children.size > 0) - Number(a.children.size > 0) || collator.compare(a.name, b.name));
 
+/** Whether a field, or a field below it, has a value containing `query`. */
+const fieldMatches = (node: FieldNode, query: string): boolean =>
+  node.value !== undefined ? node.value.toLowerCase().includes(query) : [...node.children.values()].some((c) => fieldMatches(c, query));
+
+/** Whether a topic's value, or the value of one of its fields, contains `query`. */
+const valueMatches = (t: NtTopic, query: string) =>
+  t[2].toLowerCase().includes(query) || !!t[3]?.some(([, v]) => v.toLowerCase().includes(query));
+
 const EXPANDED_KEY = 'topicsExpanded';
 
 /** NetworkTables topics as a tree. Topics can be dragged onto the previewed component's props, or into code. */
@@ -77,14 +85,30 @@ export function TopicsPanel() {
   const nt = useStore(workspace.store, (s) => s.nt);
   const ntAvailable = useStore(workspace.store, (s) => s.ntAvailable);
   const component = useStore(workspace.store, (s) => s.componentPreview);
-  const [filter, setFilter] = useState('');
+  const [nameFilter, setNameFilter] = useState('');
+  const [valueFilter, setValueFilter] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
   const [expanded, setExpanded] = useState(() => new Set(prefs.get<string[]>(EXPANDED_KEY, [])));
 
-  const query = filter.trim().toLowerCase();
+  const nameQuery = nameFilter.trim().toLowerCase();
+  const valueQuery = valueFilter.trim().toLowerCase();
+  const filtering = !!(nameQuery || valueQuery || typeFilter);
+  // The types published now, for the type filter. A chosen type stays listed after its topics are gone.
+  const types = useMemo(() => {
+    const set = new Set((nt?.topics ?? []).map((t) => t[1]));
+    if (typeFilter) set.add(typeFilter);
+    return [...set].sort(collator.compare);
+  }, [nt, typeFilter]);
   const topics = useMemo(() => {
     const all = nt?.topics ?? [];
-    return query ? all.filter(([key]) => key.toLowerCase().includes(query)) : all;
-  }, [nt, query]);
+    if (!filtering) return all;
+    return all.filter(
+      (t) =>
+        (!nameQuery || t[0].toLowerCase().includes(nameQuery)) &&
+        (!typeFilter || t[1] === typeFilter) &&
+        (!valueQuery || valueMatches(t, valueQuery)),
+    );
+  }, [nt, filtering, nameQuery, valueQuery, typeFilter]);
   const tree = useMemo(() => buildTree(topics), [topics]);
 
   const toggle = (path: string) => {
@@ -101,12 +125,15 @@ export function TopicsPanel() {
     workspace.setDragTopic(topic);
   };
 
-  // The fields of a struct or array topic, below it.
+  // The fields of a struct or array topic, below it. While filtering by value, only the
+  // fields with a matching value show, with the fields that hold them open.
   const renderFields = (topic: NtTopic, node: FieldNode, depth: number): React.ReactNode =>
     [...node.children.values()].map((f) => {
       const key = `${topic[0]}#${f.path}`;
       const isDir = f.children.size > 0;
-      const open = isDir && expanded.has(key);
+      const matched = !!valueQuery && fieldMatches(f, valueQuery);
+      if (valueQuery && !matched && !topic[2].toLowerCase().includes(valueQuery)) return null;
+      const open = isDir && (matched || expanded.has(key));
       const isArray = isDir && [...f.children.keys()].every((k) => /^\d+$/.test(k));
       return (
         <div key={key}>
@@ -131,8 +158,9 @@ export function TopicsPanel() {
       // A struct or array topic opens to show its fields.
       const fields = t?.[3]?.length ? t[3] : undefined;
       const isDir = n.children.size > 0 || !!fields;
-      // While filtering, every folder with a match is open.
-      const open = isDir && ((!!query && n.children.size > 0) || expanded.has(n.path));
+      // While filtering, every folder with a match is open, and so is a topic whose fields matched the value filter.
+      const fieldMatched = !!valueQuery && !!fields && !t![2].toLowerCase().includes(valueQuery);
+      const open = isDir && ((filtering && n.children.size > 0) || fieldMatched || expanded.has(n.path));
       return (
         <div key={n.path}>
           <div
@@ -167,10 +195,34 @@ export function TopicsPanel() {
       {ntAvailable &&
         (component ? <RobotPicker /> : <p className="muted small robot-note">The app picks its robot in its own title bar.</p>)}
       <div className="topics-filter">
-        <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter topics" aria-label="Filter topics" />
+        <input
+          type="search"
+          value={nameFilter}
+          onChange={(e) => setNameFilter(e.target.value)}
+          placeholder="Filter by name"
+          aria-label="Filter topics by name"
+        />
+        <div className="topics-filter-row">
+          <input
+            type="search"
+            value={valueFilter}
+            onChange={(e) => setValueFilter(e.target.value)}
+            placeholder="Filter by value"
+            aria-label="Filter topics by value"
+            title="Matches a topic's value, or the value of one of its fields"
+          />
+          <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="Filter topics by type">
+            <option value="">Any type</option>
+            {types.map((type) => (
+              <option key={type} value={type}>
+                {type}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
       <div className="tree-scroll">
-        <TopicsMessage ntAvailable={ntAvailable} nt={nt} shown={topics.length} filtered={!!query} />
+        <TopicsMessage ntAvailable={ntAvailable} nt={nt} shown={topics.length} filtered={filtering} />
         {render(tree, 0)}
       </div>
       {ntAvailable && !!nt?.topics.length && (
