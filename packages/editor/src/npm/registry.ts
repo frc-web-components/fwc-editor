@@ -202,6 +202,18 @@ export class Registry {
     return (await this.bundled.getPackument(name))?.versions[version];
   }
 
+  /**
+   * Whether the bundled registry has the package but no longer this version, and no
+   * imported tarball provides it: the registry was rebuilt with a newer build, as
+   * happens to local packages such as @frc-web-components/react. Reads only local
+   * sources, so it costs no network requests.
+   */
+  async droppedFromBundle(name: string, version: string): Promise<boolean> {
+    const bundled = await this.bundled.getPackument(name);
+    if (!bundled || bundled.versions[version]) return false;
+    return !(await this.imported.getPackument(name))?.versions[version];
+  }
+
   /** Merges every source's versions; the earlier source wins when a version appears twice. */
   async getPackument(name: string): Promise<Packument | null> {
     let merged: Packument | null = null;

@@ -72,17 +72,20 @@ export function lockMatches(pkg: PackageJson, lock: Lockfile | undefined): boole
 }
 
 /**
- * Whether the bundled registry has a different build of a version the lockfile names. A
- * local package such as @frc-web-components/react is packed into the registry again, under the same
- * version, each time the registry is rebuilt, so its integrity and dependencies can change.
+ * Whether the bundled registry has a different build of a version the lockfile names, or
+ * no longer has that version. A local package such as @frc-web-components/react is
+ * packed into the registry again each time the registry is rebuilt: under the same
+ * version, its integrity and dependencies can change; under a new version, the old one
+ * is gone, and the project would otherwise keep running the old build from the cache.
  */
 export async function lockIsStale(lock: Lockfile | undefined, registry: Registry): Promise<boolean> {
   for (const [loc, entry] of Object.entries(lock?.packages ?? {})) {
     if (!loc) continue;
-    const { name, version, integrity } = entry as LockEntry;
-    if (!integrity) continue;
-    const current = await registry.bundledVersion(name ?? loc.slice(loc.lastIndexOf('node_modules/') + 13), version);
-    if (current?.integrity && current.integrity !== integrity) return true;
+    const { name: entryName, version, integrity } = entry as LockEntry;
+    const name = entryName ?? loc.slice(loc.lastIndexOf('node_modules/') + 13);
+    const current = await registry.bundledVersion(name, version);
+    if (current?.integrity && integrity && current.integrity !== integrity) return true;
+    if (!current && (await registry.droppedFromBundle(name, version))) return true;
   }
   return false;
 }
