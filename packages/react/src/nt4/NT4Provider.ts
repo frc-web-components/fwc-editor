@@ -29,7 +29,8 @@ export class NT4Provider extends SourceProvider {
   #subscribeAllId?: number;
 
   constructor() {
-    super(1000 / 20);
+    // Hands received values to the store 60 times a second.
+    super(1000 / 60);
     this.connect('localhost');
   }
 
@@ -262,7 +263,7 @@ export class NT4Provider extends SourceProvider {
       this.#subscribeAllId = undefined;
     }
     if (isEditing) {
-      this.#subscribeAllId = this.#nt4.subscribe(['/'], true, false, 0.2);
+      this.#subscribeAllId = this.#nt4.subscribe(['/'], true, false, 1 / 60);
     }
     this.#isConnected = isEditing;
   }
