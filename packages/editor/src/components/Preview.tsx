@@ -9,6 +9,13 @@ import { PreviewButton } from './PreviewButton';
 // editor's IndexedDB/localStorage. fetch and WebSocket still work, using CORS.
 const SANDBOX = 'allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-pointer-lock';
 
+// Chrome's Local Network Access: when the editor is served from a public origin (such as
+// GitHub Pages), requests from the preview to the robot (local network) or to a simulator
+// (localhost) need the permission, and an iframe only gets it if its parent delegates it.
+// The preview's origin is opaque, so the allowlist must be "*": the default ('src') would
+// not match it. local-network-access is the older name of the two tokens together.
+const ALLOW = 'local-network *; loopback-network *; local-network-access *';
+
 /** The active file and the components in it. */
 function useActiveComponents(): [string | undefined, FoundComponent[]] {
   const active = useStore(workspace.store, (s) => s.activePath);
@@ -104,7 +111,7 @@ export function Preview() {
         <button onClick={popOut} disabled={!doc} title="Open in a new tab">↗</button>
       </div>
       <div className="preview-body">
-        {doc && <iframe key={key} ref={frame} title="Preview" sandbox={SANDBOX} srcDoc={doc} />}
+        {doc && <iframe key={key} ref={frame} title="Preview" sandbox={SANDBOX} allow={ALLOW} srcDoc={doc} />}
         {(errors.length > 0 || installError) && <BuildErrors errors={errors} installError={installError} />}
       </div>
     </div>
