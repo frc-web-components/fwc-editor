@@ -49,6 +49,7 @@ Users can also add packages without rebuilding the site. In **Packages → Impor
 | Template | What it is |
 | --- | --- |
 | `dashboard/`: FRC Dashboard | The default. An example competition dashboard: match info, the auto chooser, a WPILib `Field2d`, robot status and alerts. The NetworkTables keys it reads are in `src/dashboard/topics.ts`. |
+| `commands/`: Commands | The commands v3 components (`MechanismStatus`, `CommandTimeline`, `CommandTree`) and the `useScheduler` hook, with no other libraries. Run commands on a practice robot and watch them take mechanisms from each other: a sequence, parallel commands, a routine that requires nothing itself, and a command whose priority keeps others out. `practice/PracticeScheduler.ts` is a small scheduler that follows the same rules as WPILib's, and `practice/commands.ts` has the commands, each with the Java it stands for. Then switch to your own robot: `YourRobot.tsx` connects by team number or to a simulated robot and reads its scheduler, logged with Epilogue or `Telemetry.log`. |
 | `field/`: Field Planner | A route planner built around the `Field` component. Click the field to add waypoints, drag them, set their headings, and send the route to the robot over NetworkTables. It shows the robot's pose with a trail behind it. Its files are examples of the Field's events, of field objects of your own (`useFieldObject`, `useFieldDraw`) and of React content on the field (`FieldElement`). The NetworkTables keys are in `src/planner/topics.ts`. |
 | `field-basics/`: Field Basics | The `Field` for students new to programming, in three short, commented files and no other libraries. Click to move a target, drag the robot and a ball, and click the ball to change its color; a label shows how far the robot is from the target. `App.tsx` shows the Field, its click event, a drag event on the robot and `FieldElement`; `Target.tsx` draws with `useFieldDraw`; `Ball.tsx` is an object of your own made with `useFieldObject`. It doesn't connect to a robot. |
 | `sim/`: Simulator Dashboard | Runs a robot program in the WPILib 2027 simulator from the page, over the simulator's WebSocket (HALSim WS). A driver station (modes, enable, emergency stop, alliance station, game data and a timed practice match), joystick 0 from the keyboard or a gamepad, and every device the robot program creates: motors, digital I/O, analog inputs, encoders, pneumatics, LED strips, PWMs and other SimDevices. Inputs can be changed: switch digital inputs, drag analog voltages, edit SimDevice inputs. Uses Material UI. |
@@ -67,6 +68,7 @@ npm run dev:field-basics     # the same for Field Basics
 npm run dev:sim-template     # the same for the Simulator Dashboard
 npm run dev:sim-basics       # the same for Simulation Basics
 npm run dev:swerve-template  # the same for Swerve Drive
+npm run dev:commands-template # the same for Commands
 npm run build -w frc-dashboard
 ```
 

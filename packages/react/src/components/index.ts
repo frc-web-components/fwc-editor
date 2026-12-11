@@ -35,6 +35,9 @@ export type {
 export { RobotCommand, RobotSubsystem } from './CommandBased.js';
 export type { RobotCommandProps, RobotSubsystemProps } from './CommandBased.js';
 
+// WPILib commands v3: the scheduler, read from its protobuf telemetry
+export * from './commands/index.js';
+
 // Drawings
 export * from './drivebases/index.js';
 export { Mechanism2d, useMechanism2dRoots } from './Mechanism2d.js';

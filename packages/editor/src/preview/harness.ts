@@ -174,6 +174,9 @@ function reportData(rawNt: unknown, rawSim: unknown) {
     return { t: 'object', fields };
   };
   const structShape = (topics: Record<string, TopicState>, type: string, value: unknown): Shape | undefined => {
+    // Protobuf topics the store decodes, such as a commands v3 scheduler, have no schema
+    // here, so their shape is their value's.
+    if (type.startsWith('proto:')) return isLeaf(value) ? undefined : valueShape(value);
     if (!type.startsWith('struct:')) return undefined;
     const array = type.endsWith('[]');
     const name = type.slice('struct:'.length, array ? -2 : undefined);

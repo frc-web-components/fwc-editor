@@ -124,6 +124,7 @@ The components are the ones a general UI library doesn't have. For text, sliders
 | --- | --- |
 | Readouts | `BooleanBox`, `NumberBar`, `VoltageView`, `Gyro`, `BasicFmsInfo`, `NetworkAlerts` |
 | Controls | `SendableChooser`, `Preferences`, `PidController`, `ProfiledPidController`, `PidCommand`, `RobotCommand`, `RobotSubsystem` |
+| Commands v3 | `MechanismStatus`, `CommandTimeline`, `CommandTree` (see [Commands v3](#commands-v3)) |
 | Drawings | `DifferentialDrivebase`, `MecanumDrivebase`, `SwerveDrivebase`, `Mechanism2d`, `LineChart` (with `LineChartData`, `LineChartAxis` and `LineChartLegend` inside) |
 | 2D field | `Field`, with `FieldRobot`, `FieldPath` and `FieldElement` inside, and objects of your own made with `useFieldObject` (see [2D field](#2d-field)). |
 | Canvas | `Canvas`, with `CanvasGroup`, `CanvasRect`, `CanvasCircle`, `CanvasNGon`, `CanvasLine`, `CanvasText` and `CanvasMjpgStream` inside. `useCanvasDraw` draws your own shapes. |
@@ -131,6 +132,29 @@ The components are the ones a general UI library doesn't have. For text, sliders
 `useFmsInfo(key)` and `useMechanism2dRoots(key)` read WPILib's `FMSInfo` and `Mechanism2d` tables into the props those components take, and `useSwerveDrive(table)` does the same for `SwerveDrivebase`. It reads the swerve drive telemetry that YAMS and YAGSL 2027 publish, and Elastic reads, under `/Mechanisms/<drive name>`: struct module states (`states/current`, `states/desired`), the `rotation`, `maxModuleVelocity` and the robot-relative `chassis/current`. `SwerveDrivebase`'s props are those structs (`SwerveModuleState[]`, `Rotation2d`, `ChassisSpeeds`, `Translation2d[]`, exported as types with `Pose2d`), so each topic can also be bound to its prop on its own. It also reads YAGSL's older `/SmartDashboard/swerve` table and a `SwerveDrive` sendable with `Front Left Angle`, `Front Left Velocity` and so on. `useNTSubtree(key)` reads any table as a tree.
 
 The components put their own styles in the page, so there's no stylesheet to import. Their colors come from `--frc-*` CSS variables, such as `--frc-bar-foreground`, which you can set on any parent to theme them.
+
+### Commands v3
+
+These show what a robot using WPILib 2027's commands v3 framework is doing, from its scheduler's telemetry. A robot program logs the scheduler with Epilogue, by keeping it in a field of its `@Logged` robot class, or with `Telemetry.log("Scheduler", Scheduler.getDefault())` in `robotPeriodic`. The NetworkTables client decodes the resulting `proto:wpi.proto.ProtobufScheduler` topic, at `/Telemetry/Robot/scheduler` or `/Telemetry/Scheduler`, into a `ProtobufScheduler`: the running commands, each with its id, the id of the command that started it, its name, priority and required mechanisms, and how long it took to run.
+
+```tsx
+import { CommandTimeline, CommandTree, MechanismStatus, useScheduler } from '@frc-web-components/react';
+
+export function Commands() {
+  const scheduler = useScheduler(); // or useScheduler('/Telemetry/Robot/scheduler')
+  return (
+    <>
+      <MechanismStatus scheduler={scheduler} mechanisms={['Drive', 'Intake', 'Shooter']} />
+      <CommandTimeline scheduler={scheduler} viewTime={10} />
+      <CommandTree scheduler={scheduler} hideDefaultCommands />
+    </>
+  );
+}
+```
+
+`useScheduler()` without a topic reads the first topic of that type, wherever it is. `MechanismStatus` shows the command driving each mechanism, and the command at the top of the group it's in. `CommandTimeline` records which command each mechanism ran, from when it mounts, and scrolls through the last `viewTime` seconds. `CommandTree` lists the running commands with the commands each started inside it. `commandTree(commands)` and `mechanismUses(scheduler)` do the same arranging for components of your own.
+
+The scheduler only reports commands that are still running when it's logged, so a command that starts and finishes within one loop never shows up. The editor's Commands template runs a practice scheduler in the page, so the components can be tried without a robot.
 
 ### 2D field
 

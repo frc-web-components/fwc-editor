@@ -1,4 +1,5 @@
 import StructDecoder from './StructDecoder.js';
+import { SCHEDULER_PROTO_TYPE, decodeSchedulerProto } from './SchedulerProto.js';
 import SourceProvider from './SourceProvider.js';
 import { NT4_Client, NT4_Topic } from './client/NT4.js';
 import { getRobotAddress } from './client/utils.js';
@@ -124,6 +125,13 @@ export class NT4Provider extends SourceProvider {
           );
         } catch {
           /* */
+        }
+      } else if (topic.type === SCHEDULER_PROTO_TYPE) {
+        // The commands v3 scheduler. Other protobuf types aren't decoded yet.
+        try {
+          this.update(topic.name, decodeSchedulerProto(value), topic.type);
+        } catch {
+          console.warn(`Could not decode the scheduler in "${topic.name}"`);
         }
       }
       // else if (topic.type.startsWith(PROTO_PREFIX)) {
