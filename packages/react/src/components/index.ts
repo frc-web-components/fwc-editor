@@ -42,15 +42,6 @@ export * from './commands/index.js';
 export * from './drivebases/index.js';
 export { Mechanism2d, useMechanism2dRoots } from './Mechanism2d.js';
 export type { Mechanism2dLine, Mechanism2dProps, Mechanism2dRoot } from './Mechanism2d.js';
-export { LineChart, LineChartAxis, LineChartData, LineChartLegend } from './LineChart.js';
-export type {
-  ChartLegendDirection,
-  ChartLegendPosition,
-  LineChartAxisProps,
-  LineChartDataProps,
-  LineChartLegendProps,
-  LineChartProps,
-} from './LineChart.js';
 
 // The 2D field
 export { Field, useFieldDraw, useFieldObject } from './field/Field.js';

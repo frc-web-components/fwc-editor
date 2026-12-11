@@ -118,14 +118,14 @@ export function IntakeSensor() {
 }
 ```
 
-The components are the ones a general UI library doesn't have. For text, sliders, switches, toggle buttons, checkboxes and tables, use a library such as [MUI](https://mui.com/material-ui/), as the editor's templates do.
+The components are the ones a general UI library doesn't have. For text, sliders, switches, toggle buttons, checkboxes and tables, use a library such as [MUI](https://mui.com/material-ui/), as the editor's templates do. For charts, use a chart library such as [MUI X Charts](https://mui.com/x/react-charts/): the editor's Charts template shows how to keep a history of live values for one to draw.
 
 | Kind | Components |
 | --- | --- |
 | Readouts | `BooleanBox`, `NumberBar`, `VoltageView`, `Gyro`, `BasicFmsInfo`, `NetworkAlerts` |
 | Controls | `SendableChooser`, `Preferences`, `PidController`, `ProfiledPidController`, `PidCommand`, `RobotCommand`, `RobotSubsystem` |
 | Commands v3 | `MechanismStatus`, `CommandTimeline`, `CommandTree` (see [Commands v3](#commands-v3)) |
-| Drawings | `DifferentialDrivebase`, `MecanumDrivebase`, `SwerveDrivebase`, `Mechanism2d`, `LineChart` (with `LineChartData`, `LineChartAxis` and `LineChartLegend` inside) |
+| Drawings | `DifferentialDrivebase`, `MecanumDrivebase`, `SwerveDrivebase`, `Mechanism2d` |
 | 2D field | `Field`, with `FieldRobot`, `FieldPath` and `FieldElement` inside, and objects of your own made with `useFieldObject` (see [2D field](#2d-field)). |
 | Canvas | `Canvas`, with `CanvasGroup`, `CanvasRect`, `CanvasCircle`, `CanvasNGon`, `CanvasLine`, `CanvasText` and `CanvasMjpgStream` inside. `useCanvasDraw` draws your own shapes. |
 

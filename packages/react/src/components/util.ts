@@ -164,11 +164,3 @@ export function niceTicks(min: number, max: number, count = 10): number[] {
   }
   return reverse ? ticks.reverse() : ticks;
 }
-
-/** Formats a tick value the way d3's default tick format does for linear scales. */
-export function formatTick(value: number, ticks: number[]): string {
-  if (ticks.length < 2) return String(value);
-  const step = Math.abs(ticks[1] - ticks[0]);
-  const decimals = Math.max(0, -Math.floor(Math.log10(step)));
-  return value.toFixed(decimals).replace('-', '−');
-}

@@ -1,0 +1,29 @@
+{
+  "name": "frc-charts",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Graph robot data live with MUI X Charts: tune a practice flywheel while a line chart, gauge, sparklines, scatter plot and bar chart show how it responds, then point them at your own robot's topics.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@frc-web-components/react": "^3.0.0-alpha.0",
+    "@mui/material": "^9.6.0",
+    "@mui/x-charts": "^9.19.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^6.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  }
+}

@@ -18,6 +18,7 @@
     "dev:sim-basics": "npm run build:packages && npm run dev -w frc-sim-basics",
     "dev:swerve-template": "npm run build:packages && npm run dev -w frc-swerve-drive",
     "dev:commands-template": "npm run build:packages && npm run dev -w frc-commands",
+    "dev:charts-template": "npm run build:packages && npm run dev -w frc-charts",
     "registry": "cd packages/editor && npm run registry",
     "build:packages": "npm run build -w @frc-web-components/wpilib-ws && npm run build -w @frc-web-components/react",
     "build": "npm run build --workspaces && cd packages/editor && npm run build",

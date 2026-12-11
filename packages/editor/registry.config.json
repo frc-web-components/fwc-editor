@@ -25,6 +25,7 @@
     "urdf-loader@^0.13",
     "@mui/material@^9",
     "@emotion/react@^11",
-    "@emotion/styled@^11"
+    "@emotion/styled@^11",
+    "@mui/x-charts@^9"
   ]
 }
