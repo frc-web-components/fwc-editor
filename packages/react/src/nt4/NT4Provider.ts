@@ -21,7 +21,8 @@ export class NT4Provider extends SourceProvider {
   #structDecoder = new StructDecoder();
   static STRUCT_PREFIX = 'struct:';
   #topics: Record<string, NT4_Topic> = {};
-  #address!: string;
+  /** The address connected to, or undefined after disconnect(). */
+  #address?: string;
   #isConnected = false;
   #subscriptions = new Map<string, number>();
   #isEditing = true;
@@ -95,6 +96,20 @@ export class NT4Provider extends SourceProvider {
     const subscriptions = new Set([...this.#subscriptions.keys()]);
     this.#subscriptions = new Map();
     this.setSubscriptions(subscriptions);
+  }
+
+  /**
+   * Closes the connection. connect() opens it again, even to the same address. This
+   * replaces SourceProvider.disconnect, which stops the timer that hands received
+   * values to listeners, so nothing received after it would ever arrive.
+   */
+  override disconnect() {
+    if (this.#address === undefined) return;
+    this.#nt4.clearAllSubscriptions();
+    this.#nt4.disconnect();
+    this.#isConnected = false;
+    this.#updateConnectionStatus();
+    this.#address = undefined;
   }
 
   #updateConnectionStatus() {
