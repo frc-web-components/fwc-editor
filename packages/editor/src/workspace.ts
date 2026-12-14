@@ -1,27 +1,33 @@
-// The workspace controller. It owns the project's files, the Monaco models, package
-// installs, builds and exports. React components read `workspace.state` and call its methods.
+// The workspace controller. It owns the active project's files, the Monaco models,
+// package installs, builds and exports. React components read `workspace.state` and
+// call its methods.
 //
-//   saved files (Map) ──save──▶ IndexedDB
+//   saved files (Map) ──save──▶ the host's project store (IndexedDB, or a folder on disk)
 //        ▲   │
 //      Ctrl+S └──write──▶ bundler worker (esbuild-wasm) ──▶ preview iframe (srcdoc)
 //        │
 //   Monaco models (working copies, may be dirty)
+//
+// Several projects can be open, one tab each; one at a time is active. The others keep
+// only their unsaved changes and where they were (a Session), and are loaded again
+// from the store when their tab is picked.
 import { unzipSync, zipSync, strToU8 } from 'fflate';
-import { Store, decoder, encoder, errorMessage, randomId } from './lib/store';
-import { host } from './host';
+import { Store, decoder, encoder, errorMessage } from './lib/store';
+import { host, type ProjectSummary } from './host';
 import { copyDashboard, DASHBOARD_DIR } from './robot/robotProject';
 import { APP_VERSION } from './version';
-import { prefs, storage, type FileContent, type ProjectSummary } from './lib/storage';
+import { prefs, type FileContent } from './lib/storage';
+import { askChoice } from './components/TextPrompt';
 import { basename, dirname, isNodeModules, isTextPath, normalize } from './lib/path';
 import { BundlerClient } from './bundler/client';
 import type { BuildMessage } from './bundler/protocol';
 import { exportDocument, findEntry, previewDocument } from './bundler/html';
 import { PREVIEW_RUNTIME } from './preview/runtime';
 import { Registry, type AvailablePackage } from './npm/registry';
-import { extractTree, installedVersions, lockIsStale, lockMatches, resolveTree } from './npm/install';
+import { extractTree, installedVersions, lockIsStale, lockMatches, reachableLock, resolveTree, withoutDevDeps } from './npm/install';
 import type { Lockfile, PackageJson } from './npm/types';
 import { disposeAllModels, disposeModel, getModel, revealPosition, setNodeModulesTypes, upsertModel } from './editor/monaco';
-import { DEFAULT_TEMPLATE, starterFiles, withStandaloneTooling, withoutStandaloneTooling } from './template';
+import { DEFAULT_TEMPLATE, starterFiles, toolingNames, withStandaloneTooling, withoutStandaloneTooling } from './template';
 import { findComponentExports, readComponentProps, type ComponentPropsInfo } from './preview/props';
 import { APP_PATH, HARNESS_PATH, appEntry, harnessEntry, type StoreImport } from './preview/harness';
 import { canHoldComponents, componentLabel, findComponents, findImports, isComponentName, isPackagePath, type FoundComponent } from './preview/components';
@@ -38,7 +44,11 @@ export interface ConsoleEntry {
 
 export interface WorkspaceState {
   ready: boolean;
+  /** The projects to offer to open, from the host's project store. */
   projects: ProjectSummary[];
+  /** The projects open in tabs, in order. */
+  openProjects: OpenProject[];
+  /** The active project: the one shown. Undefined when none is open. */
   projectId?: string;
   projectName: string;
   /** Saved project files (no node_modules), sorted. */
@@ -85,6 +95,23 @@ export interface WorkspaceState {
   packageComponents: Record<string, { names?: string[]; error?: string }>;
   /** The robot project folder this project is linked to, in the Robot tab (desktop app only). */
   robotProject?: string;
+}
+
+/** A project open in a tab. */
+export interface OpenProject {
+  id: string;
+  name: string;
+  /** How many of its files have unsaved changes, while it isn't the active project. */
+  unsaved: number;
+}
+
+/** What's kept of an open project while another is active. */
+interface Session {
+  /** Unsaved changes: the text in the editor, by path. */
+  unsaved: Record<string, string>;
+  openTabs: string[];
+  activePath?: string;
+  componentPreview?: PreviewTarget;
 }
 
 /** The simulator on this computer, or a team's robot. */
@@ -180,8 +207,14 @@ const SOURCE_EXT = ['.tsx', '.ts', '.jsx', '.js'];
 const PKG = '/package.json';
 const LOCK = '/package-lock.json';
 const MAX_CONSOLE = 1000;
+/** How many extracted node_modules trees to keep, so switching between open projects doesn't extract them again. */
+const KEPT_TREES = 3;
 
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'app';
+const projectStore = () => host().projects;
+/** A folder's name, from its path: a project on disk is named after its folder. */
+const lastPart = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
+const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+const slug =(s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'app';
 const sortPaths = (paths: Iterable<string>) => [...paths].sort((a, b) => a.localeCompare(b));
 const asText = (c: FileContent) => (typeof c === 'string' ? c : decoder.decode(c));
 const asBytes = (c: FileContent) => (typeof c === 'string' ? encoder.encode(c) : c);
@@ -190,6 +223,7 @@ class Workspace {
   readonly store = new Store<WorkspaceState>({
     ready: false,
     projects: [],
+    openProjects: [],
     projectName: '',
     paths: [],
     openTabs: [],
@@ -218,6 +252,14 @@ class Workspace {
   private nodeModules = new Map<string, Uint8Array>();
   private savedVersion = new Map<string, number>();
   private extractedLock = '';
+  /** What the editor resolved for a lockfile npm wrote, which it leaves as it is (see install). */
+  private ownLock?: { from: string; lock: Lockfile; warnings: string[] };
+  /** Extracted node_modules by the lockfile packages they're from, most recently used last. */
+  private trees = new Map<string, Map<string, Uint8Array>>();
+  /** Open projects other than the active one, by id. */
+  private sessions = new Map<string, Session>();
+  /** Opening and closing projects, one after another. */
+  private projectQueue: Promise<unknown> = Promise.resolve();
   private bundler = new BundlerClient();
   private registry = new Registry(() => this.state.allowOnline);
   private buildQueued = false;
@@ -236,19 +278,32 @@ class Workspace {
 
   // ---- lifecycle -------------------------------------------------------------
 
+  /** Opens the projects that were open last time, or, the first time in a browser, a new one. */
   async init() {
     window.addEventListener('beforeunload', (e) => {
-      if (this.state.dirty.length) e.preventDefault();
+      if (this.hasUnsaved()) e.preventDefault();
     });
     this.bundler.ready.catch((e) => this.notify('error', `Bundler failed to start: ${errorMessage(e)}`));
     await this.refreshAvailable();
-    const projects = await storage.listProjects();
+    const store = projectStore();
+    const projects = await store.recent();
     this.set({ projects });
+    // Before tabs, the editor kept only the last project it had open.
     const last = prefs.get<string | null>('lastProject', null);
-    const target = projects.find((p) => p.id === last) ?? projects[0];
-    if (target) await this.openProject(target.id);
-    else await this.newProject('My App');
+    const ids = prefs.get<string[] | null>('openProjects', null) ?? (last ? [last] : projects.slice(0, 1).map((p) => p.id));
+    const known = (id: string) => projects.find((p) => p.id === id);
+    // A project on disk is looked for when it's opened; one in the browser is either stored or gone.
+    const open = ids.filter((id) => store.kind === 'disk' || known(id));
+    this.set({ openProjects: open.map((id) => ({ id, name: known(id)?.name ?? lastPart(id), unsaved: 0 })) });
+    const active = prefs.get<string | null>('activeProject', null);
+    const opened = await this.openFirst(active && open.includes(active) ? [active, ...open.filter((id) => id !== active)] : open);
+    if (!opened && store.kind === 'browser' && !projects.length) await this.newProject('My App');
     this.set({ ready: true });
+  }
+
+  /** Whether any open project has unsaved changes. */
+  hasUnsaved() {
+    return this.state.dirty.length > 0 || this.state.openProjects.some((p) => p.unsaved > 0);
   }
 
   async refreshAvailable() {
@@ -270,42 +325,111 @@ class Workspace {
     return Object.fromEntries(this.state.available.map((p) => [p.name, p.versions]));
   }
 
-  /** Creates a project from a template, by its id, or from the given files, and opens it. */
-  async newProject(name: string, from: string | Record<string, FileContent> = DEFAULT_TEMPLATE) {
-    let files: Record<string, FileContent>;
-    if (typeof from === 'string') {
-      try {
-        files = await starterFiles(name, this.availableVersions(), from);
-      } catch (e) {
-        return this.notify('error', `Could not create the project: ${errorMessage(e)}`);
-      }
-    } else {
-      files = from;
+  /**
+   * Creates a project from a template, by its id, or from the given files, and opens it.
+   * A project on disk is made in `parent`, or in the store's home folder. Resolves to
+   * whether it did.
+   */
+  async newProject(name: string, from: string | Record<string, FileContent> = DEFAULT_TEMPLATE, parent?: string): Promise<boolean> {
+    const store = projectStore();
+    let id: string;
+    try {
+      let files = typeof from === 'string' ? await starterFiles(name, this.availableVersions(), from) : from;
+      // On disk, a project is a Vite project that runs on its own, like an exported one.
+      if (store.kind === 'disk') files = withStandaloneTooling(files, this.availableVersions());
+      id = await store.create(name, files, parent);
+    } catch (e) {
+      this.notify('error', `Could not create the project: ${errorMessage(e)}`);
+      return false;
     }
-    const id = randomId();
-    await storage.saveProject({ id, name, updatedAt: Date.now(), files });
-    this.set({ projects: await storage.listProjects() });
-    await this.openProject(id);
+    this.set({ projects: await store.recent() });
+    return this.openProject(id);
   }
 
-  async openProject(id: string) {
-    if (this.state.dirty.length && !confirm('Discard unsaved changes?')) return;
-    const rec = await storage.loadProject(id);
-    if (!rec) return this.notify('error', 'Project not found');
+  /** Opens a project in a tab, or switches to its tab, and makes it the active one. Resolves to whether it could. */
+  openProject(id: string): Promise<boolean> {
+    return this.queued(() => this.activate(id, true));
+  }
+
+  /** Asks for a project folder on disk and opens it. */
+  async openExisting() {
+    const id = await projectStore().pickExisting?.();
+    if (id) await this.openProject(id);
+  }
+
+  /** Runs project switches one at a time: each one waits for the install of the one before. */
+  private queued<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.projectQueue.then(fn);
+    this.projectQueue = run.catch(() => {});
+    return run;
+  }
+
+  /** Opens the first of these projects that can be opened. */
+  private async openFirst(ids: string[]): Promise<boolean> {
+    for (const id of ids) if (await this.queued(() => this.activate(id, false))) return true;
+    return false;
+  }
+
+  /** Loads a project and makes it the active one. `stash` keeps the active project open in its tab. */
+  private async activate(id: string, stash: boolean): Promise<boolean> {
+    if (id === this.state.projectId) return true;
+    const store = projectStore();
+    const name = this.state.openProjects.find((p) => p.id === id)?.name ?? this.state.projects.find((p) => p.id === id)?.name ?? lastPart(id);
+    let rec;
+    let gone = false;
+    try {
+      rec = await store.load(id);
+      gone = !rec;
+      if (!rec) throw new Error(store.kind === 'disk' ? `${id} isn't there any more.` : `“${name}” isn't stored in this browser any more.`);
+    } catch (e) {
+      this.notify('error', `Could not open the project: ${errorMessage(e)}`);
+      // One that's still there stays in the recent list, to try again.
+      if (gone) await store.forget?.(id);
+      this.set({ openProjects: this.state.openProjects.filter((p) => p.id !== id), projects: await store.recent() });
+      this.saveOpenList();
+      return false;
+    }
+    if (stash) this.stash();
+    this.load(id, rec);
+    this.set({ projects: await store.recent() });
+    await this.install();
+    return true;
+  }
+
+  /** Keeps the active project's unsaved changes, and where it was, while another project is active. */
+  private stash() {
+    const { projectId, dirty, openTabs, activePath, componentPreview } = this.state;
+    if (!projectId) return;
+    const unsaved: Record<string, string> = {};
+    for (const p of dirty) {
+      const model = getModel(p);
+      if (model) unsaved[p] = model.getValue();
+    }
+    this.sessions.set(projectId, { unsaved, openTabs, activePath, componentPreview });
+    this.setOpen(projectId, { unsaved: Object.keys(unsaved).length });
+  }
+
+  /** Makes a project the active one, from its stored files and, if it was open, its session. */
+  private load(id: string, rec: { name: string; files: Record<string, FileContent> }) {
+    const session = this.sessions.get(id);
+    this.sessions.delete(id);
     disposeAllModels();
     this.savedVersion.clear();
     this.files = new Map(Object.entries(rec.files).filter(([p]) => !isNodeModules(p)));
     for (const [path, content] of this.files) if (typeof content === 'string') this.trackModel(path, content);
-    const tabs = prefs.get<string[]>(`tabs:${id}`, []).filter((p) => this.files.has(p));
+    const tabs = (session?.openTabs ?? prefs.get<string[]>(`tabs:${id}`, [])).filter((p) => this.files.has(p));
     const openTabs = tabs.length ? tabs : ['/src/App.tsx', '/src/main.tsx'].filter((p) => this.files.has(p)).slice(0, 1);
-    prefs.set('lastProject', id);
+    const activePath = session?.activePath && openTabs.includes(session.activePath) ? session.activePath : openTabs[0];
+    const open = this.state.openProjects;
+    const entry = { id, name: rec.name, unsaved: 0 };
     this.extractedLock = '';
     this.set({
       projectId: id,
       projectName: rec.name,
+      openProjects: open.some((p) => p.id === id) ? open.map((p) => (p.id === id ? entry : p)) : [...open, entry],
       paths: sortPaths(this.files.keys()),
       openTabs,
-      activePath: openTabs[0],
+      activePath,
       dirty: [],
       buildErrors: [],
       buildWarnings: [],
@@ -320,31 +444,179 @@ class Workspace {
       sim: undefined,
       robotProject: prefs.get<string | null>(`robotProject:${id}`, null) ?? undefined,
     });
-    await this.install();
-  }
-
-  async renameProject(name: string) {
-    if (!this.state.projectId || !name.trim()) return;
-    this.set({ projectName: name.trim() });
-    await this.persist();
-  }
-
-  async deleteProject(id: string) {
-    await storage.deleteProject(id);
-    const projects = await storage.listProjects();
-    this.set({ projects });
-    if (id === this.state.projectId) {
-      this.set({ dirty: [] });
-      if (projects[0]) await this.openProject(projects[0].id);
-      else await this.newProject('My App');
+    // The preview shows the component it showed when the project was last active.
+    const preview = session?.componentPreview;
+    if (preview && (isPackagePath(preview.path) || this.files.has(preview.path))) {
+      this.set({ componentPreview: preview, bindings: prefs.get<Bindings>(this.bindingsKey(preview), {}) });
     }
+    // Unsaved changes go back in the editor, which marks their files dirty.
+    for (const [path, text] of Object.entries(session?.unsaved ?? {})) getModel(path)?.setValue(text);
+    this.saveOpenList();
   }
 
-  private async persist() {
+  /** Leaves no project active, after closing the last one. */
+  private unload() {
+    disposeAllModels();
+    this.savedVersion.clear();
+    this.files = new Map();
+    this.set({
+      projectId: undefined,
+      projectName: '',
+      paths: [],
+      openTabs: [],
+      activePath: undefined,
+      dirty: [],
+      buildErrors: [],
+      buildWarnings: [],
+      buildTimeMs: undefined,
+      previewDoc: '',
+      console: [],
+      installError: undefined,
+      installWarnings: [],
+      componentPreview: undefined,
+      componentProps: undefined,
+      componentPropsError: undefined,
+      bindings: {},
+      nt: undefined,
+      sim: undefined,
+      robotProject: undefined,
+      packageJson: {},
+      installed: {},
+    });
+    this.saveOpenList();
+  }
+
+  private setOpen(id: string, patch: Partial<OpenProject>) {
+    this.set({ openProjects: this.state.openProjects.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
+  }
+
+  /** Remembers the open projects, to open them again next time. */
+  private saveOpenList() {
+    prefs.set(
+      'openProjects',
+      this.state.openProjects.map((p) => p.id),
+    );
+    prefs.set('activeProject', this.state.projectId ?? null);
+  }
+
+  /**
+   * Closes a project's tab, the active project's by default. With unsaved changes, it
+   * asks whether to save them first. Resolves to whether it closed.
+   */
+  async closeProject(id = this.state.projectId): Promise<boolean> {
+    const entry = this.state.openProjects.find((p) => p.id === id);
+    if (!id || !entry) return false;
+    const active = id === this.state.projectId;
+    const unsaved = active ? this.state.dirty.length : entry.unsaved;
+    if (unsaved) {
+      const answer = await askChoice(
+        `Save the changes to “${entry.name}”?`,
+        ['Cancel', "Don't save", 'Save'],
+        `${plural(unsaved, 'file has', 'files have')} unsaved changes. If you don't save them, they're lost.`,
+      );
+      if (answer === null || answer === 'Cancel') return false;
+      if (answer === 'Save' && !(await (active ? this.save() : this.saveSession(id)))) return false;
+    }
+    await this.queued(() => this.drop(id));
+    return true;
+  }
+
+  /** Closes a project's tab without asking. Another open project becomes the active one. */
+  private async drop(id: string) {
+    const open = this.state.openProjects;
+    const i = open.findIndex((p) => p.id === id);
+    if (i === -1) return;
+    const rest = open.filter((p) => p.id !== id);
+    this.sessions.delete(id);
+    this.set({ openProjects: rest });
+    if (id !== this.state.projectId) return this.saveOpenList();
+    this.unload();
+    // The tab that takes its place, then the others.
+    const next = rest.slice(Math.min(i, rest.length - 1)).concat(rest.slice(0, Math.min(i, rest.length - 1)));
+    for (const p of next) if (await this.activate(p.id, false)) return;
+  }
+
+  /** Saves an open project's unsaved changes while another project is active. */
+  private async saveSession(id: string): Promise<boolean> {
+    const session = this.sessions.get(id);
+    if (!session || !Object.keys(session.unsaved).length) return true;
+    const store = projectStore();
+    try {
+      const rec = await store.load(id);
+      if (!rec) throw new Error("it isn't there any more");
+      const files = new Map(Object.entries(rec.files));
+      for (const [path, text] of Object.entries(session.unsaved)) files.set(path, text);
+      await store.write(id, rec.name, files, { write: Object.keys(session.unsaved), remove: [] });
+    } catch (e) {
+      this.notify('error', `Could not save “${lastPart(id)}”: ${errorMessage(e)}`);
+      return false;
+    }
+    session.unsaved = {};
+    this.setOpen(id, { unsaved: 0 });
+    return true;
+  }
+
+  /** Saves every open project's unsaved changes. */
+  async saveAll(): Promise<boolean> {
+    let ok = !this.state.dirty.length || (await this.save());
+    for (const id of this.sessions.keys()) ok = (await this.saveSession(id)) && ok;
+    return ok;
+  }
+
+  /** Renames the active project. On disk, that renames its folder. */
+  async renameProject(rawName: string) {
+    const id = this.state.projectId;
+    const name = rawName.trim();
+    if (!id || !name) return;
+    const store = projectStore();
+    let renamed: string;
+    try {
+      renamed = await store.rename(id, name);
+    } catch (e) {
+      return this.notify('error', `Could not rename the project: ${errorMessage(e)}`);
+    }
+    const shown = store.kind === 'disk' ? lastPart(renamed) : name;
+    if (renamed !== id) prefs.moveProject(id, renamed);
+    this.set({
+      projectId: renamed,
+      projectName: shown,
+      openProjects: this.state.openProjects.map((p) => (p.id === id ? { ...p, id: renamed, name: shown } : p)),
+      projects: await store.recent(),
+    });
+    this.saveOpenList();
+  }
+
+  /** Deletes a project from the browser's storage, closing it first. */
+  async deleteProject(id: string) {
+    const store = projectStore();
+    if (!store.delete) return;
+    await this.queued(() => this.drop(id));
+    await store.delete(id);
+    this.set({ projects: await store.recent() });
+  }
+
+  /** Shows the active project's folder in the system's file manager. */
+  revealProject() {
+    const id = this.state.projectId;
+    if (id) void projectStore().reveal?.(id);
+  }
+
+  /**
+   * Stores the active project's files. `change` names those written and removed, so a
+   * project on disk writes only those. Resolves to whether it could, after saying why not.
+   */
+  private async persist(change?: { write?: string[]; remove?: string[] }): Promise<boolean> {
     const { projectId, projectName } = this.state;
-    if (!projectId) return;
-    await storage.saveProject({ id: projectId, name: projectName, updatedAt: Date.now(), files: Object.fromEntries(this.files) });
-    this.set({ projects: await storage.listProjects() });
+    if (!projectId) return false;
+    const store = projectStore();
+    try {
+      await store.write(projectId, projectName, this.files, change ? { write: change.write ?? [], remove: change.remove ?? [] } : null);
+    } catch (e) {
+      this.notify('error', `Could not save “${projectName}”: ${errorMessage(e)}`);
+      return false;
+    }
+    this.set({ projects: await store.recent() });
+    return true;
   }
 
   // ---- models & dirty tracking ----------------------------------------------
@@ -407,21 +679,33 @@ class Workspace {
 
   // ---- save / build ---------------------------------------------------------
 
-  /** Saves every dirty file, then rebuilds (or reinstalls if package.json changed). */
-  async save() {
-    const changed: string[] = [];
+  /**
+   * Saves the active project's dirty files, then rebuilds (or reinstalls if package.json
+   * changed). Resolves to whether they were stored; when they weren't, they stay dirty,
+   * and the preview is still built from them.
+   */
+  async save(): Promise<boolean> {
+    if (!this.state.projectId) return false;
+    const changed: [path: string, version: number][] = [];
     for (const path of this.state.dirty) {
       const model = getModel(path);
       if (!model) continue;
       this.files.set(path, model.getValue());
-      this.savedVersion.set(path, model.getAlternativeVersionId());
-      changed.push(path);
+      changed.push([path, model.getAlternativeVersionId()]);
     }
-    this.set({ dirty: [] });
-    if (changed.length) await this.persist();
-    if (changed.includes(PKG)) return this.install();
-    await this.bundler.write(changed.map((p) => [p, this.files.get(p)!]));
-    await this.rebuild();
+    const paths = changed.map(([p]) => p);
+    const stored = !changed.length || (await this.persist({ write: paths }));
+    if (stored) {
+      for (const [path, version] of changed) this.savedVersion.set(path, version);
+      // A file edited again while it was being stored stays dirty.
+      this.set({ dirty: this.state.dirty.filter((p) => getModel(p)?.getAlternativeVersionId() !== this.savedVersion.get(p)) });
+    }
+    if (paths.includes(PKG)) await this.install();
+    else {
+      await this.bundler.write(paths.map((p) => [p, this.files.get(p)!]));
+      await this.rebuild();
+    }
+    return stored;
   }
 
   async rebuild() {
@@ -750,26 +1034,48 @@ class Workspace {
     const progress = (installMessage: string) => this.set({ installMessage });
     try {
       if (!this.state.available.length) await this.refreshAvailable(); // the registry index failed to load earlier
-      const pkg = this.readPackageJson();
+      // A project on disk lists its build tools (vite, ...) for npm; the preview doesn't need them.
+      const skip = toolingNames(this.availableVersions());
+      const pkg = withoutDevDeps(this.readPackageJson(), skip);
       let lock = this.readLock();
       let warnings: string[] = this.state.installWarnings;
-      if (force || !lockMatches(pkg, lock) || (await lockIsStale(lock, this.registry))) {
-        const r = await resolveTree(pkg, this.registry, force ? undefined : lock, progress);
-        lock = r.lock;
-        warnings = r.warnings;
-        this.putFile(LOCK, JSON.stringify(lock, null, 2) + '\n');
-        await this.persist();
+      const matches = lockMatches(pkg, lock, skip);
+      if (force || !matches || (await lockIsStale(reachableLock(lock!, pkg), this.registry))) {
+        // npm, run in a project on disk, picks versions the editor's registry may not have.
+        // The editor then resolves its own, but keeps them to itself while package.json
+        // still matches the lockfile: writing them would undo the npm install.
+        const lockFile = asText(this.files.get(LOCK) ?? '');
+        const keepFile = !force && matches && projectStore().kind === 'disk';
+        if (keepFile && this.ownLock?.from === lockFile) ({ lock, warnings } = this.ownLock);
+        else {
+          const r = await resolveTree(pkg, this.registry, force ? undefined : lock, progress);
+          lock = r.lock;
+          warnings = r.warnings;
+          if (keepFile) this.ownLock = { from: lockFile, lock, warnings };
+          else {
+            this.putFile(LOCK, JSON.stringify(lock, null, 2) + '\n');
+            await this.persist({ write: [LOCK] });
+          }
+        }
       }
-      const lockText = JSON.stringify(lock!.packages);
+      // A lockfile npm wrote also has the build tools, and what they need.
+      const tree = reachableLock(lock!, pkg);
+      const lockText = JSON.stringify(tree.packages);
       if (lockText !== this.extractedLock) {
-        this.nodeModules = await extractTree(lock!, this.registry, progress);
+        let nodeModules = this.trees.get(lockText);
+        if (!nodeModules) nodeModules = await extractTree(tree, this.registry, progress);
+        // Most recently used last; the first goes when there are too many.
+        this.trees.delete(lockText);
+        this.trees.set(lockText, nodeModules);
+        if (this.trees.size > KEPT_TREES) this.trees.delete(this.trees.keys().next().value!);
+        this.nodeModules = nodeModules;
         this.extractedLock = lockText;
         progress('Loading type definitions');
         setNodeModulesTypes(this.nodeModules);
         this.set({ packageComponents: {} });
       }
       await this.bundler.write([...this.files, ...this.nodeModules], true);
-      this.set({ packageJson: pkg, installed: installedVersions(lock), installWarnings: warnings });
+      this.set({ packageJson: pkg, installed: installedVersions(tree), installWarnings: warnings });
     } catch (e) {
       this.set({ installError: errorMessage(e) });
       // Still sync source files so the build reports what is missing.
@@ -788,7 +1094,7 @@ class Workspace {
       if (pkg[other]) delete pkg[other]![name];
       pkg[section] = Object.fromEntries(Object.entries({ ...(pkg[section] ?? {}), [name]: range }).sort(([a], [b]) => a.localeCompare(b)));
       this.putFile(PKG, JSON.stringify(pkg, null, 2) + '\n');
-      await this.persist();
+      await this.persist({ write: [PKG] });
       await this.install();
     } catch (e) {
       this.set({ installError: errorMessage(e) });
@@ -801,7 +1107,7 @@ class Workspace {
       if (pkg.dependencies) delete pkg.dependencies[name];
       if (pkg.devDependencies) delete pkg.devDependencies[name];
       this.putFile(PKG, JSON.stringify(pkg, null, 2) + '\n');
-      await this.persist();
+      await this.persist({ write: [PKG] });
       await this.install();
     } catch (e) {
       this.set({ installError: errorMessage(e) });
@@ -839,20 +1145,22 @@ class Workspace {
     if (isNodeModules(path)) return this.notify('error', 'node_modules is managed by the package manager');
     if (this.files.has(path)) return this.notify('error', `${path} already exists`);
     this.putFile(path, content);
-    await this.persist();
+    await this.persist({ write: [path] });
     await this.bundler.write([[path, content]]);
     if (typeof content === 'string') this.openFile(path);
   }
 
   async uploadFiles(dir: string, list: FileList) {
+    const written: string[] = [];
     for (const f of Array.from(list)) {
       const path = normalize(`${dir}/${f.name}`);
       const bytes = new Uint8Array(await f.arrayBuffer());
       const content = isTextPath(path) ? decoder.decode(bytes) : bytes;
       this.putFile(path, content);
+      written.push(path);
       await this.bundler.write([[path, content]]);
     }
-    await this.persist();
+    await this.persist({ write: written });
     await this.rebuild();
   }
 
@@ -872,7 +1180,7 @@ class Workspace {
       openTabs,
       activePath: gone.has(this.state.activePath ?? '') ? openTabs[0] : this.state.activePath,
     });
-    await this.persist();
+    await this.persist({ remove: targets });
     await this.bundler.write(targets.map((p) => [p, null]));
     if (gone.has(PKG)) await this.install();
     else await this.rebuild();
@@ -911,7 +1219,7 @@ class Workspace {
       this.set({ componentPreview: target });
       prefs.set(this.bindingsKey(target), this.state.bindings);
     }
-    await this.persist();
+    await this.persist({ write: moves.map(([, dst]) => dst), remove: moves.map(([src]) => src) });
     await this.bundler.write(writes);
     await this.rebuild();
   }
@@ -1035,13 +1343,15 @@ class Workspace {
         files[path] = isTextPath(path) ? decoder.decode(data) : data;
       }
       if (!files[PKG] && !files['/index.html']) throw new Error('No package.json or index.html found in the zip');
-      // An exported project lists build tooling (vite, ...) that can't be installed here.
-      if (typeof files[PKG] === 'string') files[PKG] = withoutStandaloneTooling(files[PKG], this.availableVersions());
+      // An exported project lists build tooling (vite, ...) that the editor can't install.
+      // A project on disk keeps it, for npm; the editor skips it when it installs.
+      const onDisk = projectStore().kind === 'disk';
+      if (typeof files[PKG] === 'string' && !onDisk) files[PKG] = withoutStandaloneTooling(files[PKG], this.availableVersions());
       let name = file.name.replace(/(-project)?\.zip$/i, '');
       try {
         name = (JSON.parse(asText(files[PKG])) as PackageJson).name || name;
       } catch {}
-      await this.newProject(name, files);
+      if ((await this.newProject(name, files)) && onDisk) this.notify('info', `Imported the project to ${this.state.projectId}`);
     } catch (e) {
       this.notify('error', `Import failed: ${errorMessage(e)}`);
     }

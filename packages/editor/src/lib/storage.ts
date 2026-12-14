@@ -2,6 +2,7 @@
 // Everything is wrapped in try/catch: storage can be blocked (private mode, policy).
 import { createStore, get, set, del, entries, type UseStore } from 'idb-keyval';
 import type { Packument } from '../npm/types';
+import type { ProjectSummary } from '../host';
 
 export type FileContent = string | Uint8Array;
 
@@ -11,12 +12,6 @@ export interface ProjectRecord {
   updatedAt: number;
   /** Source files only (never node_modules); keys are absolute VFS paths. */
   files: Record<string, FileContent>;
-}
-
-export interface ProjectSummary {
-  id: string;
-  name: string;
-  updatedAt: number;
 }
 
 let projectsDb: UseStore | undefined;
@@ -75,6 +70,22 @@ export const prefs = {
   set(key: string, value: unknown) {
     try {
       localStorage.setItem('fwc:' + key, JSON.stringify(value));
+    } catch {}
+  },
+  /**
+   * Moves a project's preferences to its new id, after renaming its folder: the keys
+   * "<kind>:<id>" and "<kind>:<id>:<more>", such as "tabs:<id>" and "bindings:<id>:<file>".
+   */
+  moveProject(from: string, to: string) {
+    try {
+      for (const key of Object.keys(localStorage)) {
+        const m = /^fwc:([^:]+):/.exec(key);
+        if (!m) continue;
+        const rest = key.slice(m[0].length);
+        if (rest !== from && !rest.startsWith(from + ':')) continue;
+        localStorage.setItem(`fwc:${m[1]}:${to}${rest.slice(from.length)}`, localStorage.getItem(key)!);
+        localStorage.removeItem(key);
+      }
     } catch {}
   },
 };

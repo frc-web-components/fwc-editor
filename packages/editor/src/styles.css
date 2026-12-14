@@ -36,7 +36,8 @@ input {
   color: inherit;
 }
 
-button {
+/* Not Material UI's buttons (the title bar's, the start page's), which have their own styles. */
+button:not(:where(.MuiButtonBase-root)) {
   background: var(--bg-3);
   border: 1px solid var(--border);
   border-radius: 3px;
@@ -44,10 +45,10 @@ button {
   cursor: pointer;
   white-space: nowrap;
 }
-button:hover:not(:disabled) {
+button:hover:not(:disabled, :where(.MuiButtonBase-root)) {
   background: #3a3d41;
 }
-button:disabled {
+button:disabled:not(:where(.MuiButtonBase-root)) {
   opacity: 0.5;
   cursor: default;
 }
@@ -105,77 +106,164 @@ pre {
   color: var(--error);
 }
 
-/* toolbar */
-.toolbar {
+/* The title bar (TitleBar.tsx): the menus and the project tabs. In the desktop app it's
+   the window's title bar: it drags the window, and the env(titlebar-area-*) values leave
+   room for the window's buttons, which the system draws over it. */
+.titlebar {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 8px;
+  gap: 4px;
+  /* The window's buttons are as tall as TITLE_BAR_HEIGHT in apps/electron's bridge.ts. */
+  height: env(titlebar-area-height, 36px);
+  flex: none;
+  padding-left: calc(env(titlebar-area-x, 0px) + 10px);
+  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
   background: var(--bg-3);
   border-bottom: 1px solid var(--border);
+  user-select: none;
 }
-.brand {
+.titlebar.window {
+  app-region: drag;
+  -webkit-app-region: drag;
+}
+.titlebar.window button,
+.titlebar.window [role='tab'],
+.titlebar.window .MuiTabs-scrollButtons {
+  app-region: no-drag;
+  -webkit-app-region: no-drag;
+}
+.titlebar-brand {
   font-weight: 600;
-}
-.app-version {
-  position: relative;
   margin-right: 6px;
-  font-size: 11px;
-  cursor: default;
-  outline: none;
+  white-space: nowrap;
 }
-.app-version-label {
+.menubar {
+  display: flex;
+  flex: none;
+}
+.menubar .MuiButton-root {
+  min-width: 0;
+  padding: 2px 8px;
+  font-size: 13px;
+  border: none;
+  background: transparent;
+}
+.menubar .MuiButton-root:hover,
+.menubar .MuiButton-root.open {
+  background: rgba(255, 255, 255, 0.1);
+}
+.project-tabs {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin-left: 8px;
+}
+.project-tabs .MuiTabs-root {
+  min-height: 0;
+  height: 100%;
+  min-width: 0;
+}
+.project-tabs .MuiTabs-scroller {
+  display: flex;
+}
+.project-tabs .MuiTab-root {
+  min-height: 0;
+  height: 100%;
+  min-width: 0;
+  max-width: 240px;
+  padding: 0 4px 0 12px;
+  font-size: 13px;
+  color: var(--text-dim);
+  border-right: 1px solid var(--border);
+  background: transparent;
+  border-radius: 0;
+}
+.project-tabs .MuiTab-root:first-of-type {
+  border-left: 1px solid var(--border);
+}
+.project-tabs .MuiTab-root.Mui-selected {
+  color: #fff;
+  background: var(--bg);
+}
+.project-tab-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.project-tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.project-tabs .project-tab-close {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  color: inherit;
+  background: transparent;
+  visibility: hidden;
+}
+.project-tabs .project-tab-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.project-tab-dot {
+  display: none;
+  font-size: 11px;
+}
+/* The close button shows on the active tab and the one pointed at. A tab with unsaved
+   changes shows a dot in its place, until it's pointed at. */
+.project-tabs .Mui-selected .project-tab-close,
+.project-tabs .MuiTab-root:hover .project-tab-close,
+.project-tabs .unsaved .project-tab-close {
+  visibility: visible;
+}
+.project-tabs .unsaved:not(:hover) .project-tab-dot {
+  display: inline;
+}
+.project-tabs .unsaved:not(:hover) .project-tab-close svg {
+  display: none;
+}
+.project-tabs .project-tabs-new {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin: 0 6px;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
   color: var(--text-dim);
 }
-.app-version:hover .app-version-label,
-.app-version:focus-visible .app-version-label {
+.project-tabs .project-tabs-new:hover {
   color: var(--text);
+  background: rgba(255, 255, 255, 0.1);
 }
-/* Starts at the label's bottom edge; its transparent top padding bridges the gap to the
-   card, so moving the pointer from the label onto the card keeps it open. */
-.app-version-popover {
-  position: absolute;
-  top: 100%;
-  left: -8px;
-  z-index: 1000;
-  padding-top: 8px;
-  visibility: hidden;
-  opacity: 0;
-  /* Hide after a short delay, so a brief slip off the card doesn't close it. */
-  transition: opacity 120ms ease 150ms, visibility 0s linear 270ms;
-}
-/* Keyboard focus also opens it; mouse focus (e.g. after clicking the link) doesn't keep it open. */
-.app-version:hover .app-version-popover,
-.app-version:focus-visible .app-version-popover,
-.app-version:has(:focus-visible) .app-version-popover {
-  visibility: visible;
-  opacity: 1;
-  transition-delay: 0s;
-}
-.app-version-card {
+
+/* What the editor shows when no project is open (StartPage.tsx). */
+.start-page {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px 10px;
-  white-space: nowrap;
-  font-size: 12px;
-  color: var(--text);
-  background: var(--bg-2);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  justify-content: center;
+  padding: 10vh 24px 24px;
 }
-.app-version-card a {
-  color: #4fc1ff;
+.start-page .MuiButton-root {
+  border-radius: 3px;
 }
-.toolbar select {
-  max-width: 200px;
+.start-page .MuiButton-outlined {
+  border-color: var(--border);
+  background: transparent;
 }
-.sep {
-  width: 1px;
-  height: 18px;
-  background: var(--border);
-  margin: 0 4px;
+.start-page .MuiListItemButton-root {
+  border: none;
+  background: transparent;
+  white-space: normal;
 }
 
 .statusbar {
@@ -983,6 +1071,28 @@ dialog.new-project h2 {
 }
 .new-project-name input {
   padding: 4px 8px;
+}
+.new-project-location {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.new-project-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dim);
+}
+dialog.text-prompt .choice-message {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+dialog.text-prompt p {
+  margin: 0 0 12px;
+  max-width: 420px;
 }
 dialog.text-prompt label {
   display: flex;

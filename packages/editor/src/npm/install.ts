@@ -62,10 +62,40 @@ function pickVersion(pack: { distTags: Record<string, string>; versions: Record<
 
 const rootDeps = (pkg: PackageJson): DepMap => ({ ...(pkg.devDependencies ?? {}), ...(pkg.dependencies ?? {}) });
 
+/**
+ * package.json without the devDependencies named in `skip`: build tools such as vite,
+ * which a project on disk lists for `npm run dev` but the editor can't install.
+ */
+export function withoutDevDeps(pkg: PackageJson, skip: Iterable<string>): PackageJson {
+  const names = new Set(skip);
+  if (!pkg.devDependencies || !Object.keys(pkg.devDependencies).some((n) => names.has(n))) return pkg;
+  return { ...pkg, devDependencies: Object.fromEntries(Object.entries(pkg.devDependencies).filter(([n]) => !names.has(n))) };
+}
+
+/**
+ * The lockfile with only the packages that `pkg`'s dependencies need. A lockfile npm
+ * wrote also has the build tools withoutDevDeps leaves out, and everything they need.
+ */
+export function reachableLock(lock: Lockfile, pkg: PackageJson): Lockfile {
+  const tree = new Map(Object.entries(lock.packages).filter(([loc]) => loc));
+  const keep = new Set<string>(['']);
+  const queue: [from: string, name: string][] = Object.keys(rootDeps(pkg)).map((name) => ['', name]);
+  while (queue.length) {
+    const [from, name] = queue.shift()!;
+    const hit = findVisible(tree, from, name);
+    if (!hit || keep.has(hit[0])) continue;
+    keep.add(hit[0]);
+    const e = hit[1] as LockEntry;
+    for (const dep of Object.keys({ ...e.dependencies, ...e.optionalDependencies, ...e.peerDependencies })) queue.push([hit[0], dep]);
+  }
+  if (keep.size === Object.keys(lock.packages).length) return lock;
+  return { ...lock, packages: Object.fromEntries(Object.entries(lock.packages).filter(([loc]) => keep.has(loc))) };
+}
+
 /** True when the lockfile was produced from exactly these package.json dependencies. */
-export function lockMatches(pkg: PackageJson, lock: Lockfile | undefined): boolean {
+export function lockMatches(pkg: PackageJson, lock: Lockfile | undefined, skip: Iterable<string> = []): boolean {
   if (!lock?.packages?.['']) return false;
-  const root = lock.packages[''] as PackageJson;
+  const root = withoutDevDeps(lock.packages[''] as PackageJson, skip);
   const same = (a: DepMap = {}, b: DepMap = {}) =>
     Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => b[k] === v);
   return same(pkg.dependencies, root.dependencies) && same(pkg.devDependencies, root.devDependencies);

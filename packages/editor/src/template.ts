@@ -15,6 +15,7 @@
 // Vite needs the glob patterns written out literally, so the lists are repeated. They
 // are relative to this file: the templates are three folders up, outside the editor.
 import semver from 'semver';
+import gitignore from '../../../templates/dashboard/.gitignore?raw';
 
 const rawText = import.meta.glob<string>(
   [
@@ -43,11 +44,11 @@ const rawBinary = import.meta.glob<string>(
 // Files only the standalone toolchain uses. They're left out of new projects and
 // added back when a project is exported. Every template uses the same tooling, so
 // exports take it from the default template.
-const rawToolingFiles = import.meta.glob<string>(['../../../templates/dashboard/vite.config.*', '../../../templates/dashboard/.gitignore'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-});
+const rawToolingFiles: Record<string, string> = {
+  ...import.meta.glob<string>('../../../templates/dashboard/vite.config.*', { query: '?raw', import: 'default', eager: true }),
+  // Globs leave out dotfiles, even named ones.
+  '../../../templates/dashboard/.gitignore': gitignore,
+};
 
 /** The template new projects start from unless another is picked. */
 export const DEFAULT_TEMPLATE = 'dashboard';
@@ -118,6 +119,12 @@ function toolingDeps(versions: Record<string, string[]>): DepMap {
   const kept = editorDeps(all, versions, false) ?? {};
   return Object.fromEntries(Object.entries(all).filter(([name]) => !(name in kept)));
 }
+
+/**
+ * The names of the template's build tools that the editor can't install. A project
+ * on disk keeps them in its package.json, for `npm run dev`; the editor skips them.
+ */
+export const toolingNames = (versions: Record<string, string[]>): string[] => Object.keys(toolingDeps(versions));
 
 /** A JSON object, or undefined when `text` isn't one (left for npm to report). */
 function parseObject(text: string | Uint8Array | undefined): Record<string, any> | undefined {

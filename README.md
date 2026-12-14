@@ -5,9 +5,10 @@ A browser-based React + TypeScript editor that runs as a static site served over
 - Monaco editor with TypeScript IntelliSense; types come from the installed packages. Go to Definition (F12 or Ctrl+click) opens the file it leads to, and a package's types open read-only.
 - Ctrl+S saves, rebuilds with esbuild-wasm, and reloads the preview beside the editor.
 - An npm package manager in the browser. It installs from an offline registry bundled into the site, from `.tgz` files you import, and, if you turn it on, from registry.npmjs.org.
-- **Download site** gives a zip with `index.html` and its static assets. The page works from any web server and also opens from `file://`.
-- **Export project** / **Import project**: a source zip laid out like a Vite app that runs on its own with `npm install` then `npm run dev` or `npm run build`. Export adds the template's `scripts`, build tooling (vite, `@vitejs/plugin-react`, typescript), `vite.config.ts` and `.gitignore` wherever the project has none. The `package-lock.json` pins what the editor installed; `npm install` adds the tooling to it, so use `npm install` rather than `npm ci` the first time. Import removes the tooling again, since the editor can't install it.
-- **New** starts a project from one of the starter templates. Projects are stored in IndexedDB in each user's browser.
+- A title bar with the **File** menu (and **View** in the desktop app, and **Help**) and a tab for each open project. A tab shows a dot while its project has unsaved changes; closing it asks whether to save them. Switching tabs keeps each project's unsaved changes and open files.
+- **File → Export Site (.zip)** gives a zip with `index.html` and its static assets. The page works from any web server and also opens from `file://`.
+- **File → Export Project (.zip)** / **Import Project (.zip)**: a source zip laid out like a Vite app that runs on its own with `npm install` then `npm run dev` or `npm run build`. Export adds the template's `scripts`, build tooling (vite, `@vitejs/plugin-react`, typescript), `vite.config.ts` and `.gitignore` wherever the project has none. The `package-lock.json` pins what the editor installed; `npm install` adds the tooling to it, so use `npm install` rather than `npm ci` the first time. In the web app, Import removes the tooling again, since the editor can't install it.
+- **File → New Project** starts a project from one of the starter templates. The web app keeps projects in IndexedDB in each user's browser. The desktop app keeps each one in a folder on disk, as a Vite project (see [Projects on disk](#projects-on-disk-desktop-app)).
 
 ## Repository layout
 
@@ -55,18 +56,28 @@ An app calls `mountEditor(element, { host })` (`packages/editor/src/mount.tsx`).
 
 | Host member | Web | Desktop |
 | --- | --- | --- |
-| `saveFile`: Export project and Download site | Downloads the zip | Asks where to save it |
-| `folders` (optional): folders on disk the user picked | None, so there's no Robot tab | The Robot tab |
+| `saveFile`: Export Project and Export Site | Downloads the zip | Asks where to save it |
+| `projects`: where projects are kept (`ProjectStore`) | `browserProjects`: IndexedDB | `diskProjects(folders)`: folders on disk |
+| `folders` (optional): folders on disk the user picked | None, so there's no Robot tab | Projects on disk, and the Robot tab |
+| `window` (optional): the window, when the editor draws its title bar | None: the page's title bar is in the browser's window | The View menu (zoom, full screen, developer tools), **File → Exit**, and the shortcuts a browser keeps for itself (Ctrl+N, Ctrl+O, Ctrl+W) |
 
 To add one, add the member to `EditorHost`, use it through `host()` in the editor, and implement it in the apps that have it. In the desktop app, a feature that needs Node or the operating system goes through the bridge:
 
 - `src/shared/bridge.ts`: the `ElectronBridge` interface and its IPC channel names
 - `src/preload/preload.ts`: exposes the bridge to the page as `window.fwcElectron`
 - `src/main/main.ts`: handles the IPC calls; it rejects calls that don't come from the editor's own page
-- `src/main/folders.ts`: `folders`. It reaches only folders picked in its folder dialog, remembered in `folders.json` in the app's data folder, and paths can't leave them
+- `src/main/folders.ts`: `folders`. It reaches only folders picked in its folder dialog or made in one (and `Documents/FWC Projects`), remembered in `folders.json` in the app's data folder, and paths can't leave them
 - `src/renderer/main.ts`: mounts the editor with a host that calls the bridge
 
-The desktop app serves the built editor from `fwc://app/`, a standard scheme, so `fetch`, module workers and IndexedDB work as over HTTP. Like the web editor on plain HTTP it isn't a secure context, so the preview can open `ws://` connections to the robot. In development the page comes from `http://localhost`, which is a secure context. Projects are stored in the app's own IndexedDB, separate from any browser's.
+The desktop app serves the built editor from `fwc://app/`, a standard scheme, so `fetch`, module workers and IndexedDB work as over HTTP. Like the web editor on plain HTTP it isn't a secure context, so the preview can open `ws://` connections to the robot. In development the page comes from `http://localhost`, which is a secure context.
+
+The window has no frame of its own: the editor draws the title bar and its menus with Material UI, the same as in the web app, and the system draws the window's buttons over the title bar's right end (`titleBarOverlay`). The title bar leaves room for them with the CSS `env(titlebar-area-*)` values. There's no system menu bar, except on macOS.
+
+### Projects on disk (desktop app)
+
+In the desktop app each project is a folder, by default in `Documents/FWC Projects`; **New Project** can put it elsewhere, and **File → Open Folder** opens one that's already there, such as one made with `npm create vite`. The folder is a Vite project as Export Project makes it: `npm install` then `npm run dev` or `npm run build` run it, and its files are the ones the editor shows. The editor reads every file except `node_modules/`, `dist/` and `.git/`, and writes a file when you save it. It doesn't watch the folder, so after changing files elsewhere, close the project and open it again. **Rename Project** renames the folder. There's no Delete: delete the folder in the file manager (**File → Show in Folder**).
+
+The project's `package.json` lists the build tools (vite, `@vitejs/plugin-react`, typescript), which the editor skips: it can't install them, and the preview doesn't need them. The editor writes `package-lock.json` when there's none or the dependencies change. After `npm install`, the lockfile can name versions the editor's offline registry doesn't have; then the editor resolves its own, in memory, and leaves npm's lockfile as it is.
 
 ### The Robot tab (desktop app)
 
@@ -74,16 +85,16 @@ The **Robot** tab links a project to a WPILib robot project on disk, remembered 
 
 1. **Simulator WebSocket server**: adds `wpi.sim.addWebsocketsServer().defaultEnabled = true` to `build.gradle`, or turns it on where it's off. The simulator templates connect to it.
 2. **Web server in the robot code**: adds `WebServer.start(5800, Filesystem.getDeployDirectory().getPath())` to the constructor of the robot class (the class that extends `TimedRobot`, `OpModeRobot` or another robot base class; `Robot.java` if several do), with its imports: `org.wpilib.*` in 2027 projects, `edu.wpi.first.*` before. It's the line Elastic uses, so a project that already has it is done. In simulation the deploy folder is the project's `src/main/deploy`, so the same line serves it on `localhost`.
-3. **Dashboard in the deploy folder**: builds the dashboard as **Download site** does and copies it to `src/main/deploy/dashboard/`, replacing what was there. It writes `fwc-dashboard.json` there and won't replace a folder without it. Deploying the robot code puts the dashboard on the robot, at `http://10.TE.AM.2:5800/dashboard/` (the team number comes from `.wpilib/wpilib_preferences.json`); while simulating it's at `http://localhost:5800/dashboard/`.
+3. **Dashboard in the deploy folder**: builds the dashboard as **Export Site** does and copies it to `src/main/deploy/dashboard/`, replacing what was there. It writes `fwc-dashboard.json` there and won't replace a folder without it. Deploying the robot code puts the dashboard on the robot, at `http://10.TE.AM.2:5800/dashboard/` (the team number comes from `.wpilib/wpilib_preferences.json`); while simulating it's at `http://localhost:5800/dashboard/`.
 4. **Delete old files when deploying**: sets `deleteOldFiles = true` in the `build.gradle` deploy artifact for `src/main/deploy` (DeployUtils keeps old files when it isn't set). Each dashboard build has new file names, so without it earlier builds pile up on the robot. It deletes any file in the robot's deploy folder that isn't in `src/main/deploy`, including ones put there some other way.
 
 The edits keep the files' line endings and do nothing when the change is already there. The logic is in `packages/editor/src/robot/robotProject.ts`; it reads and writes only through the host's `folders`.
 
-Both apps build with the editor's Vite plugin, `fwcEditor()` from `fwc-editor/vite` (`packages/editor/vite.ts`): the build info shown in the toolbar, the offline registry as the public folder, relative URLs, ES workers, and access to the editor's files and the templates.
+Both apps build with the editor's Vite plugin, `fwcEditor()` from `fwc-editor/vite` (`packages/editor/vite.ts`): the build info shown in **Help → About**, the offline registry as the public folder, relative URLs, ES workers, and access to the editor's files and the templates.
 
 ## Starter templates
 
-**New** in the editor's toolbar asks for a name and the template to start from. Each template is a standalone Vite + React + TypeScript app in `templates/<id>/`, built with `@frc-web-components/react`, which provides the NetworkTables and simulator connections and the dashboard components. The dashboard and the Field Planner also use Material UI, and a switch in their title bars connects them to a simulated robot (`localhost`) or a real one (by team number, at `10.TE.AM.2`). The field images in their `public/field-images/` are copied from the frc-web-components repository.
+**New Project** (in the File menu, or **+** after the project tabs) asks for a name and the template to start from, and in the desktop app the folder to make it in. Each template is a standalone Vite + React + TypeScript app in `templates/<id>/`, built with `@frc-web-components/react`, which provides the NetworkTables and simulator connections and the dashboard components. The dashboard and the Field Planner also use Material UI, and a switch in their title bars connects them to a simulated robot (`localhost`) or a real one (by team number, at `10.TE.AM.2`). The field images in their `public/field-images/` are copied from the frc-web-components repository.
 
 | Template | What it is |
 | --- | --- |
@@ -114,7 +125,7 @@ npm run build -w frc-dashboard
 
 Run `npm run dev -w @frc-web-components/react` beside it to rebuild the package as you change it.
 
-`packages/editor/src/template.ts` embeds every folder in `templates/` into the editor at build time. To add a template, add a folder with a `package.json` and an `index.html`: its `<title>` is the name the New dialog shows and the `description` in its `package.json` is the text under it. `dashboard` is listed first and is what the first project starts from. The in-browser copy leaves out tests (`*.test.*`, `*.spec.*`), `vite.config.*`, dotfiles, `package-lock.json` and the `scripts` field. It also drops dependencies the editor's registry can't install, such as vite. Export project adds the scripts, tooling and config back, taken from the dashboard template. The remaining dependencies are pinned to the newest version available. When you add a runtime dependency to a template, also add it to `registry.config.json`, or new projects won't get it. The dependencies of `local` packages are added for you. Text files are built into the editor's JS. Binary files (images, fonts, audio, video, `.wasm`, `.pdf`) are emitted as separate assets and fetched when a project is created. A file that's in more than one template, such as a field image, is emitted once.
+`packages/editor/src/template.ts` embeds every folder in `templates/` into the editor at build time. To add a template, add a folder with a `package.json` and an `index.html`: its `<title>` is the name the New dialog shows and the `description` in its `package.json` is the text under it. `dashboard` is listed first and is what the first project starts from. The in-browser copy leaves out tests (`*.test.*`, `*.spec.*`), `vite.config.*`, dotfiles, `package-lock.json` and the `scripts` field. It also drops dependencies the editor's registry can't install, such as vite. Export Project, and a new project on disk, add the scripts, tooling and config back, taken from the dashboard template. The remaining dependencies are pinned to the newest version available. When you add a runtime dependency to a template, also add it to `registry.config.json`, or new projects won't get it. The dependencies of `local` packages are added for you. Text files are built into the editor's JS. Binary files (images, fonts, audio, video, `.wasm`, `.pdf`) are emitted as separate assets and fetched when a project is created. A file that's in more than one template, such as a field image, is emitted once.
 
 ## Previewing a component
 
@@ -157,8 +168,10 @@ src/
   index.ts               the library's entry: mountEditor and the host types
   mount.tsx              mountEditor(): renders the editor with the app's host
   host.ts                what apps do differently (EditorHost), with the browser's defaults
+  lib/projects.ts        where projects are kept: IndexedDB (browserProjects) or folders on disk (diskProjects)
   robot/robotProject.ts  the Robot tab's checks and edits of a WPILib robot project
-  workspace.ts           central controller: files, models, save/build/install/export
+  workspace.ts           central controller: open projects, files, models, save/build/install/export
+  theme.ts               the Material UI theme of the title bar, its menus and the start page
   bundler/
     bundler.worker.ts    esbuild-wasm in a Web Worker, holding an in-memory copy of the files
     resolve.ts           Node-style resolution (exports/imports conditions, browser field)
@@ -177,7 +190,8 @@ src/
   preview/harness.ts     entry points: one component with props from the editor, or the app;
                          both report NetworkTables topics to the editor
   preview/codegen.ts     prop bindings -> generated component source
-  components/            React UI; TextPrompt.tsx stands in for window.prompt(), which Electron lacks
+  components/            React UI: TitleBar.tsx (menus, project tabs), StartPage.tsx (no project open);
+                         TextPrompt.tsx stands in for window.prompt(), which Electron lacks
 scripts/build-registry.mjs   builds public/registry/ at build time
 ```
 
