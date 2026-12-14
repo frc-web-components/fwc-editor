@@ -14,7 +14,7 @@
 import { unzipSync, zipSync, strToU8 } from 'fflate';
 import { Store, decoder, encoder, errorMessage } from './lib/store';
 import { host, type ProjectSummary } from './host';
-import { copyDashboard, DASHBOARD_DIR } from './robot/robotProject';
+import { copyDashboard } from './robot/robotProject';
 import { APP_VERSION } from './version';
 import { prefs, type FileContent } from './lib/storage';
 import { askChoice } from './components/TextPrompt';
@@ -1289,7 +1289,7 @@ class Workspace {
     this.set({ robotProject: folder });
   }
 
-  /** Copies the production build into the linked robot project's deploy folder. True when it did. */
+  /** Copies the production build into its folder in the linked robot project's deploy folder. True when it did. */
   async copyDashboardToRobot(): Promise<boolean> {
     const folders = host().folders;
     const root = this.state.robotProject;
@@ -1297,8 +1297,8 @@ class Workspace {
     try {
       const site = await this.buildSite('Copy');
       if (!site) return false;
-      await copyDashboard(folders, root, site, { project: this.state.projectName, version: APP_VERSION });
-      this.notify('info', `Copied the dashboard (${Object.keys(site).length} files) to ${DASHBOARD_DIR}/`);
+      const dir = await copyDashboard(folders, root, site, { project: this.state.projectName, version: APP_VERSION });
+      this.notify('info', `Copied the dashboard (${Object.keys(site).length} files) to ${dir}/`);
       return true;
     } catch (e) {
       this.notify('error', `Could not copy the dashboard: ${errorMessage(e)}`);

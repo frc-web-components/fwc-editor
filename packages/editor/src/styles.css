@@ -1224,3 +1224,24 @@ dialog.text-prompt input {
   gap: 4px;
   overflow-wrap: anywhere;
 }
+.robot-urls-title {
+  font-weight: 600;
+  font-size: 13px;
+}
+.robot-dashboards {
+  list-style: none;
+  margin: 2px 0 6px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.robot-dashboards li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.robot-dashboard-name {
+  flex: 1;
+  min-width: 0;
+}

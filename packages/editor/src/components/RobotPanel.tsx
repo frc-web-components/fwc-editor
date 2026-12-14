@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { host } from '../host';
 import { errorMessage, useStore } from '../lib/store';
 import { workspace } from '../workspace';
+import { askChoice } from './TextPrompt';
 import {
   DASHBOARD_DIR,
   WEB_SERVER_PORT,
   inspectRobotProject,
+  removeDashboard,
   setUpDeleteOldFiles,
   setUpWebServer,
   setUpWebsockets,
@@ -37,6 +39,7 @@ function Step({ done, title, children, action }: { done: boolean; title: string;
 export function RobotPanel() {
   const folders = host().folders!;
   const root = useStore(workspace.store, (s) => s.robotProject);
+  const project = useStore(workspace.store, (s) => s.projectName);
   const [info, setInfo] = useState<RobotProjectInfo>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
@@ -44,13 +47,13 @@ export function RobotPanel() {
   const refresh = useCallback(async () => {
     if (!root) return setInfo(undefined);
     try {
-      setInfo(await inspectRobotProject(folders, root));
+      setInfo(await inspectRobotProject(folders, root, project));
       setError('');
     } catch (e) {
       setInfo(undefined);
       setError(errorMessage(e));
     }
-  }, [folders, root]);
+  }, [folders, root, project]);
   useEffect(() => void refresh(), [refresh]);
 
   const run = async (name: string, action: () => Promise<unknown>) => {
@@ -119,9 +122,19 @@ export function RobotPanel() {
 function Steps({ info, busy, run }: { info: RobotProjectInfo; busy: string; run: (name: string, action: () => Promise<unknown>) => void }) {
   const folders = host().folders!;
   const root = workspace.state.robotProject!;
-  const { websockets, robot, webServerIn, dashboard, team, deleteOldFiles } = info;
+  const { websockets, robot, webServerIn, dashboard, dashboardFolder, blockedBy, dashboards, team, deleteOldFiles } = info;
   const serving = 'path' in robot ? robot.webServer || !!webServerIn : !!webServerIn;
-  const dashboardUrl = (address: string) => `http://${address}:${WEB_SERVER_PORT}/dashboard/`;
+  const dashboardUrl = (address: string, folder?: string) =>
+    `http://${address}:${WEB_SERVER_PORT}/dashboard/${folder === undefined ? '' : encodeURIComponent(folder) + '/'}`;
+  const dir = `${DASHBOARD_DIR}/${dashboardFolder}/`;
+  const remove = async (folder: string, project: string) => {
+    const answer = await askChoice(
+      `Remove the dashboard "${project}" from the robot project?`,
+      ['Cancel', 'Remove'],
+      `Deletes ${DASHBOARD_DIR}/${folder}/ and takes it off the landing page. Copy it again from its project to bring it back.`,
+    );
+    if (answer === 'Remove') run('remove:' + folder, () => removeDashboard(folders, root, folder));
+  };
 
   return (
     <>
@@ -178,16 +191,17 @@ function Steps({ info, busy, run }: { info: RobotProjectInfo; busy: string; run:
           done={dashboard === 'ours'}
           title="Dashboard in the deploy folder"
           action={
-            <button className="primary" onClick={() => run('copy', () => workspace.copyDashboardToRobot())} disabled={!!busy || dashboard === 'other'}>
+            <button className="primary" onClick={() => run('copy', () => workspace.copyDashboardToRobot())} disabled={!!busy || !!blockedBy}>
               {busy === 'copy' ? 'Copying…' : dashboard === 'ours' ? 'Copy again' : 'Copy build'}
             </button>
           }
         >
-          {dashboard === 'other' ? (
-            <span className="error-text">{DASHBOARD_DIR}/ has files the editor didn't put there. Move them to copy the dashboard.</span>
+          {blockedBy ? (
+            <span className="error-text">{blockedBy} has files the editor didn't put there. Move them to copy the dashboard.</span>
           ) : (
             <>
-              {dashboard === 'ours' ? 'Copied to' : 'Builds the dashboard and copies it to'} {DASHBOARD_DIR}/. Copy again after you change the dashboard.
+              {dashboard === 'ours' ? 'Copied to' : 'Builds the dashboard and copies it to'} {dir}, next to the robot project's other dashboards. Copy
+              again after you change the dashboard.
             </>
           )}
         </Step>
@@ -218,22 +232,49 @@ function Steps({ info, busy, run }: { info: RobotProjectInfo; busy: string; run:
 
       {serving && dashboard === 'ours' && (
         <div className="robot-urls">
-          <div>
-            Simulation:{' '}
-            <a href={dashboardUrl('localhost')} target="_blank" rel="noreferrer">
-              {dashboardUrl('localhost')}
-            </a>
-          </div>
-          {team !== null && (
-            <div>
-              Robot, after you deploy:{' '}
-              <a href={dashboardUrl(teamAddress(team))} target="_blank" rel="noreferrer">
-                {dashboardUrl(teamAddress(team))}
-              </a>
-            </div>
+          <div className="robot-urls-title">This dashboard</div>
+          <Link label="Simulation" url={dashboardUrl('localhost', dashboardFolder)} />
+          {team !== null && <Link label="Robot, after you deploy" url={dashboardUrl(teamAddress(team), dashboardFolder)} />}
+        </div>
+      )}
+
+      {dashboards.length > 0 && (
+        <div className="robot-urls">
+          <div className="robot-urls-title">Dashboards in the robot project</div>
+          <ul className="robot-dashboards">
+            {dashboards.map((d) => (
+              <li key={d.folder}>
+                <span className="robot-dashboard-name" title={`${DASHBOARD_DIR}/${d.legacy ? '' : d.folder + '/'}`}>
+                  {d.project}
+                  {d.folder === dashboardFolder && <span className="muted"> (this one)</span>}
+                  {d.legacy && <span className="muted"> (moves to {d.folder}/ on the next copy)</span>}
+                </span>
+                <button onClick={() => void remove(d.folder, d.project)} disabled={!!busy} title={`Delete ${DASHBOARD_DIR}/${d.folder}/`}>
+                  {busy === 'remove:' + d.folder ? 'Removing…' : 'Remove'}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {serving && (
+            <>
+              <div className="muted">A page that links to each of them:</div>
+              <Link label="Simulation" url={dashboardUrl('localhost')} />
+              {team !== null && <Link label="Robot, after you deploy" url={dashboardUrl(teamAddress(team))} />}
+            </>
           )}
         </div>
       )}
     </>
+  );
+}
+
+function Link({ label, url }: { label: string; url: string }) {
+  return (
+    <div>
+      {label}:{' '}
+      <a href={url} target="_blank" rel="noreferrer">
+        {url}
+      </a>
+    </div>
   );
 }
