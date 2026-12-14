@@ -1,0 +1,77 @@
+---
+title: Simulator dashboards
+description: See and drive a simulated robot program's hardware - the driver station, joysticks, motors, sensors - from a web page.
+---
+
+When robot code runs in the WPILib simulator, it can also serve the simulator's **WebSocket** (HALSim WS). Through it, a page sees the robot program's hardware, such as motors, solenoids, LEDs and encoders, and can drive its inputs: the driver station, joysticks, digital inputs and analog voltages. It's a driver station and a test bench in one, in your dashboard.
+
+<Figure src="template-sim" alt="The Simulator Dashboard template connected to a simulated robot, enabled in teleoperated, with its devices listed" caption="The Simulator Dashboard template driving a real robot program in the simulator." />
+
+## Set up the robot project
+
+Turn on the WebSocket server in the robot project's `build.gradle`:
+
+```groovy title="build.gradle"
+wpi.sim.addWebsocketsServer().defaultEnabled = true
+```
+
+The desktop app's [Robot tab](/guide/robot-tab/) adds it for you. Then run the robot code in the simulator. The server is at `ws://localhost:3300/wpilibws`, and talks to **one page at a time**.
+
+This package supports the WPILib 2027 (Systemcore) version of the protocol.
+
+## Connect and read devices
+
+The connection isn't opened by itself, because the server takes one page at a time. Connect where the app needs it:
+
+```tsx
+import { useEffect } from 'react';
+import { useWpilibWsConnection, useWpilibWsDevice, useWpilibWsValue } from '@frc-web-components/react';
+
+export function SimPanel() {
+  const { isConnected, connect, disconnect } = useWpilibWsConnection();
+  useEffect(() => {
+    connect(); // ws://localhost:3300/wpilibws; retries until the simulator is running
+    return disconnect;
+  }, [connect, disconnect]);
+
+  const [ds, setDs] = useWpilibWsDevice('DriverStation');
+  // A DigitalInput(0) in robot code reads the checkbox; a DigitalOutput(1) lights the light.
+  const [limit, setLimit] = useWpilibWsValue('DIO', 0, '<>value');
+  const [light] = useWpilibWsValue('DIO', 1, '<>value');
+
+  if (!isConnected) return <p>Waiting for the simulator…</p>;
+  return (
+    <>
+      <button onClick={() => setDs({ '>robotMode': 2, '>enabled': !ds?.['>enabled'], '>new_data': true })}>
+        {ds?.['>enabled'] ? 'Disable' : 'Enable'}
+      </button>
+      <p>Light: {light ? 'on' : 'off'}</p>
+      <label>
+        <input type="checkbox" checked={limit ?? false} onChange={(e) => setLimit(e.target.checked)} /> Limit switch
+      </label>
+    </>
+  );
+}
+```
+
+| Hook | What it gives |
+| --- | --- |
+| `useWpilibWsDevice(type, device?)` | A device's state and a function that sends fields of it. `device` is a port number, a name such as `"SparkMax[1]"`, or left out for `DriverStation`. |
+| `useWpilibWsValue(type, device, field)` | One field and a function that sends it. |
+| `useWpilibWsDevices(type)` | Every device of a type seen so far. |
+| `useWpilibWsConnection()` | `isConnected`, `connect`, `disconnect` and the address. |
+
+## Field names and directions
+
+A field's name starts with its direction: **`<`** the robot program sets it, **`>`** the page sets it, **`<>`** both. The driver station only reads new values when a message includes `'>new_data': true`. `'>robotMode'` is 1 for autonomous, 2 for teleoperated and 3 for test.
+
+The **Sources** tab lists every device and field of the running program, with their current values, and dragging a field into code writes the `useWpilibWsValue(...)` call for it:
+
+<Figure src="sources-sim" alt="The Sources tab's Simulation section: AddressableLED, AI, CTREPCM, DIO, DriverStation open with its fields, Encoder, Joystick, PWM, RoboRIO and Solenoid" width={300} />
+
+## Learn from the templates
+
+<Gallery>
+  <Figure src="template-sim-basics" alt="Simulation Basics: enable, a button and a light" caption="Simulation Basics: enable the robot, press a button the code reads, see a light it sets." />
+  <Figure src="template-sim" alt="Simulator Dashboard" caption="Simulator Dashboard: driver station, joystick, practice match and every device." />
+</Gallery>

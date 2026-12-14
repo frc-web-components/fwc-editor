@@ -1,0 +1,29 @@
+---
+title: Exporting and sharing
+description: Open the dashboard in its own tab, export it as a website, or export its source as a Vite project.
+---
+
+There are three ways to get a dashboard out of the editor: open it in its own tab, export it as a website, or export its source.
+
+## Open it in its own tab
+
+**↗** above the preview opens the dashboard in a new browser tab, full size, for a quick look on a bigger screen. It's the build from the last save, connected to the robot it picks in its own title bar.
+
+<Figure src="dashboard-popout" alt="The FRC Dashboard full size: match info, autonomous chooser, the field with the robot and its path, battery and status indicators" caption="The FRC Dashboard template in its own tab, connected to a simulated robot." />
+
+## Export Site: the finished dashboard
+
+**File → Export Site (.zip)…** builds the dashboard for production and saves it as a zip: an `index.html` with its scripts, styles and assets. Unzip it and:
+
+- serve the folder from any web server, such as the robot's, a laptop's, or GitHub Pages, at any path, or
+- open `index.html` straight from the disk.
+
+It's what the drive station laptop needs. The desktop app can also put this build in your robot project for the robot to serve; see [Putting a dashboard on the robot](/guide/robot-tab/).
+
+:::tip Browsers and robots
+A page served from an `https://` site can connect to the simulator on the same computer, but browsers block its connections to a robot, whose NetworkTables server isn't secure (`ws://`). For the robot, serve the dashboard over plain `http://`, or open it from the disk.
+:::
+
+## Export Project: the source
+
+**File → Export Project (.zip)…** saves the project's source as a zip laid out as a normal [Vite](https://vite.dev) project, with the build tools added to its `package.json`. Use it to back up a project, to move it to another computer (**File → Import Project**), or to work on it in VS Code; see [Working outside the editor](/dashboards/outside-the-editor/).

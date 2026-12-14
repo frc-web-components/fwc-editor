@@ -1,0 +1,114 @@
+---
+title: Your first dashboard
+description: A step-by-step tutorial - add a shooter speed panel and a status light to the FRC Dashboard template, with live robot data.
+---
+
+In this tutorial you'll add two things to the **FRC Dashboard** template:
+
+- a **Shooter** panel that shows the shooter's speed, made without writing its code by hand, and
+- a new **status light**, by dragging a topic into code.
+
+It takes about ten minutes. You'll need the editor and something publishing NetworkTables topics, ideally your robot code running in the simulator. The screenshots use a simulated robot that publishes `/SmartDashboard/Shooter/Speed`; use any number topic your robot has instead.
+
+## 1. Make the project
+
+Press **+** in the title bar (or **File → New Project…**), name the project, keep **FRC Dashboard** selected, and press **Create**. The editor installs the packages, builds the dashboard and shows it in the preview.
+
+If the dashboard's title bar says **Connected to localhost**, it can see your simulated robot. If not, start the simulator; see [Getting started](/guide/getting-started/#connect-to-a-robot).
+
+## 2. Find the topic
+
+Open the **Sources** tab. It lists every topic the robot publishes. Type `shooter` in **Filter by name** to find the shooter's speed, and check that its value changes as the robot runs.
+
+<Figure src="sources-filtered" alt="The Sources tab filtered by shooter: SmartDashboard/Shooter/Speed 4168.612 and Target Speed 4200" width={300} />
+
+## 3. Try a component with the topic
+
+The template has a `NumberCard` component: a big number with a title. Rather than write code to use it, try it in the preview first:
+
+1. In the **Files** tab, open `src/dashboard/NumberCard.tsx`.
+2. Press **▶ Preview NumberCard** above the component. The preview shows the card on its own, and the **Props** tab lists its props.
+3. Set **title** to `Shooter`. Set **unit** to `RPM` and **decimals** to `0`: pick **Value** for each, then type.
+4. Drag the **Speed** topic from the Sources tab onto the **value** prop.
+
+<Video src="preview-component" title="Previewing NumberCard, typing its title, unit and decimals, and dragging the Shooter Speed topic onto its value prop; the card shows the speed live" caption="Steps 2 to 4: the card shows the shooter's speed, live." />
+
+## 4. Save it as a component
+
+Press **Save as file…** in the Props tab, and save it as `src/dashboard/ShooterSpeed.tsx`. The editor writes a component that renders `NumberCard` with your settings, reading the topic with `useNTValue`:
+
+```tsx title="src/dashboard/ShooterSpeed.tsx"
+import { useNTValue } from '@frc-web-components/react';
+import NumberCard from './NumberCard';
+
+/** NumberCard showing values from NetworkTables. */
+export default function ShooterSpeed() {
+  const [speed = 0] = useNTValue<number>('/SmartDashboard/Shooter/Speed');
+
+  return <NumberCard title="Shooter" value={speed} decimals={0} unit="RPM" />;
+}
+```
+
+`useNTValue` returns the topic's latest value, and the component draws again each time it changes. `speed = 0` is the value to use until the first one arrives.
+
+## 5. Add it to the dashboard
+
+Press **Show app** above the preview to go back to the whole dashboard. Open `src/App.tsx`, and:
+
+1. import the new component, under the other imports:
+   ```tsx title="src/App.tsx"
+   import ShooterSpeed from './dashboard/ShooterSpeed';
+   ```
+2. give it a place in the layout, after the alerts panel:
+   ```tsx title="src/App.tsx" {4-6}
+           <Grid size={{ xs: 12, sm: 6, md: 8 }}>
+             <AlertsPanel />
+           </Grid>
+           <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+             <ShooterSpeed />
+           </Grid>
+         </Grid>
+   ```
+
+Press **Ctrl+S**. The dashboard rebuilds with the shooter panel at the bottom.
+
+<Figure src="first-dashboard-result" alt="App.tsx with the ShooterSpeed import and Grid item, and the preview showing the Shooter panel at 4200 RPM" caption="App.tsx with the new panel, and the dashboard showing it." />
+
+`Grid` comes from Material UI and lays the panels out in 12 columns. `size={{ xs: 12, sm: 6, md: 4 }}` makes the panel the full width on a phone, half on a tablet and a third on a laptop.
+
+## 6. Add a status light
+
+The **Robot** panel shows true/false topics as lights. Its list is in `src/dashboard/topics.ts`, under `indicators`. To add one:
+
+1. Open `src/dashboard/topics.ts`, and in the **Sources** tab find a `boolean` topic. You can pick **boolean** in the type list to see only those.
+2. Add a line to `indicators` with a label, and drag the topic to where its key goes. The editor writes its name, in quotes.
+3. Save.
+
+<Video src="drag-to-code" title="Typing a new indicator line in topics.ts, dragging /Telemetry/Robot/inNeutralZone into it, saving, and the In Neutral Zone light appearing in the Robot panel" caption="Adding an In Neutral Zone light, read from the robot's Epilogue telemetry." />
+
+```ts title="src/dashboard/topics.ts"
+  indicators: [
+    { label: 'Has Game Piece', key: '/SmartDashboard/Has Game Piece' },
+    { label: 'Target Visible', key: '/SmartDashboard/Target Visible' },
+    { label: 'Shooter Ready', key: '/SmartDashboard/Shooter Ready' },
+    // highlight-next-line
+    { label: 'In Neutral Zone', key: '/Telemetry/Robot/inNeutralZone' },
+  ],
+```
+
+## 7. Use it
+
+Press **↗** above the preview to see the whole dashboard in its own tab:
+
+<Figure src="first-dashboard-app" alt="The finished dashboard in its own tab, with the Shooter panel at 4200 RPM at the bottom" caption="The finished dashboard." />
+
+Then get it to the drive station:
+
+- **[Export Site](/guide/exporting/)** gives a zip to open on any computer, or
+- the desktop app's **[Robot tab](/guide/robot-tab/)** puts it on the robot, served at `http://10.TE.AM.2:5800/dashboard/`.
+
+## What next
+
+- Match the rest of `topics.ts` to your robot code.
+- Read [NetworkTables in code](/dashboards/networktables/) to write panels by hand, including ones that send values to the robot.
+- Browse the [components](/dashboards/components/) for gauges, the field, the gyro, swerve drives and more.

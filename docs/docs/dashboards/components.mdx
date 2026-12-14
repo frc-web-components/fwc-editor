@@ -1,0 +1,103 @@
+---
+title: Components
+description: The FRC components in @frc-web-components/react, how to bind them to topics, and what to use from a UI library instead.
+---
+
+`@frc-web-components/react` has the components an FRC dashboard needs that a general UI library doesn't. Each one takes its data as **props**, so you pass it values from `useNTValue`, and reports what the user changes through callbacks such as `onChange`.
+
+```tsx
+import { BooleanBox, useNTValue } from '@frc-web-components/react';
+
+export function IntakeSensor() {
+  const [hasNote = false] = useNTValue<boolean>('/SmartDashboard/Has Note');
+  return <BooleanBox value={hasNote} trueColor="green" falseColor="gray" label="Note" />;
+}
+```
+
+## Try them first
+
+Every component can be tried in the editor before you write code. In the **Packages** tab, press **▶** next to `@frc-web-components/react`, pick a component, and set its props or drag topics onto them. **Save as file…** turns it into code. See [Previewing components](/guide/previewing-components/#components-from-packages).
+
+<Video src="package-component" title="Picking Gyro from @frc-web-components/react's components, and dragging the Heading topic onto its value prop" caption="Trying the Gyro component with the robot's heading." />
+
+## What there is
+
+| Kind | Components |
+| --- | --- |
+| Readouts | `BooleanBox`, `NumberBar`, `VoltageView`, `Gyro`, `BasicFmsInfo`, `NetworkAlerts` |
+| Controls | `SendableChooser`, `Preferences`, `PidController`, `ProfiledPidController`, `PidCommand`, `RobotCommand`, `RobotSubsystem` |
+| Commands v3 | `MechanismStatus`, `CommandTimeline`, `CommandTree` (see [Commands v3](/dashboards/commands/)) |
+| Drawings | `DifferentialDrivebase`, `MecanumDrivebase`, `SwerveDrivebase`, `Mechanism2d` |
+| The 2D field | `Field`, with `FieldRobot`, `FieldPath` and `FieldElement`, and objects of your own (see [The 2D field](/dashboards/field/)) |
+| Canvas | `Canvas`, with `CanvasRect`, `CanvasCircle`, `CanvasNGon`, `CanvasLine`, `CanvasText`, `CanvasGroup` and `CanvasMjpgStream` (a camera stream) |
+| 3D field | `Field3d` and `Urdf`, in `@frc-web-components/react/field3d` |
+
+Point at a component's name in the code editor to see its props and what each one does.
+
+## Reading WPILib's tables
+
+Some WPILib classes publish a whole table. These hooks read one into the props a component takes:
+
+| Hook | Reads | For |
+| --- | --- | --- |
+| `useFmsInfo('/FMSInfo')` | the match, from `DriverStation` | `BasicFmsInfo` |
+| `useMechanism2dRoots('/SmartDashboard/Arm')` | a `Mechanism2d` put on SmartDashboard | `Mechanism2d` |
+| `useSwerveDrive('/Mechanisms/swerve')` | swerve telemetry from YAMS and YAGSL 2027 (and older YAGSL tables) | `SwerveDrivebase` |
+| `useScheduler()` | the commands v3 scheduler | `MechanismStatus`, `CommandTimeline`, `CommandTree` |
+
+```tsx
+import { SwerveDrivebase, useSwerveDrive } from '@frc-web-components/react';
+
+export function Swerve() {
+  const drive = useSwerveDrive('/Mechanisms/swerve');
+  return <SwerveDrivebase {...drive} style={{ width: 360 }} />;
+}
+```
+
+<Figure src="template-swerve" alt="SwerveDrivebase drawing a swerve robot with each module's speed and angle" width={520} caption="SwerveDrivebase, in the Swerve Drive template." />
+
+## Examples from the FRC Dashboard template
+
+```tsx title="Battery voltage and status lights (RobotStatusPanel.tsx)"
+const [voltage = 0] = useNTValue<number>('/SmartDashboard/Battery Voltage');
+<VoltageView value={voltage} min={8} max={13} numTickMarks={6} style={{ width: '100%' }} />
+
+const [ready = false] = useNTValue<boolean>('/SmartDashboard/Shooter Ready');
+<BooleanBox value={ready} trueColor="#43a047" falseColor="#3a3f47" style={{ width: '100%', height: 56, borderRadius: 8 }} />
+```
+
+```tsx title="Heading (HeadingPanel.tsx)"
+const [heading = 0] = useNTValue<number>('/SmartDashboard/Heading');
+<Gyro value={heading} precision={1} style={{ width: 240, height: 240 }} />
+```
+
+```tsx title="Alerts from WPILib's Alert class (AlertsPanel.tsx)"
+const key = (name: string) => `/SmartDashboard/Alerts/${name}`;
+const [errors = []] = useNTValue<string[]>(key('errors'));
+const [warnings = []] = useNTValue<string[]>(key('warnings'));
+const [infos = []] = useNTValue<string[]>(key('infos'));
+<NetworkAlerts hideTitle errors={errors} warnings={warnings} infos={infos} />
+```
+
+## What to use a UI library for
+
+Text, buttons, switches, sliders, tabs, tables, cards and layout come from a UI library. The templates use [Material UI](https://mui.com/material-ui/), already installed; for example a slider that sets a topic:
+
+```tsx
+import Slider from '@mui/material/Slider';
+
+const [target = 0, setTarget] = useNTValue<number>('/SmartDashboard/Shooter/Target Speed');
+<Slider value={target} min={0} max={6000} step={100} onChange={(_, v) => setTarget(v as number)} valueLabelDisplay="auto" />
+```
+
+For charts, use a chart library; see [Live charts](/dashboards/charts/).
+
+## Images and models
+
+The components load their images from your app's own files, so they work offline. Keep these in `public/`:
+
+| Path | Used by |
+| --- | --- |
+| `field-images/` | `Field`'s field images. The templates already have them. |
+| `no-camera-stream.jpg` | `CanvasMjpgStream`, until the stream connects. `waitImage` changes the path. |
+| `3d-models/` | `Field3d`'s field and robot models. `assetPathPrefix` changes the folder. |

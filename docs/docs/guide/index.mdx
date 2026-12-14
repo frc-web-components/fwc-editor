@@ -1,0 +1,41 @@
+---
+title: What is the FWC Editor?
+sidebar_label: Introduction
+description: An editor for building FRC robot dashboards with React and TypeScript, that works without the internet.
+slug: /guide/
+---
+
+The FWC Editor is where you build a **dashboard** for an FRC robot: a page that shows what the robot is doing (match time, sensor values, where it is on the field, which commands are running) and lets the drive team change settings, such as the autonomous routine.
+
+A dashboard made in the editor is a small **React** app written in **TypeScript**. While you write it, the editor:
+
+- builds it each time you save, and shows it running beside the code,
+- connects it to the robot simulator on your computer or to your robot, so you work with live data,
+- lists every NetworkTables topic the robot publishes, which you can drag into code or onto a component's props,
+- installs npm packages from a copy kept inside the editor, so it works with no internet,
+- exports the finished dashboard as a website, or puts it in your robot project for the robot to serve.
+
+<Video src="first-run" title="Opening the editor for the first time: it makes a project from the FRC Dashboard template and shows it, connected to a simulated robot" caption="The first time you open the editor, it makes a project from the FRC Dashboard template and shows it running, connected to the robot simulator." />
+
+## The web app and the desktop app
+
+The editor comes in two forms, which work the same way:
+
+| | Web app | Desktop app |
+| --- | --- | --- |
+| What it is | A website, served from any web server over plain `http://`, even one on the robot's network with no internet | A program for Windows, macOS and Linux |
+| Where projects are kept | In your browser, on that computer | In folders on your computer, as normal Vite projects |
+| Exporting | Downloads zips | Asks where to save the zips |
+| Robot tab | No | Yes: puts the dashboard in your robot project, so the robot serves it ([Putting a dashboard on the robot](/guide/robot-tab/)) |
+
+Start with whichever you have. Everything in these docs works in both unless it says **desktop app only**.
+
+## What you'll need
+
+- A computer with a recent Chrome, Edge or Firefox (the web app), or the desktop app.
+- For live data, a robot to connect to. That can be the **WPILib robot simulator** running your robot code on the same computer, or your robot over its network. Without one the editor still works, but the dashboard shows no values. Several of the starter templates include a practice robot that runs inside the page, so you can try them with no robot at all.
+
+## Where to go next
+
+- **[Getting started](/guide/getting-started/)**: open the editor, find your way around and make your first change.
+- **[Building dashboards](/dashboards/)**: how a dashboard is put together, and a step-by-step first dashboard.

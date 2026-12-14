@@ -1,0 +1,37 @@
+---
+title: The desktop app
+description: What the desktop app adds - projects as folders on disk, opening existing Vite projects, the View menu and the Robot tab.
+---
+
+The desktop app is the same editor in a window of its own, with what a browser can't do.
+
+<Figure src="desktop-start-page" alt="The desktop app's start page: New project, Open folder and Import .zip" caption="The desktop app's start page, with File, View and Help menus." />
+
+## Projects are folders
+
+Each project is a folder on your computer, by default in `Documents/FWC Projects`. The New project dialog shows where it will go, and **Change…** picks another folder:
+
+<Figure src="desktop-new-project" alt="The New project dialog with Name: Match Dashboard and Location: C:\Users\you\Documents\FWC Projects\Match Dashboard" width={640} />
+
+The folder is a normal [Vite](https://vite.dev) project, so the same files work outside the editor: `npm install`, then `npm run dev` or `npm run build` (see [Working outside the editor](/dashboards/outside-the-editor/)). You can keep it in Git with the rest of your team's code.
+
+- **File → Open Folder…** opens a folder that's already there, such as an exported project, or a Vite app made with `npm create vite`.
+- **File → Open Recent** lists projects you've opened.
+- **File → Show in Folder** opens the project's folder in your file manager. There's no Delete: delete the folder there.
+- **File → Rename Project…** renames the folder too.
+
+<Figure src="desktop-file-menu" alt="The desktop app's File menu, with Open Folder, Open Recent, Show in Folder and Exit" width={320} />
+
+The editor reads the folder when you open the project and writes a file when you save it. It doesn't notice changes made by other programs while the project is open: close the project and open it again to see them.
+
+## The View menu
+
+**View** zooms the whole window in and out (**Ctrl+=**, **Ctrl+-**, **Ctrl+0**), goes full screen (**F11**), and opens the developer tools.
+
+<Figure src="desktop-view-menu" alt="The View menu: Zoom In, Zoom Out, Actual Size, Full Screen, Developer Tools" width={320} />
+
+**Ctrl+N** makes a project, **Ctrl+O** opens a folder and **Ctrl+W** closes the project; a browser keeps these keys for itself, so the web app doesn't have them.
+
+## The Robot tab
+
+Only the desktop app can change files outside its projects, so only it has the **Robot** tab, which puts the dashboard in your robot project. See [Putting a dashboard on the robot](/guide/robot-tab/).

@@ -20,6 +20,7 @@ A browser-based React + TypeScript editor that runs as a static site served over
 | `packages/react/` | [`@frc-web-components/react`](packages/react/README.md): the NT4 client, the NetworkTables store, the React hooks and the dashboard components that dashboards are built with. |
 | `packages/wpilib-ws/` | [`@frc-web-components/wpilib-ws`](packages/wpilib-ws/README.md): a browser client for the simulator's WPILib 2027 WebSocket protocol (HALSim WS). `@frc-web-components/react` depends on it and wraps it in a store and hooks. |
 | `templates/` | The starter projects, one folder each, listed under [Starter templates](#starter-templates). They depend on `@frc-web-components/react`. |
+| `docs/` | The [documentation site](docs/README.md): how to use the editor and how to build dashboards, with screenshots and recordings of the real apps. Its own npm project: `npm run docs` starts it, after `npm --prefix docs install`. |
 
 `packages/wpilib-ws`, `packages/react`, the templates and the apps are npm workspaces, so the templates use the packages from this repository. The templates use React 18. The editor uses React 19, so it has its own `node_modules` and `package-lock.json` instead of being a workspace: with one shared, hoisted `node_modules`, packages used by the templates would load the editor's React. `npm install` at the root installs both. The apps link to the editor (`"fwc-editor": "file:../../packages/editor"`) and don't import React themselves; the editor's Vite plugin points `react` and `react-dom` at the editor's own copy.
 

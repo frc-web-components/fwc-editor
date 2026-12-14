@@ -1,0 +1,46 @@
+---
+title: Editing code
+description: The Files tab, the code editor, saving and building, build errors and the console.
+---
+
+## The Files tab
+
+The **Files** tab lists the project's files. Click a file to open it in the code editor.
+
+- **+ File** makes a new file. Type a path such as `src/dashboard/ShooterPanel.tsx`: folders are made as needed.
+- **Upload** copies files from your computer into the selected folder, such as images for `public/`.
+- Point at a file to show its **rename** (pencil) and **delete** (bin) buttons.
+- **▶** at the end of a file's row previews a component from that file on its own ([Previewing components](/guide/previewing-components/)).
+
+## The code editor
+
+The code editor is Monaco, the editor inside VS Code, so most of VS Code's keys work. It knows the types of the project's files and of the packages it uses, so it completes names as you type, and underlines mistakes in red before you save.
+
+<Figure src="intellisense" alt="The code editor completing useNT to useNTValue, with its type shown beside it" caption="Completions show what a function takes and returns. Press Ctrl+Space to ask for them." />
+
+- **F12**, or **Ctrl+click** a name, goes to where it's defined, even in a package (packages open read-only).
+- Point at a name to see its type and its documentation.
+- **Ctrl+F** finds, **Ctrl+H** replaces, **Ctrl+/** comments out lines.
+- Copy and paste work with the keyboard. (On plain `http://`, the browser doesn't let pages use the clipboard any other way.)
+
+## Saving and building
+
+**Ctrl+S** (**⌘S** on a Mac) saves the file. Saving rebuilds the dashboard and reloads the preview; the status bar shows **✔ Built in … ms**. Unsaved files have a dot on their tab and in the file tree.
+
+<Figure src="unsaved-file" alt="ConnectionBar.tsx with a dot on its tab and in the file tree, and the edited line" width={760} caption="A dot shows a file has unsaved changes." />
+
+Only saved changes are built. **⟳ Reload** above the preview builds again without changing anything, which also restarts the dashboard.
+
+## When the build fails
+
+If the code can't be built, for example because of a missing bracket, the preview lists the errors instead of the dashboard. Click an error's file name to jump to the line.
+
+<Figure src="build-error" alt="The preview showing Build failed: src/App.tsx:22:12 Unexpected /, and the code editor underlining the line" caption="A syntax error: the build stops, and the code editor underlines the line too." />
+
+The build doesn't check types, so a dashboard with a type error (red underline) still builds and runs. It's worth fixing them anyway: they're usually bugs.
+
+## The console
+
+The **Console** tab under the preview shows what the dashboard writes with `console.log`, `console.warn` and `console.error`, and errors thrown while it runs. A red number on the tab counts the errors. **Clear** empties it.
+
+Use it the way you'd use `System.out.println` in robot code: `console.log('speed', speed)` in a component prints each time it renders.

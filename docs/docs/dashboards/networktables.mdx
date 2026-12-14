@@ -1,0 +1,102 @@
+---
+title: NetworkTables in code
+description: Connect to the robot, read and write topics with useNTValue, work with structs, and publish the right data from robot code.
+---
+
+The hooks in `@frc-web-components/react` connect a dashboard to NetworkTables. They work in any React app, in the editor or out of it.
+
+## Reading a topic
+
+`useNTValue(key)` returns a topic's latest value, and re-renders the component each time it changes:
+
+```tsx
+import { useNTValue } from '@frc-web-components/react';
+
+export function Speed() {
+  const [speed = 0] = useNTValue<number>('/SmartDashboard/Shooter/Speed');
+  return <p>{speed.toFixed(0)} rpm</p>;
+}
+```
+
+- The type in `<number>` says what the value is: `number`, `boolean`, `string`, `number[]`, `string[]`, `boolean[]`, or a struct's fields (below).
+- Until the first value arrives the value is `undefined`; `= 0` gives a value to use until then.
+- The key is the topic's full name. Find it in the [Sources](/guide/sources/) tab, and drag it into the code instead of typing it.
+
+## Writing a topic
+
+The second item `useNTValue` returns publishes a new value:
+
+```tsx
+const [enabled = false, setEnabled] = useNTValue<boolean>('/SmartDashboard/Intake Enabled');
+
+return <button onClick={() => setEnabled(!enabled)}>{enabled ? 'Disable intake' : 'Enable intake'}</button>;
+```
+
+The robot code reads it like any other entry, such as `SmartDashboard.getBoolean("Intake Enabled", false)`. Components that let the driver choose, like `SendableChooser`, `Preferences` and the PID tuners, report changes through callbacks such as `onChange`; pass them a setter:
+
+```tsx title="src/dashboard/AutoChooserPanel.tsx (simplified)"
+const key = (name: string) => `/SmartDashboard/Auto Chooser/${name}`;
+const [options = []] = useNTValue<string[]>(key('options'));
+const [active = ''] = useNTValue<string>(key('active'));
+const [selected, setSelected] = useNTValue<string>(key('selected'));
+
+return <SendableChooser options={options} active={active} selected={selected} onChange={setSelected} />;
+```
+
+## Structs
+
+WPILib publishes geometry and kinematics as **structs**, such as `Pose2d`, `Rotation2d` and `SwerveModuleState[]`. They arrive decoded, as objects with the struct's fields:
+
+```tsx
+import { useNTValue, type Pose2d } from '@frc-web-components/react';
+
+const [pose] = useNTValue<Pose2d>('/Telemetry/Robot/poseEstimator/getEstimatedPose');
+// pose?.translation.x, pose?.translation.y, pose?.rotation.value (radians)
+```
+
+Open a struct topic in the Sources tab to see its fields and their names. Protobuf topics are decoded too, with `ProtoDecoder` from `@frc-web-components/react/proto`.
+
+## Connection status
+
+`useNTConnection()` tells whether the dashboard is connected, and to what:
+
+```tsx
+const { isConnected, address } = useNTConnection();
+return <Chip color={isConnected ? 'success' : 'default'} label={isConnected ? `Connected to ${address}` : 'Not connected'} />;
+```
+
+`useNTKeys()` lists every topic seen so far, and `useNTKeyExists(key)` tells whether one has been, for example to show *No chooser at /SmartDashboard/Auto Chooser* when the robot doesn't publish it. `useNTSubtree(key)` reads a whole table as a tree.
+
+## Choosing the robot
+
+The app connects once, usually in `App` through a hook like the templates' `useRobotConnection` (see [How a dashboard works](/dashboards/#connecting-to-the-robot)). `connect` takes:
+
+- `'localhost'`: the simulator on this computer,
+- a team number, such as `2423`: the robot at `10.24.23.2`,
+- any host name or address.
+
+`useConnectionSettings` remembers whether the user picked simulation or a robot, and the team number, in the browser. The templates' title bars use it.
+
+## From the robot code
+
+Anything the robot publishes to NetworkTables can be shown. Some common ways, in Java:
+
+```java
+// SmartDashboard: one value at a time, under /SmartDashboard/
+SmartDashboard.putNumber("Shooter/Speed", flywheel.getVelocity());
+SmartDashboard.putBoolean("Has Game Piece", intake.hasGamePiece());
+SmartDashboard.putData("Auto Chooser", autoChooser);  // a SendableChooser
+SmartDashboard.putData("Field", field);               // a Field2d
+
+// Epilogue: every @Logged field and method, under /Telemetry/
+@Logged
+public class Robot extends TimedRobot { ... }        // and Epilogue.update(this) in robotPeriodic
+
+// Struct publishers, for geometry
+StructPublisher<Pose2d> pose = NetworkTableInstance.getDefault()
+    .getStructTopic("/Robot/Pose", Pose2d.struct).publish();
+```
+
+:::tip Keep keys in one place
+Put the keys the dashboard reads in one file, as the FRC Dashboard template does in `src/dashboard/topics.ts`. When the robot code changes a name, there's one line to fix.
+:::

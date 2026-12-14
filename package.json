@@ -25,6 +25,8 @@
     "build:packages": "npm run build -w @frc-web-components/wpilib-ws && npm run build -w @frc-web-components/react",
     "build": "npm run build --workspaces",
     "build:full": "npm run registry && npm run build",
-    "typecheck": "npm run build:packages && npm run typecheck --workspaces && npm --prefix packages/editor run typecheck"
+    "typecheck": "npm run build:packages && npm run typecheck --workspaces && npm --prefix packages/editor run typecheck",
+    "docs": "npm --prefix docs start",
+    "build:docs": "npm --prefix docs run build"
   }
 }

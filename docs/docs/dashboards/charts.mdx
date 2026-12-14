@@ -1,0 +1,53 @@
+---
+title: Live charts
+description: Keep a history of live robot values and draw them with a chart library, as the Charts template does.
+---
+
+A topic gives one value at a time, but a chart draws a list of values. The **Charts** template shows how to keep that list and draw it with [MUI X Charts](https://mui.com/x/react-charts/).
+
+<Figure src="template-charts" alt="The Charts template: tiles with sparklines, a battery gauge, and a line chart of flywheel speed chasing its target and dipping after each shot" caption="The Charts template: a practice flywheel spinning up to 3500 rpm, and dipping after each shot." />
+
+## Keeping a history
+
+The template's `src/useHistory.ts` calls a function a number of times a second and keeps what it returns, for the last few seconds:
+
+```tsx
+const [speed] = useNTValue<number>('/Telemetry/Shooter/Speed');
+const [voltage] = useNTValue<number>('/Telemetry/Shooter/Voltage');
+
+const history = useHistory(() => ({ speed, voltage }), { seconds: 10, rate: 20 });
+
+// history.time            [0.05, 0.10, 0.15, ...]  when each sample was taken, in seconds
+// history.values.speed    [1200, 1250, null, ...]  null where the value wasn't there yet
+// history.latest.speed    the newest value
+```
+
+Every list in `values` lines up with `time`, so they share the chart's x axis. `paused: true` holds the chart still. Copy `useHistory.ts` into your own project to use it.
+
+## Drawing it
+
+```tsx
+import { LineChart } from '@mui/x-charts/LineChart';
+
+<LineChart
+  xAxis={[{ data: history.time, valueFormatter: (t: number) => `${t.toFixed(0)} s` }]}
+  series={[{ data: history.values.speed ?? [], label: 'Speed', showMark: false }]}
+  height={300}
+/>
+```
+
+`@mui/x-charts` is in the editor's offline packages: add it in the **Packages** tab. The template also has a gauge, sparklines, a scatter plot and a bar chart to copy from.
+
+## Your robot
+
+The template's **Your robot** view reads a flywheel's values from a NetworkTables table, `/Telemetry/Shooter` by default, and connects by team number or to the simulator. The robot code publishes them like this (`SmartDashboard.putNumber("Shooter/Speed", ...)` works too, with the table `/SmartDashboard/Shooter`):
+
+```java
+Telemetry.log("Shooter/Target", targetRpm);
+Telemetry.log("Shooter/Speed", speedRpm);
+Telemetry.log("Shooter/Voltage", motorVoltage);
+Telemetry.log("Shooter/Current", motorCurrent);
+Telemetry.log("Shooter/Battery", RobotController.getBatteryVoltage());
+```
+
+Type your own mechanism's table in its **Table** box to chart it.

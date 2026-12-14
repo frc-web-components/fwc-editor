@@ -1,0 +1,69 @@
+---
+title: How a dashboard works
+sidebar_label: How a dashboard works
+description: What a dashboard made in the FWC Editor is - a React app that reads NetworkTables - and what's in its project.
+slug: /dashboards/
+---
+
+A dashboard made in the FWC Editor is a small **web app** written with [React](https://react.dev) and **TypeScript**. It connects to the robot's **NetworkTables** server, the same one SmartDashboard, Shuffleboard, Elastic and AdvantageScope read. It reads the values the robot code publishes and shows them; it can also publish values back, such as the autonomous routine to run.
+
+```
+ robot code ──publishes──▶  NetworkTables  ──▶  useNTValue('/SmartDashboard/Speed')  ──▶  <NumberCard value={speed} />
+ (or the simulator)         (port 5810)    ◀──  setValue('Two Piece Center')         ◀──  a chooser the driver picks from
+```
+
+If you've never used React: a dashboard is made of **components**, functions that return what to draw. A component that reads a topic re-renders by itself each time the topic's value changes, so the page always shows the latest values without you writing any update code.
+
+```tsx
+import { useNTValue } from '@frc-web-components/react';
+
+export function BatteryVoltage() {
+  const [voltage = 0] = useNTValue<number>('/SmartDashboard/Battery Voltage');
+  return <p>Battery: {voltage.toFixed(1)} V</p>;
+}
+```
+
+## What's in a project
+
+Every starter template has the same layout. Here's the **FRC Dashboard** template's:
+
+| File | What it's for |
+| --- | --- |
+| `index.html` | The page. Its `<title>` is the browser tab's name. |
+| `src/main.tsx` | Starts the app: renders `<App />` inside the theme. You rarely change it. |
+| `src/App.tsx` | The dashboard's layout: which panels, and where. |
+| `src/dashboard/*.tsx` | One component per panel: `MatchPanel`, `FieldPanel`, `RobotStatusPanel` and so on. |
+| `src/dashboard/topics.ts` | The NetworkTables keys the panels read, in one place, to match to your robot code. |
+| `src/dashboard/useRobotConnection.ts` | Connects to the robot picked in the title bar. |
+| `src/theme.ts` | Colors and shapes: the [Material UI](https://mui.com/material-ui/) theme and the components' CSS variables. |
+| `src/preview.tsx` | Wraps a component you [preview on its own](/guide/previewing-components/), so it looks as it does in the app. |
+| `public/` | Files served as they are, such as the field images. |
+| `package.json` | The packages it uses. Manage them in the [Packages](/guide/packages/) tab. |
+
+## The packages it's built from
+
+- **[`@frc-web-components/react`](https://www.npmjs.com/package/@frc-web-components/react)** connects to NetworkTables and to the simulator, and has components a general UI library doesn't, such as the field, the gyro, the auto chooser and the swerve drive. See [NetworkTables in code](/dashboards/networktables/) and [Components](/dashboards/components/).
+- **[Material UI](https://mui.com/material-ui/)** for everything else: text, buttons, switches, sliders, cards, grids and the title bar. The FRC Dashboard, Field Planner and Simulator Dashboard templates use it. Any other React UI library works too.
+
+## Connecting to the robot
+
+One NetworkTables connection is shared by the whole app. The templates connect in `useRobotConnection`, which reads the choice the title bar saves (simulation, or a robot by team number):
+
+```tsx title="src/dashboard/useRobotConnection.ts"
+import { useEffect } from 'react';
+import { addressFor, useConnectionSettings, useNt4Store } from '@frc-web-components/react';
+
+/** Keeps the NT4 client connected to the address chosen in the connection settings. */
+export function useRobotConnection() {
+  const address = useConnectionSettings((s) => addressFor(s.mode, s.teamNumber));
+  const connect = useNt4Store((s) => s.connect);
+  useEffect(() => connect(address), [address, connect]);
+}
+```
+
+`App` calls it once, at the top. Everything else just reads topics.
+
+## Next
+
+- Pick a [starter template](/dashboards/templates/) to begin from.
+- Follow [Your first dashboard](/dashboards/first-dashboard/) to add a panel of your own, step by step.

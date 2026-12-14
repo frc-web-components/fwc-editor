@@ -1,0 +1,46 @@
+---
+title: Projects
+description: Make, open, rename and close projects, switch between them with tabs, and move them between computers.
+---
+
+Each dashboard is a **project**: its source files, its `package.json` and the packages it uses. You can have many projects and keep several open at once.
+
+## Making a project
+
+Press **+** after the project tabs, **File → New Project…**, or **New project…** on the start page. Give it a name and pick a **template** to start from:
+
+<Figure src="new-project-dialog" alt="The New project dialog: a name field and a list of templates, with Field Planner selected" width={520} caption="The New project dialog. Each template is a working dashboard to start from." />
+
+The templates are described in [Starter templates](/dashboards/templates/). If you're not sure, pick **FRC Dashboard**. In the desktop app the dialog also asks where to put the project's folder.
+
+<Video src="new-project" title="Making a project called Pit Display from the Field Planner template, from the start page" caption="Making a project from a template. The editor installs its packages and builds it." />
+
+## Project tabs
+
+Each open project has a tab in the title bar. Click a tab to switch to it: each project keeps its open files and unsaved changes while you work on another.
+
+<Figure src="project-tabs" alt="Project tabs: My App with a dot, and Shooter Tuning" width={520} caption="A dot on a project's tab means it has unsaved changes." />
+
+- Close a project with the **×** on its tab, a middle-click, or **File → Close Project**. If it has unsaved changes, the editor asks whether to save them.
+- Double-click the active tab, or use **File → Rename Project…**, to rename it.
+- **File → Save All** saves every changed file in every open project.
+
+## Opening a project
+
+When no project is open, the start page lists your projects.
+
+<Figure src="start-page" alt="The start page: No project is open, with New project and Import .zip buttons and a list of projects" caption="The start page in the web app." />
+
+You can also use **File → Open Project** (**Open Recent** in the desktop app).
+
+## Where projects are kept
+
+- **Web app:** in your browser's storage, on that computer only. Another browser or computer doesn't see them, and clearing the browser's site data deletes them. **File → Delete Project…** deletes the open one. To keep a copy or move a project, export it (below).
+- **Desktop app:** each project is a folder, by default in `Documents/FWC Projects`. See [The desktop app](/guide/desktop-app/).
+
+## Moving a project between computers
+
+- **File → Export Project (.zip)…** saves the project's source as a zip. It's laid out as a normal Vite project, so it also runs without the editor; see [Working outside the editor](/dashboards/outside-the-editor/).
+- **File → Import Project (.zip)…** (or **Import .zip…** on the start page) opens such a zip as a new project.
+
+To share the finished dashboard rather than its source, use **Export Site** instead; see [Exporting and sharing](/guide/exporting/).

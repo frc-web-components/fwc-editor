@@ -1,0 +1,6 @@
+node_modules/
+build/
+.docusaurus/
+.cache-loader/
+# Scratch files the capture scripts make (browser profiles, raw videos, robot copies).
+capture/.work/

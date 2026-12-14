@@ -1,0 +1,66 @@
+---
+title: Styling and assets
+description: Change the dashboard's colors with the theme and the components' CSS variables, and add images and other files.
+---
+
+## The theme
+
+The templates that use Material UI keep their colors and shapes in `src/theme.ts`:
+
+```ts title="src/theme.ts"
+export const theme = createTheme({
+  palette: {
+    mode: 'dark',
+    primary: { main: '#4fc3f7' },
+    background: { default: '#0f1216', paper: '#171b21' },
+  },
+  shape: { borderRadius: 10 },
+});
+```
+
+Change `primary` to your team's color, or `mode` to `'light'` for a bright room. See Material UI's [theming guide](https://mui.com/material-ui/customization/theming/) for everything a theme can set.
+
+## The FRC components' colors
+
+The components from `@frc-web-components/react` take their colors from CSS variables that start with `--frc-`, so they can match any theme. The templates set them from the Material UI theme, in the same file:
+
+```ts title="src/theme.ts"
+const { text, primary, action } = theme.palette;
+export const fwcThemeVariables = {
+  '--frc-gyro-dial-color': primary.main,
+  '--frc-bar-foreground': primary.dark,
+  '--frc-voltage-view-foreground-color': '#ffbd2f',
+  '--frc-network-alerts-text-color': text.primary,
+  '--frc-button-toggled-background-color': primary.main,
+  // ...
+};
+```
+
+`src/main.tsx` puts them on the page with `<GlobalStyles styles={{ ':root': fwcThemeVariables }} />`. You can also set one on any element, for one component:
+
+```tsx
+<div style={{ '--frc-bar-foreground': '#43a047' } as React.CSSProperties}>
+  <NumberBar value={speed} min={0} max={6000} />
+</div>
+```
+
+The components put their own styles in the page, so there's no stylesheet to import. Every component also takes `className` and `style`.
+
+## Previewed components
+
+`src/preview.tsx` wraps a component you [preview on its own](/guide/previewing-components/#making-a-component-look-right-on-its-own) in the same theme, so it looks as it will in the app. If you change how `main.tsx` sets up the page, change `preview.tsx` to match.
+
+## Images and other files
+
+Put files the page loads, such as a team logo, in `public/`, with **Upload** in the Files tab. Refer to them by path from the site's root, without `public`:
+
+```tsx
+<img src="./logo.png" alt="Team logo" height={40} />
+```
+
+Files you `import` from `src/` work too, and are bundled with the code:
+
+```tsx
+import logo from './logo.png';
+<img src={logo} alt="Team logo" height={40} />
+```

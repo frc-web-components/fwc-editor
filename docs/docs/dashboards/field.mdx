@@ -1,0 +1,80 @@
+---
+title: The 2D field
+description: Draw the field with the robot, paths and objects of your own, and handle clicks and drags on it.
+---
+
+`Field` draws a game's field, with the objects inside it on top, in the order they're written.
+
+<Gallery>
+  <Figure src="template-field-basics" alt="Field Basics: the robot, a target and a ball labelled 6.0 m away" caption="Field Basics: the field for students new to programming." />
+  <Figure src="template-field" alt="Field Planner: a route on the field, view controls and a route panel" caption="Field Planner: a full route planner." />
+</Gallery>
+
+## The robot on the field
+
+WPILib's `Field2d` (`SmartDashboard.putData("Field", field)`) publishes the robot's pose as `[x, y, degrees]` at `/SmartDashboard/Field/Robot`:
+
+```tsx
+import { Field, FieldPath, FieldRobot, useNTValue } from '@frc-web-components/react';
+
+export function FieldView() {
+  const [pose = [0, 0, 0]] = useNTValue<number[]>('/SmartDashboard/Field/Robot');
+  return (
+    <Field game="Rebuilt" unit="m" rotationUnit="deg">
+      <FieldPath poses={[[2, 4, 0], [5, 5, 0], [8, 3, 0]]} />
+      <FieldRobot pose={pose} />
+    </Field>
+  );
+}
+```
+
+Positions are in the Field's `unit` (meters by default) from the `origin` alliance's wall, and rotations in its `rotationUnit`. `game` picks the field image; the images are in the project's `public/field-images/`.
+
+## Clicks and drags
+
+The Field's `onFieldClick`, `onFieldDoubleClick`, `onFieldContextMenu` and pointer events get the point in field units (`x`, `y`), whether it's on the field (`inField`), and the objects under it (`objects`), topmost first:
+
+```tsx
+<Field game="Rebuilt" onFieldClick={(e) => e.inField && addWaypoint(e.x, e.y)}>
+```
+
+Objects have their own `onClick`, `onPointerEnter` and so on, and become draggable with `onDragStart`, `onDrag` and `onDragEnd`. A drag event's `delta` is how far the pointer moved, so `onDrag={(e) => move(e.delta)}` follows the pointer. Positions come out right however the field is cropped, turned or seen from the red side.
+
+## Objects of your own
+
+`useFieldObject` makes any component a field object. `draw` draws it on every frame, with conversions from field units to canvas pixels; `hitTest` says whether a point is on it, which makes it clickable and draggable:
+
+```tsx
+import { useFieldObject } from '@frc-web-components/react';
+
+function Target({ x, y, onMove }: { x: number; y: number; onMove: (dx: number, dy: number) => void }) {
+  useFieldObject({
+    id: 'target',
+    draw: ({ ctx, xToPx, yToPx, pixelRatio }) => {
+      ctx.arc(xToPx(x), yToPx(y), 10 * pixelRatio, 0, Math.PI * 2);
+      ctx.fillStyle = 'orange';
+      ctx.fill();
+    },
+    hitTest: (p, field) => Math.hypot(p.x - x, p.y - y) <= field.pxToLength(10 * field.pixelRatio),
+    onDrag: ({ delta }) => onMove(delta.x, delta.y),
+  });
+  return null;
+}
+```
+
+`useFieldDraw(draw)` is the short form for objects that are only drawn. `pointInRotatedRect`, `pointInPolygon` and `distanceToPolyline` help write hit tests.
+
+## React content on the field
+
+`FieldElement` puts any React content, such as a label or a card with buttons, at a point on the field, and keeps it there as the field resizes or turns. The "6.0 m away" label in Field Basics is one:
+
+```tsx
+<FieldElement x={targetX} y={targetY} anchor="bottom" offset={[0, -30]}>
+  <b style={{ background: 'white', padding: 4 }}>{distance.toFixed(1)} m away</b>
+</FieldElement>
+```
+
+## Learn from the templates
+
+- **Field Basics**: three short files. `App.tsx` shows the Field, its click event, a drag on the robot and `FieldElement`; `Target.tsx` draws with `useFieldDraw`; `Ball.tsx` is an object made with `useFieldObject`.
+- **Field Planner**: waypoints you click to add and drag, headings, a trail behind the robot, and sending the route to the robot over NetworkTables.

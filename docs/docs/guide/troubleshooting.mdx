@@ -1,0 +1,44 @@
+---
+title: Troubleshooting
+description: What to do when the dashboard doesn't connect, a package doesn't install, or the preview shows an error.
+---
+
+## The dashboard says it isn't connected
+
+- **Simulation:** is the robot code running in the simulator on this computer? Start it from VS Code (**WPILib: Simulate Robot Code**). The dashboard retries by itself, so it connects once the simulator is up.
+- **Robot:** is the team number right, and is the computer on the robot's network (radio, Ethernet or USB)? The dashboard connects to `10.TE.AM.2`.
+- **Editor served over `https://`:** a page from an `https://` site can reach the simulator on the same computer, but browsers block its connections to a robot. Use the editor from an `http://` address, or the desktop app.
+- **Chrome asks to allow access to the local network:** allow it. A page from a public site needs this permission to reach the robot or `localhost`.
+
+## The simulator templates show nothing
+
+The **Simulation Basics** and **Simulator Dashboard** templates read the simulator's WebSocket, which has to be turned on in the robot project's `build.gradle`:
+
+```groovy
+wpi.sim.addWebsocketsServer().defaultEnabled = true
+```
+
+The desktop app's [Robot tab](/guide/robot-tab/) adds it. The simulator talks to **one page at a time**: close other tabs that show a simulator dashboard, including the pop-out, and press **⟳ Reload**.
+
+## The Sources tab is empty
+
+- It shows what the **preview** sees, so the preview must be running and connected. Check the dashboard's title bar.
+- *This project has no NetworkTables store* means the project doesn't use `@frc-web-components/react`. Add it in the **Packages** tab.
+- The **Simulation** section only lists devices while a single component is previewed, or when the app connects to the simulator itself (as the Simulator Dashboard template does).
+
+## A package install failed
+
+The status bar shows **✖ Package install failed**, with the details in the **Packages** tab.
+
+- Press **Retry**, or **Reinstall** in the Packages tab.
+- *No matching version*: the editor's offline copy doesn't have the version `package.json` asks for. Pick an available version in **Add package**, import the `.tgz` file, or turn on the online registry if you have internet.
+
+## The preview shows an error
+
+- **Build failed**: a syntax error. Click the file name to go to it ([Editing code](/guide/editing-code/#when-the-build-fails)).
+- **A blank preview**: the dashboard threw an error while it ran. Look in the **Console** tab.
+- `localStorage` or `indexedDB` errors: the preview runs in a sandbox without them. They work in the exported dashboard and in its own tab (**↗**).
+
+## My web projects are gone
+
+The web app keeps projects in the browser's storage for that site. A different browser, a different address for the editor, a private window, or clearing site data all start with no projects. Export projects you want to keep (**File → Export Project**), or use the desktop app, which keeps them in folders.

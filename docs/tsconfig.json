@@ -1,0 +1,13 @@
+{
+  // Type checking only: Docusaurus compiles the site with its own Babel/SWC setup.
+  "extends": "@docusaurus/tsconfig",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "strict": true,
+    "types": ["node", "@docusaurus/module-type-aliases", "@docusaurus/theme-classic"]
+  },
+  "include": ["docusaurus.config.ts", "sidebars.ts", "src", "capture"],
+  "exclude": ["node_modules", "build", ".docusaurus"]
+}

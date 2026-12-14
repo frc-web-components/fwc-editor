@@ -1,0 +1,29 @@
+---
+title: Packages
+description: Add, update and remove npm packages, offline, and bring in packages the editor doesn't have.
+---
+
+Dashboards are built from **npm packages**, such as React, Material UI and `@frc-web-components/react`. The **Packages** tab lists the ones your project uses and adds more.
+
+<Figure src="packages-tab" alt="The Packages tab: installed packages with versions, update and preview buttons, and the Add package list" width={300} />
+
+## Offline packages
+
+The editor carries its own copy of the packages dashboards usually need, so installing works with no internet. The status bar shows how many are available (**147 packages available**) and **Offline mode**.
+
+- **Installed** lists the project's dependencies: the version range in `package.json` → the version installed. **↑** updates to the newest available version, **✕** removes the package, and **▶** previews its React components.
+- **Add package** lists everything available. Type to filter, pick a version, tick **dev** for a development-only dependency, and press **Add**.
+- **Reinstall** works out every version again, which can fix a broken install.
+
+Adding or removing a package installs right away and rebuilds the dashboard. The project's `package.json` and `package-lock.json` change as they would with `npm install`.
+
+## Packages the editor doesn't have
+
+- **Import .tgz files…** adds packages from `.tgz` files, such as ones made with `npm pack <name>` on a computer with internet. They're kept in that browser. Import the package's dependencies too.
+- **Use the online npm registry (needs internet)** lets you search and install anything on npmjs.com, when the computer is online.
+
+The team that serves the editor can also add packages to its built-in copy; see the repository's README, under *Choosing the offline packages*.
+
+## What works in a dashboard
+
+Packages run in the browser, so packages written for Node (file system, native code) don't work. Install scripts never run. Packages written for the browser, such as UI libraries, charts and utilities, work as usual.

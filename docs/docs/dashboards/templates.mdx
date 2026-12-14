@@ -1,0 +1,60 @@
+---
+title: Starter templates
+description: The eight projects the New project dialog starts from, and what each one teaches.
+---
+
+**File → New Project** starts from one of these templates. Each is a working dashboard, with comments that explain its code. The screenshots are the templates as they come, without changes.
+
+## FRC Dashboard
+
+The default. A competition dashboard: match info, the autonomous chooser, a WPILib `Field2d`, battery voltage, status lights, the heading and alerts. The NetworkTables keys it reads are in `src/dashboard/topics.ts`; match them to what your robot code publishes.
+
+<Figure src="template-dashboard" alt="The FRC Dashboard template: match info, autonomous chooser, field with the robot and its path, battery and status indicators" />
+
+`/FMSInfo` (from WPILib's `DriverStation`) and `/SmartDashboard/Alerts` (WPILib's `Alert`) are standard. The others are examples, such as `SmartDashboard.putNumber("Battery Voltage", ...)`.
+
+## Charts
+
+Live charts of robot data with [MUI X Charts](https://mui.com/x/react-charts/): number tiles with sparklines, a battery gauge, a line chart of speed and voltage over time, a scatter plot that works out a flywheel's kS and kV, and a bar chart of how long the flywheel takes to recover after each shot. A practice flywheel runs in the page, so you can tune kS, kV and kP and shoot without a robot. **Your robot** reads a flywheel's values from NetworkTables instead. See [Live charts](/dashboards/charts/).
+
+<Figure src="template-charts" alt="The Charts template: speed, motor voltage and current tiles with sparklines, a battery gauge, and a line chart of the flywheel speed chasing a 3500 rpm target and dipping after each shot" />
+
+## Commands
+
+The WPILib 2027 commands v3 components, with nothing else: which command drives each mechanism, a timeline of commands, and the tree of running commands. A practice robot with a small scheduler runs in the page. **Your robot** reads your robot's scheduler. See [Commands v3](/dashboards/commands/).
+
+<Figure src="template-commands" alt="The Commands template with the practice robot: buttons to run commands, the mechanisms, a timeline and the running commands" />
+
+## Field Planner
+
+A route planner built on the `Field` component: click the field to add waypoints, drag them, set their headings, and send the route to the robot over NetworkTables. It shows the robot's pose with a trail behind it. Its files are worked examples of the field's events, objects of your own and React content on the field. See [The 2D field](/dashboards/field/).
+
+<Figure src="template-field" alt="The Field Planner template: the field with a start pose and a path, view controls, and the route panel with Send to robot" />
+
+## Field Basics
+
+The `Field` for students new to programming, in three short, commented files and no other libraries. Click to move a target, drag the robot and a ball, and click the ball to change its color; a label shows how far the robot is from the target. It doesn't need a robot.
+
+<Figure src="template-field-basics" alt="The Field Basics template: a field with the robot, a yellow target, and a red ball labelled 6.0 m away" />
+
+## Simulator Dashboard
+
+Runs your robot program in the WPILib simulator from a web page, over the simulator's WebSocket: a driver station (modes, enable, emergency stop, alliance station, game data and a timed practice match), joystick 0 from the keyboard or a gamepad, and every device the robot program makes, which you can see and change. See [Simulator dashboards](/dashboards/simulator/).
+
+<Figure src="template-sim" alt="The Simulator Dashboard template connected to a simulated robot: enabled in teleoperated, joystick axes, and the robot's roboRIO and PWM devices" />
+
+## Simulation Basics
+
+The simulator for students new to programming, in three short, commented files. Enable the robot, hold a button your robot program reads on DIO 0, and watch a light it sets on DIO 1. `App.tsx` has the robot code to try with it.
+
+<Figure src="template-sim-basics" alt="The Simulation Basics template: The robot is enabled, a Press and hold button, and a light that is On" />
+
+## Swerve Drive
+
+The `SwerveDrivebase` component and the `useSwerveDrive` hook. Drive a practice swerve robot with the keyboard (field oriented or not) and watch each module's measured and desired state. **Your robot** reads a swerve drive's telemetry from `/Mechanisms/swerve`, as YAGSL 2027 and YAMS publish it.
+
+<Figure src="template-swerve" alt="The Swerve Drive template: a swerve robot drawn from above with each module's speed and angle as arrows" />
+
+:::note
+The simulator templates need the robot project to start the simulator's WebSocket server. See [Simulator dashboards](/dashboards/simulator/#set-up-the-robot-project).
+:::

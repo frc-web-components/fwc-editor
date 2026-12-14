@@ -1,0 +1,53 @@
+---
+title: Sources
+description: Browse the robot's NetworkTables topics and the simulator's devices, filter them, and drag them into code or onto props.
+---
+
+The **Sources** tab shows the data your dashboard can read, live:
+
+- **NetworkTables**: every topic the robot publishes, as a tree, with its current value.
+- **Simulation**: the devices of a robot program running in the simulator, read over the simulator's WebSocket.
+
+<Figure src="sources-tab" alt="The Sources tab: Simulation/Robot switch, filters, and the NetworkTables tree with SmartDashboard open showing Battery Voltage 12.071, Heading 101.807 and more" width={300} caption="The NetworkTables tree, connected to a simulated robot." />
+
+The tree works for the whole app and for a previewed component, in projects that use `@frc-web-components/react`, as the templates do.
+
+## Which robot
+
+While you preview a single component, the switch at the top picks what it connects to: **Simulation** (the simulator on this computer, `localhost`) or **Robot**, by the team number typed next to it. The choice is remembered.
+
+The whole app picks its robot in its own title bar, as it will when the team uses it. When you change it there, the switch here follows.
+
+## Topics and values
+
+Topics are grouped by the parts of their names, like folders. The number on a folder counts the topics inside it. A topic shows its value, or its type when the value has no short form.
+
+**Struct** and **array** topics, such as a `Pose2d` or a list of swerve module states, open like folders to show their fields:
+
+<Figure src="sources-struct" alt="The tree open at Telemetry/Robot/swerveDrive/getModuleVelocities, showing item 0's angle and velocity fields" width={300} caption="Each module's velocity and angle inside a SwerveModuleVelocity[] topic." />
+
+## Filtering
+
+- **Filter by name** keeps topics whose name contains the text.
+- **Filter by value** keeps topics whose value contains the text. For a struct, it matches its fields' values and opens it to show them.
+- The **type** list keeps topics of one type, such as `boolean` or `struct:Pose2d`.
+
+The filters combine. Folders with a match open by themselves.
+
+<Figure src="sources-type-filter" alt="The tree filtered to struct:Pose2d, showing the pose estimator's estimated pose" width={300} caption="Every Pose2d the robot publishes." />
+
+## Simulator devices
+
+When a component is previewed, the editor also connects it to the simulator's WebSocket, and the **Simulation** section lists the robot program's devices: motors, digital and analog I/O, encoders, pneumatics, LEDs, the driver station and more.
+
+<Figure src="sources-sim" alt="The Simulation section listing AddressableLED, AI, CTREPCM, DIO, DriverStation (open, showing >enabled, >robotMode and more), Encoder, Joystick, PWM, RoboRIO and Solenoid" width={300} caption="The simulator's devices, with the driver station open." />
+
+A field's name starts with its direction: `<` the robot program sets it, `>` the page sets it, `<>` both. See [Simulator dashboards](/dashboards/simulator/). The robot project must start the simulator's WebSocket server; the desktop app's [Robot tab](/guide/robot-tab/) can turn it on.
+
+## Drag a topic into code
+
+Drag a topic into the code editor to insert its name: in quotes, or as is when you drop it inside a string such as `useNTValue('')`. A simulator device's field drops as a `useWpilibWsValue(...)` call.
+
+<Video src="drag-to-code" title="Adding an indicator to topics.ts: typing the label, dragging /Telemetry/Robot/inNeutralZone from the Sources tab into the code, saving, and the new In Neutral Zone indicator appearing in the preview" caption="Drag a topic's name into code instead of typing it. Here it adds an indicator to the FRC Dashboard template." />
+
+Drag a topic onto a prop in the **Props** tab to bind the prop to it; see [Previewing components](/guide/previewing-components/).

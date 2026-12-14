@@ -1,0 +1,91 @@
+---
+title: Previewing components
+description: Show one component on its own, set its props or bind them to NetworkTables topics, and turn the result into code.
+---
+
+The preview normally shows your whole dashboard. You can also show **one component on its own**, and try it with different props, without changing the app. It's the quickest way to build a new panel, and to see what a component from a package can do.
+
+## Start a preview
+
+Any React component in a `.tsx` or `.jsx` file can be previewed, exported or not. Start one in any of these ways:
+
+- **▶ Preview _Name_** above the component in the code editor.
+- **▶** at the end of the file's row in the **Files** tab.
+- **▶ Preview** above the preview, for the open file.
+- Right-click a component's name anywhere it's used, such as `<NumberCard`, and pick **Preview Component**.
+- **▶** next to a package in the **Packages** tab, to preview a component from that package (see [below](#components-from-packages)).
+
+When a file has more than one component, you pick one from a list. **Show app** goes back to the whole dashboard.
+
+## Set its props
+
+While a component is previewed, the **Props** tab under the preview lists its props, read from its TypeScript types. For each one, choose how it's set:
+
+- **Value**: type a value. Text, numbers, true/false, choices, lists and structs (as JSON) can be typed.
+- **Topic**: read it from a NetworkTables topic, live. Only topics of a matching type are offered.
+- **Simulator**: read it from a field of a device in the robot simulator.
+- **Not set**: leave it out, so the component uses its default.
+
+Props marked **\*** are required. The fastest way to set a topic is to **drag it** from the **Sources** tab onto the prop: the props the topic fits are outlined, and the others are dimmed.
+
+<Video src="preview-component" title="Previewing NumberCard, setting its title to Shooter, its unit to RPM and decimals to 0, then dragging the /SmartDashboard/Shooter/Speed topic from the Sources tab onto its value prop" caption="Preview NumberCard, type its title and unit, and drag a topic onto its value. The preview updates as the robot's value changes." />
+
+Changing props doesn't rebuild, so it's instant. The editor remembers each file's props in that browser. Props of other types, such as callbacks and `style`, can only be set in code; the panel lists them under **Only in code**.
+
+<Figure src="props-panel" alt="NumberCard previewed showing Shooter 4174 RPM, with its props: title, value bound to /SmartDashboard/Shooter/Speed, decimals and unit" caption="The props of NumberCard, with value bound to a topic." />
+
+## Turn it into code
+
+When the component looks right, turn the settings into a component of their own:
+
+- **Save as file…** writes a new component that renders this one with these props, and opens it.
+- **Copy code** copies the same code, to paste where you want it.
+- **Generated code** at the bottom of the panel shows it.
+
+<Figure src="save-as-file" alt="The Save the generated component as dialog, with src/dashboard/ShooterSpeed.tsx" width={560} />
+
+The new component reads topics with `useNTValue` from `@frc-web-components/react`, and takes no props itself, so you can put it anywhere in the app:
+
+```tsx title="src/dashboard/ShooterSpeed.tsx"
+import { useNTValue } from '@frc-web-components/react';
+import NumberCard from './NumberCard';
+
+/** NumberCard showing values from NetworkTables. */
+export default function ShooterSpeed() {
+  const [speed = 0] = useNTValue<number>('/SmartDashboard/Shooter/Speed');
+
+  return <NumberCard title="Shooter" value={speed} decimals={0} unit="RPM" />;
+}
+```
+
+It's a starting point: edit it like any other file. The Props panel doesn't read your edits back.
+
+:::note
+The generated code imports the component, so the component must be exported. If it isn't, the panel asks you to add `export` in front of it.
+:::
+
+## Components from packages
+
+**▶** next to a package in the **Packages** tab lists the components the package exports. Type to filter the list, and pick one to preview it, exactly like your own.
+
+<Figure src="package-components-menu" alt="The list of components in @frc-web-components/react, with a filter box" width={480} caption="Every component in @frc-web-components/react, ready to try." />
+
+<Video src="package-component" title="Previewing the Gyro component from @frc-web-components/react and dragging the Heading topic onto its value prop" caption="Try a package's component with your robot's data before writing any code." />
+
+## Making a component look right on its own
+
+If the project has a `src/preview.tsx`, its default export wraps every previewed component, for example to give it the app's theme and some padding. The templates include one:
+
+```tsx title="src/preview.tsx"
+export default function PreviewWrapper({ children }: { children: ReactNode }) {
+  return (
+    <ThemeProvider theme={theme}>
+      <CssBaseline />
+      <GlobalStyles styles={{ ':root': fwcThemeVariables }} />
+      <Box sx={{ p: 2 }}>{children}</Box>
+    </ThemeProvider>
+  );
+}
+```
+
+It shouldn't connect to a robot: while you preview a component, the editor connects it to the robot picked in the [Sources](/guide/sources/) tab.

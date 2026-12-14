@@ -1,0 +1,56 @@
+---
+title: Putting a dashboard on the robot
+sidebar_label: Putting it on the robot
+description: Use the desktop app's Robot tab to put the dashboard in a WPILib robot project, so the robot code serves it.
+---
+
+**Desktop app only.** The **Robot** tab puts your dashboard inside a WPILib robot project. When you deploy the robot code, the dashboard goes with it, and the robot serves it on its own web server: the drive station laptop only needs a browser. The same happens in simulation, so you can try it before deploying.
+
+## Link the robot project
+
+Open the dashboard's project, go to the **Robot** tab and press **Choose robot project…**. Pick the folder of your robot project, the one with `build.gradle` in it. The editor remembers the link for this dashboard.
+
+<Figure src="robot-tab-unlinked" alt="The Robot tab before linking: Choose robot project…" width={300} />
+
+## The four steps
+
+The tab checks the robot project and lists four steps. Each one that isn't done has a button that does it. The editor changes only these lines, keeps the files' line endings, and does nothing if a change is already there.
+
+<Video src="robot-tab-setup" title="Linking a new robot project in the Robot tab, then pressing Turn on, Add, Copy build and Turn on, until all four steps have a check mark" caption="Linking a robot project and doing each step." />
+
+<Gallery>
+  <Figure src="robot-tab-todo" alt="The four steps, none done, each with its button" caption="A new robot project: nothing done yet." />
+  <Figure src="robot-tab-done" alt="The four steps, all done" caption="All four done." />
+</Gallery>
+
+1. **Simulator WebSocket server**: adds this line to `build.gradle`, so the simulator lets dashboards see and drive its devices. The simulator templates need it.
+   ```groovy title="build.gradle"
+   wpi.sim.addWebsocketsServer().defaultEnabled = true
+   ```
+2. **Web server in the robot code**: starts WPILib's web server in your robot class's constructor, serving the deploy folder on port 5800, with its imports. It's the same line Elastic uses, so if your code already has it, this step is done.
+   ```java title="src/main/java/.../Robot.java"
+   WebServer.start(5800, Filesystem.getDeployDirectory().getPath());
+   ```
+3. **Dashboard in the deploy folder**: builds the dashboard (as **Export Site** does) and copies it to `src/main/deploy/dashboard/<project name>/`. Press **Copy again** after you change the dashboard.
+4. **Delete old files when deploying**: sets `deleteOldFiles = true` in `build.gradle`. Each dashboard build has new file names, so without it, old builds pile up on the robot. It deletes any file in the robot's deploy folder that isn't in `src/main/deploy`.
+
+Commit the changes to your robot project as usual: the dashboard's files are part of it now.
+
+## Open the dashboard
+
+The bottom of the tab gives the dashboard's addresses:
+
+<Figure src="robot-tab-links" alt="This dashboard: Simulation http://localhost:5800/dashboard/Match%20Dashboard/ and Robot, after you deploy, http://10.24.23.2:5800/dashboard/Match%20Dashboard/; the robot project's dashboards; and the landing page addresses" width={360} />
+
+- **In simulation:** run the robot code in the simulator and open `http://localhost:5800/dashboard/<project name>/`.
+- **On the robot:** deploy the robot code, then open `http://10.TE.AM.2:5800/dashboard/<project name>/`, with your team number in the address (team 2423 is `10.24.23.2`). The team number comes from `.wpilib/wpilib_preferences.json`.
+
+## Several dashboards on one robot
+
+Each dashboard linked to the same robot project gets its own folder in `src/main/deploy/dashboard/`, so the robot can serve a match dashboard, a pit display and a tuning page together. The editor also writes a landing page at `http://<robot>:5800/dashboard/` that links to each of them:
+
+<Figure src="robot-landing-page" alt="The landing page: Dashboards, Served by the robot code, with Commands, Field Planner and Match Dashboard" caption="The landing page, served by a simulated robot with three dashboards." />
+
+<Figure src="robot-served-dashboard" alt="The Match Dashboard served by the robot at localhost:5800, connected and showing live data" caption="A dashboard served by the robot program itself, connected to it." />
+
+The Robot tab lists the robot project's dashboards. **Remove** deletes one and takes it off the landing page. The editor only replaces or removes folders it made: each has an `fwc-dashboard.json` in it.

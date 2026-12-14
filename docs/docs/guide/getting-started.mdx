@@ -1,0 +1,53 @@
+---
+title: Getting started
+description: Open the FWC Editor, connect it to a robot, find your way around the window and make a first change.
+---
+
+## Open the editor
+
+- **Web app:** open the address your team serves it from, such as the [public copy](https://frc-web-components.github.io/fwc-editor/). It loads everything it needs the first time, and doesn't need the internet after that if it's served on your own network.
+- **Desktop app:** start **FWC Editor** from your applications.
+
+The first time the web app opens, it makes a project called **My App** from the **FRC Dashboard** template and builds it. The desktop app shows its start page instead: press **New project…** to make your first project (see [Projects](/guide/projects/)).
+
+## Connect to a robot
+
+The dashboard in the preview connects to a robot by itself. By default it connects to **Simulation**, the WPILib robot simulator on your computer (`localhost`):
+
+1. In your robot project in VS Code, run **WPILib: Simulate Robot Code** (or `./gradlew simulateJava`, called `./gradlew run` in 2027 projects).
+2. Back in the editor, the dashboard's title bar shows **Connected to localhost**, and its panels fill in.
+
+To use your robot instead, type your **team number** in the dashboard's title bar and pick **Robot**. The dashboard connects to `10.TE.AM.2`, the address of your robot on its network.
+
+:::tip
+If you don't have robot code to simulate yet, try the **Charts**, **Commands** or **Swerve Drive** templates. They include a practice robot that runs inside the page.
+:::
+
+## A tour of the window
+
+<Figure src="workbench-annotated" alt="The editor window with its parts numbered" caption="The editor with the FRC Dashboard template open, connected to a simulated robot." />
+
+1. **The title bar**: the **File** menu (and **View** in the desktop app), the **Help** menu, and a tab for each open project. **+** makes a new project.
+2. **The sidebar**, with its tabs:
+   - **Files**: the project's files. Click one to open it.
+   - **Sources**: the NetworkTables topics the robot publishes, with their values, and the simulator's devices ([Sources](/guide/sources/)).
+   - **Packages**: the npm packages the project uses ([Packages](/guide/packages/)).
+   - **Robot** (desktop app only): puts the dashboard in a robot project ([Putting a dashboard on the robot](/guide/robot-tab/)).
+3. **The code editor**, with a tab for each open file. It's the same editor as VS Code's, with TypeScript completions and error checking.
+4. **The preview**: your dashboard, running. It's rebuilt each time you save. **▶ Preview** shows a single component on its own; **⟳ Reload** rebuilds it; **↗** opens it in a tab of its own.
+5. **Console and Props**: what the dashboard prints with `console.log`, and its errors. While you preview a single component, a **Props** tab lets you set its props.
+6. **The status bar**: whether the last build worked and how long it took, and how many packages are available offline.
+
+The edges between the panels can be dragged to resize them.
+
+## Make a first change
+
+Open `src/dashboard/ConnectionBar.tsx` from the **Files** tab and change the title, `FRC Dashboard`, to your team's name. A dot on the file's tab shows it has unsaved changes. Press **Ctrl+S** (**⌘S** on a Mac) to save: the editor rebuilds the dashboard and the preview shows your new title.
+
+<Video src="edit-save" title="Opening ConnectionBar.tsx, changing the title to Team 2423, and saving it with Ctrl+S; the preview shows the new title" caption="Change the title and save: the preview rebuilds in about a second." />
+
+## Next steps
+
+- Learn how a dashboard is put together in [Building dashboards](/dashboards/), then follow [Your first dashboard](/dashboards/first-dashboard/).
+- Look through the other [starter templates](/dashboards/templates/).
+- When the dashboard is ready, [export it](/guide/exporting/) or [put it on the robot](/guide/robot-tab/).

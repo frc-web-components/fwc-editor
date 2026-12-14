@@ -1,0 +1,58 @@
+---
+title: Commands v3
+description: Show which commands a WPILib 2027 robot is running, and which mechanisms they hold, from its scheduler's telemetry.
+---
+
+These components show what a robot using WPILib 2027's **commands v3** is doing: which command drives each mechanism, how they change over time, and the tree of running commands.
+
+<Figure src="template-commands-your-robot" alt="The Commands template reading a simulated robot's scheduler: each mechanism with its idle command, a timeline, and the running commands" caption="The Commands template reading a real robot program's scheduler, running in the simulator." />
+
+## Publish the scheduler
+
+The robot code logs its scheduler with **Epilogue**, by keeping it in a field of its `@Logged` robot class:
+
+```java title="Robot.java"
+@Logged
+public class Robot extends OpModeRobot {
+  // Store the scheduler in a field for Epilogue to pick up and log for us
+  private final Scheduler scheduler = Scheduler.getDefault();
+
+  @Override
+  public void robotPeriodic() {
+    scheduler.run();
+    Epilogue.update(this);
+  }
+}
+```
+
+or with `Telemetry.log("Scheduler", Scheduler.getDefault())` in `robotPeriodic`. Either publishes a `proto:wpi.proto.ProtobufScheduler` topic, such as `/Telemetry/Robot/scheduler`.
+
+## Show it
+
+```tsx
+import { CommandTimeline, CommandTree, MechanismStatus, useScheduler } from '@frc-web-components/react';
+
+export function Commands() {
+  const scheduler = useScheduler(); // or useScheduler('/Telemetry/Robot/scheduler')
+  return (
+    <>
+      <MechanismStatus scheduler={scheduler} mechanisms={['Drive', 'Intake', 'Shooter']} />
+      <CommandTimeline scheduler={scheduler} viewTime={10} />
+      <CommandTree scheduler={scheduler} hideDefaultCommands />
+    </>
+  );
+}
+```
+
+- `useScheduler()` with no topic reads the first scheduler topic it finds.
+- `MechanismStatus` shows the command driving each mechanism, and the group it's part of. Leave out `mechanisms` to show all of them.
+- `CommandTimeline` records which command each mechanism ran, from when it appears, and scrolls through the last `viewTime` seconds.
+- `CommandTree` lists the running commands, with the commands each one started inside it.
+
+The scheduler only reports commands still running when it's logged, so a command that starts and ends within one loop never shows.
+
+## Try it without a robot
+
+The **Commands** template runs a practice scheduler in the page, which follows WPILib's rules, with buttons to run commands and watch them take mechanisms from each other. `practice/commands.ts` has each command with the Java it stands for. Switch to **Your robot** to read your own.
+
+<Figure src="template-commands" alt="The Commands template's practice robot: buttons for Intake, FollowPath, Shoot, AimAndShoot and Stow; mechanisms; a timeline; running commands" caption="The practice robot, after running a few commands." />

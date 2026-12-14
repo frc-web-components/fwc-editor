@@ -1,0 +1,32 @@
+/* The editor's own colors: VS Code-like dark greys with its blue accent. */
+:root {
+  --ifm-color-primary: #0b74c7;
+  --ifm-color-primary-dark: #0a68b3;
+  --ifm-color-primary-darker: #0963a9;
+  --ifm-color-primary-darkest: #08518b;
+  --ifm-color-primary-light: #0c80db;
+  --ifm-color-primary-lighter: #0d85e6;
+  --ifm-color-primary-lightest: #2397f2;
+  --ifm-code-font-size: 92%;
+  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.08);
+}
+
+[data-theme='dark'] {
+  --ifm-color-primary: #4fc3f7;
+  --ifm-color-primary-dark: #30b8f5;
+  --ifm-color-primary-darker: #20b3f5;
+  --ifm-color-primary-darkest: #0a97d7;
+  --ifm-color-primary-light: #6eceF9;
+  --ifm-color-primary-lighter: #7ed3f9;
+  --ifm-color-primary-lightest: #ade3fb;
+  --ifm-background-color: #1e1e1e;
+  --ifm-background-surface-color: #252526;
+  --ifm-navbar-background-color: #2d2d30;
+  --ifm-footer-background-color: #252526;
+  --docusaurus-highlighted-code-line-bg: rgba(255, 255, 255, 0.08);
+}
+
+/* Buttons and labels of the editor, as in "press **Save as file…**". */
+kbd {
+  font-size: 0.85em;
+}
