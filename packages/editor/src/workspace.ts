@@ -9,6 +9,8 @@
 import { unzipSync, zipSync, strToU8 } from 'fflate';
 import { Store, decoder, encoder, errorMessage, randomId } from './lib/store';
 import { host } from './host';
+import { copyDashboard, DASHBOARD_DIR } from './robot/robotProject';
+import { APP_VERSION } from './version';
 import { prefs, storage, type FileContent, type ProjectSummary } from './lib/storage';
 import { basename, dirname, isNodeModules, isTextPath, normalize } from './lib/path';
 import { BundlerClient } from './bundler/client';
@@ -81,6 +83,8 @@ export interface WorkspaceState {
   robot: RobotTarget;
   /** The components of the packages looked at so far: their names, or why they couldn't be listed. Empty while looking. */
   packageComponents: Record<string, { names?: string[]; error?: string }>;
+  /** The robot project folder this project is linked to, in the Robot tab (desktop app only). */
+  robotProject?: string;
 }
 
 /** The simulator on this computer, or a team's robot. */
@@ -314,6 +318,7 @@ class Workspace {
       bindings: {},
       nt: undefined,
       sim: undefined,
+      robotProject: prefs.get<string | null>(`robotProject:${id}`, null) ?? undefined,
     });
     await this.install();
   }
@@ -930,27 +935,66 @@ class Workspace {
 
   // ---- export / import ------------------------------------------------------
 
-  /** Production build zipped as a static site: index.html + JS/CSS + assets/ + public/ files. */
-  async exportSite() {
+  /**
+   * Production build as a static site: index.html, its JS and CSS, assets/ and the
+   * public/ files, by path. Null when it can't build, after saying why.
+   */
+  private async buildSite(action: string): Promise<Record<string, Uint8Array> | null> {
     if (this.state.dirty.length) await this.save();
     const entry = findEntry(this.files);
-    if (!entry) return this.notify('error', 'No entry point to build');
+    if (!entry) {
+      this.notify('error', 'No entry point to build');
+      return null;
+    }
+    await this.bundler.ready;
+    const r = await this.bundler.build(entry, 'production');
+    if (!r.ok || !r.js) {
+      this.set({ buildErrors: r.errors });
+      this.notify('error', `${action} failed: fix the build errors first`);
+      return null;
+    }
+    const site: Record<string, Uint8Array> = {};
+    for (const [p, c] of this.files) if (p.startsWith('/public/')) site[p.slice('/public/'.length)] = asBytes(c);
+    for (const f of r.files) site[f.path] = f.contents;
+    site['index.html'] = strToU8(exportDocument(this.files, r.js, r.css));
+    return site;
+  }
+
+  /** Production build zipped as a static site. */
+  async exportSite() {
     try {
-      await this.bundler.ready;
-      const r = await this.bundler.build(entry, 'production');
-      if (!r.ok || !r.js) {
-        this.set({ buildErrors: r.errors });
-        return this.notify('error', 'Export failed: fix the build errors first');
-      }
-      const zip: Record<string, Uint8Array> = {};
-      for (const [p, c] of this.files) if (p.startsWith('/public/')) zip[p.slice('/public/'.length)] = asBytes(c);
-      for (const f of r.files) zip[f.path] = f.contents;
-      zip['index.html'] = strToU8(exportDocument(this.files, r.js, r.css));
-      if (!(await this.saveZip(`${slug(this.state.projectName)}-site.zip`, zipSync(zip, { level: 6 })))) return;
-      const kb = Object.values(zip).reduce((n, b) => n + b.length, 0) / 1024;
-      this.notify('info', `Exported ${Object.keys(zip).length} files (${kb.toFixed(0)} KB)`);
+      const site = await this.buildSite('Export');
+      if (!site || !(await this.saveZip(`${slug(this.state.projectName)}-site.zip`, zipSync(site, { level: 6 })))) return;
+      const kb = Object.values(site).reduce((n, b) => n + b.length, 0) / 1024;
+      this.notify('info', `Exported ${Object.keys(site).length} files (${kb.toFixed(0)} KB)`);
     } catch (e) {
       this.notify('error', `Export failed: ${errorMessage(e)}`);
+    }
+  }
+
+  // ---- robot project (desktop app) -------------------------------------------
+
+  /** Links this project to a robot project folder, or unlinks it. */
+  linkRobotProject(folder: string | undefined) {
+    if (!this.state.projectId) return;
+    prefs.set(`robotProject:${this.state.projectId}`, folder ?? null);
+    this.set({ robotProject: folder });
+  }
+
+  /** Copies the production build into the linked robot project's deploy folder. True when it did. */
+  async copyDashboardToRobot(): Promise<boolean> {
+    const folders = host().folders;
+    const root = this.state.robotProject;
+    if (!folders || !root) return false;
+    try {
+      const site = await this.buildSite('Copy');
+      if (!site) return false;
+      await copyDashboard(folders, root, site, { project: this.state.projectName, version: APP_VERSION });
+      this.notify('info', `Copied the dashboard (${Object.keys(site).length} files) to ${DASHBOARD_DIR}/`);
+      return true;
+    } catch (e) {
+      this.notify('error', `Could not copy the dashboard: ${errorMessage(e)}`);
+      return false;
     }
   }
 

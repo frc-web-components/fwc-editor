@@ -12,5 +12,6 @@ const bridge = window.fwcElectron;
 mountEditor(document.getElementById('root')!, {
   host: {
     saveFile: ({ name, data }) => bridge.saveFile(name, data),
+    folders: bridge.folders,
   },
 });

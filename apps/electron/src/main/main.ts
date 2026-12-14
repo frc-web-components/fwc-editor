@@ -10,6 +10,7 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { IPC } from '../shared/bridge';
+import * as folders from './folders';
 
 const SCHEME = 'fwc';
 const DIST = path.join(__dirname, '../dist');
@@ -56,6 +57,12 @@ handle(IPC.saveFile, async (e, name, data) => {
   await writeFile(result.filePath, data);
   return true;
 });
+
+handle(IPC.folders.pick, folders.pick);
+handle(IPC.folders.list, folders.list);
+handle(IPC.folders.readText, folders.readText);
+handle(IPC.folders.write, folders.write);
+handle(IPC.folders.removeDir, folders.removeDir);
 
 function createWindow() {
   const win = new BrowserWindow({

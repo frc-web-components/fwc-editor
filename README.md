@@ -56,15 +56,27 @@ An app calls `mountEditor(element, { host })` (`packages/editor/src/mount.tsx`).
 | Host member | Web | Desktop |
 | --- | --- | --- |
 | `saveFile`: Export project and Download site | Downloads the zip | Asks where to save it |
+| `folders` (optional): folders on disk the user picked | None, so there's no Robot tab | The Robot tab |
 
 To add one, add the member to `EditorHost`, use it through `host()` in the editor, and implement it in the apps that have it. In the desktop app, a feature that needs Node or the operating system goes through the bridge:
 
 - `src/shared/bridge.ts`: the `ElectronBridge` interface and its IPC channel names
 - `src/preload/preload.ts`: exposes the bridge to the page as `window.fwcElectron`
 - `src/main/main.ts`: handles the IPC calls; it rejects calls that don't come from the editor's own page
+- `src/main/folders.ts`: `folders`. It reaches only folders picked in its folder dialog, remembered in `folders.json` in the app's data folder, and paths can't leave them
 - `src/renderer/main.ts`: mounts the editor with a host that calls the bridge
 
 The desktop app serves the built editor from `fwc://app/`, a standard scheme, so `fetch`, module workers and IndexedDB work as over HTTP. Like the web editor on plain HTTP it isn't a secure context, so the preview can open `ws://` connections to the robot. In development the page comes from `http://localhost`, which is a secure context. Projects are stored in the app's own IndexedDB, separate from any browser's.
+
+### The Robot tab (desktop app)
+
+The **Robot** tab links a project to a WPILib robot project on disk, remembered for each project. It shows three steps, each with a button that does it:
+
+1. **Simulator WebSocket server**: adds `wpi.sim.addWebsocketsServer().defaultEnabled = true` to `build.gradle`, or turns it on where it's off. The simulator templates connect to it.
+2. **Web server in the robot code**: adds `WebServer.start(5800, Filesystem.getDeployDirectory().getPath())` to the constructor of the robot class (the class that extends `TimedRobot`, `OpModeRobot` or another robot base class; `Robot.java` if several do), with its imports: `org.wpilib.*` in 2027 projects, `edu.wpi.first.*` before. It's the line Elastic uses, so a project that already has it is done. In simulation the deploy folder is the project's `src/main/deploy`, so the same line serves it on `localhost`.
+3. **Dashboard in the deploy folder**: builds the dashboard as **Download site** does and copies it to `src/main/deploy/dashboard/`, replacing what was there. It writes `fwc-dashboard.json` there and won't replace a folder without it. Deploying the robot code puts the dashboard on the robot, at `http://10.TE.AM.2:5800/dashboard/` (the team number comes from `.wpilib/wpilib_preferences.json`); while simulating it's at `http://localhost:5800/dashboard/`.
+
+The edits keep the files' line endings and do nothing when the change is already there. The logic is in `packages/editor/src/robot/robotProject.ts`; it reads and writes only through the host's `folders`.
 
 Both apps build with the editor's Vite plugin, `fwcEditor()` from `fwc-editor/vite` (`packages/editor/vite.ts`): the build info shown in the toolbar, the offline registry as the public folder, relative URLs, ES workers, and access to the editor's files and the templates.
 
@@ -144,6 +156,7 @@ src/
   index.ts               the library's entry: mountEditor and the host types
   mount.tsx              mountEditor(): renders the editor with the app's host
   host.ts                what apps do differently (EditorHost), with the browser's defaults
+  robot/robotProject.ts  the Robot tab's checks and edits of a WPILib robot project
   workspace.ts           central controller: files, models, save/build/install/export
   bundler/
     bundler.worker.ts    esbuild-wasm in a Web Worker, holding an in-memory copy of the files

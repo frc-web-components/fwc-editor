@@ -10,13 +10,17 @@ import { Preview } from './components/Preview';
 import { BottomPanel } from './components/BottomPanel';
 import { Notice, StatusBar, Toolbar } from './components/Toolbar';
 import { TextPromptDialog } from './components/TextPrompt';
+import { RobotPanel } from './components/RobotPanel';
+import { host } from './host';
 
-type SideTab = 'files' | 'topics' | 'packages';
+type SideTab = 'files' | 'topics' | 'packages' | 'robot';
 const SIDE_TABS: [SideTab, string][] = [
   ['files', 'Files'],
   ['topics', 'Sources'],
   ['packages', 'Packages'],
 ];
+/** The Robot tab works on folders on disk, which only some hosts have. */
+const sideTabs = (): [SideTab, string][] => (host().folders ? [...SIDE_TABS, ['robot', 'Robot']] : SIDE_TABS);
 
 export function App() {
   const ready = useStore(workspace.store, (s) => s.ready);
@@ -40,14 +44,14 @@ export function App() {
       <Group orientation="horizontal" className="main">
         <Panel defaultSize="20%" minSize={180} className="sidebar">
           <div className="side-tabs" role="tablist">
-            {SIDE_TABS.map(([tab, label]) => (
+            {sideTabs().map(([tab, label]) => (
               <button key={tab} role="tab" aria-selected={sideTab === tab} className={sideTab === tab ? 'active' : ''} onClick={() => setSideTab(tab)}>
                 {label}
               </button>
             ))}
           </div>
           <div className="side-body">
-            {sideTab === 'files' ? <FileTree /> : sideTab === 'packages' ? <PackagesPanel /> : <TopicsPanel />}
+            {sideTab === 'files' ? <FileTree /> : sideTab === 'packages' ? <PackagesPanel /> : sideTab === 'robot' ? <RobotPanel /> : <TopicsPanel />}
           </div>
         </Panel>
         <Separator className="separator" />

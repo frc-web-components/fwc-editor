@@ -14,12 +14,31 @@ export interface SavedFile {
   type: string;
 }
 
+/**
+ * Files in folders on disk that the user picked, such as a robot project. `root` is
+ * a folder `pick` returned; paths are relative to it, with "/" ("src/main/deploy").
+ */
+export interface ProjectFolders {
+  /** Asks the user for a folder. Resolves to it, or null when they cancel. */
+  pick(title: string): Promise<string | null>;
+  /** The files under `dir`, at any depth, as paths relative to `root`. Empty when `dir` doesn't exist. */
+  list(root: string, dir: string): Promise<string[]>;
+  /** A text file's contents, or null when there's no such file. */
+  readText(root: string, path: string): Promise<string | null>;
+  /** Writes a file, making its folders. */
+  write(root: string, path: string, data: string | Uint8Array): Promise<void>;
+  /** Deletes a folder and everything in it, if it's there. */
+  removeDir(root: string, dir: string): Promise<void>;
+}
+
 export interface EditorHost {
   /**
    * Saves a file the editor made. Resolves false when the user cancels. The browser
    * downloads it; the desktop app asks where to save it.
    */
   saveFile(file: SavedFile): Promise<boolean>;
+  /** Folders on disk. Only the desktop app has them; the Robot tab needs them. */
+  folders?: ProjectFolders;
 }
 
 /** The host for a plain browser page. */
