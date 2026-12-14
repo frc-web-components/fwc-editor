@@ -1,0 +1,51 @@
+# Packages the built app (dist/ and dist-electron/, from `npm run build`) into installers.
+#   npm run package -w fwc-editor-electron     for this computer's platform
+# .github/workflows/release-desktop.yml runs it on each platform for a GitHub release.
+appId: io.github.frc-web-components.fwc-editor
+productName: FWC Editor
+copyright: Copyright © FRC Web Components
+
+directories:
+  output: release
+  buildResources: resources
+
+# Everything the app needs is bundled into these at build time: no node_modules.
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - '!**/*.map'
+  - package.json
+
+publish: null
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: FWC-Editor-${version}-windows-x64-setup.${ext}
+
+nsis:
+  # A per-user install, so it needs no administrator rights.
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  shortcutName: FWC Editor
+
+mac:
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  category: public.app-category.developer-tools
+  # No Apple Developer ID: sign ad-hoc, which Apple silicon needs to run the app at all.
+  identity: '-'
+  artifactName: FWC-Editor-${version}-mac-${arch}.${ext}
+
+dmg:
+  artifactName: FWC-Editor-${version}-mac-${arch}.${ext}
+
+linux:
+  target:
+    - target: AppImage
+      arch: [x64]
+  category: Development
+  artifactName: FWC-Editor-${version}-linux-${arch}.${ext}

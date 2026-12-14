@@ -41,9 +41,10 @@ export function fwcEditor(): Plugin {
         base: config.base ?? './',
         // The offline registry (npm run registry) is served from the editor's public/.
         publicDir: config.publicDir ?? fileURLToPath(new URL('./public', import.meta.url)),
-        // Shown in the toolbar (see src/version.ts).
+        // Shown in the toolbar (see src/version.ts). FWC_EDITOR_VERSION overrides the
+        // version, as the desktop release workflow does with the release's tag.
         define: {
-          __APP_VERSION__: JSON.stringify(version),
+          __APP_VERSION__: JSON.stringify(process.env.FWC_EDITOR_VERSION || version),
           __APP_COMMIT__: JSON.stringify(commit.label),
           __APP_COMMIT_URL__: JSON.stringify(commitUrl),
           __APP_BUILD_DATE__: JSON.stringify(new Date().toISOString()),

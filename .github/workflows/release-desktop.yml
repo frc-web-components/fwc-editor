@@ -1,0 +1,167 @@
+# Builds the desktop app's installers and, for a version tag, publishes them as a GitHub
+# release:
+#
+#   git tag v0.2.0 && git push origin v0.2.0
+#
+# Run it by hand (Actions → Desktop release → Run workflow) to build the installers
+# without releasing them: they're attached to the run as artifacts.
+name: Desktop release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build the app
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            packages/editor/package-lock.json
+
+      - name: Work out the version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="$(node -p "require('./packages/editor/package.json').version")-dev.$GITHUB_RUN_NUMBER"
+          fi
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::$GITHUB_REF_NAME isn't a version tag like v1.2.3 or v1.2.3-beta.1"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version: $version"
+
+      - run: npm ci
+
+      # The offline npm registry the editor ships with. It's downloaded, not committed.
+      - run: npm run registry
+
+      - run: npm run build:packages
+
+      - name: Build the desktop app
+        run: npm run build -w fwc-editor-electron
+        env:
+          FWC_EDITOR_VERSION: ${{ steps.version.outputs.version }}
+
+      # The built app is the same on every platform; only its packaging differs.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: |
+            apps/electron/dist
+            apps/electron/dist-electron
+          if-no-files-found: error
+          retention-days: 3
+
+  package:
+    name: Package for ${{ matrix.name }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-latest, target: --win }
+          - { name: macOS, os: macos-latest, target: --mac }
+          - { name: Linux, os: ubuntu-latest, target: --linux }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      # Only electron-builder is needed: the app is built already, and electron-builder
+      # downloads Electron itself.
+      - run: npm ci --ignore-scripts
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: app
+          path: apps/electron
+
+      - name: Package
+        working-directory: apps/electron
+        run: npx electron-builder ${{ matrix.target }} --publish never -c.extraMetadata.version=${{ needs.build.outputs.version }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.name }}
+          path: |
+            apps/electron/release/*.exe
+            apps/electron/release/*.dmg
+            apps/electron/release/*.AppImage
+          if-no-files-found: error
+
+  release:
+    name: Publish the release
+    if: github.ref_type == 'tag'
+    needs: [build, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: installer-*
+          path: installers
+          merge-multiple: true
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          ls -l installers
+          cat > notes.md <<'EOF'
+          ## Download
+
+          | System | File |
+          | --- | --- |
+          | Windows | `…-windows-x64-setup.exe` |
+          | macOS, Apple silicon (M1 and later) | `…-mac-arm64.dmg` |
+          | macOS, Intel | `…-mac-x64.dmg` |
+          | Linux | `…-linux-x86_64.AppImage` |
+
+          The installers aren't signed with a paid certificate, so the first launch shows a warning:
+
+          - **Windows:** on "Windows protected your PC", choose **More info**, then **Run anyway**.
+          - **macOS:** drag the app to Applications and open it. When macOS says it can't check the app, open **System Settings → Privacy & Security** and choose **Open Anyway**.
+          - **Linux:** make the AppImage executable (`chmod +x`), then run it.
+
+          See the [docs](https://frc-web-components.github.io/fwc-editor-docs/guide/desktop-app/) for how to use it.
+          EOF
+          prerelease=()
+          [[ "$VERSION" == *-* ]] && prerelease=(--prerelease)
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" installers/* --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" installers/* --repo "$GITHUB_REPOSITORY" \
+              --title "FWC Editor $VERSION" --notes-file notes.md --generate-notes "${prerelease[@]}"
+          fi

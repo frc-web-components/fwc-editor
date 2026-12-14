@@ -53,6 +53,21 @@ The editor is a library that two apps mount:
 - `apps/web/` is the static site described above.
 - `apps/electron/` is a desktop app. `npm run dev:electron` opens it on Vite's dev server; restart it after changing `src/main` or `src/preload`. `npm run build -w fwc-editor-electron` builds it, then `npm start -w fwc-editor-electron` runs the build. Electron downloads its binary the first time it runs, not at `npm install`.
 
+### Releasing the desktop app
+
+Pushing a version tag builds the installers and publishes them as a [GitHub release](https://github.com/frc-web-components/fwc-editor/releases):
+
+```sh
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+`.github/workflows/release-desktop.yml` builds the app once on Linux, then packages it with electron-builder (`apps/electron/electron-builder.yml`) on Windows (NSIS installer), macOS (DMG for Apple silicon and Intel) and Linux (AppImage). The tag sets the version, including the one in **Help → About** (`FWC_EDITOR_VERSION`), so `package.json` doesn't need changing. A tag with a suffix, such as `v0.2.0-beta.1`, makes a pre-release. Running the workflow by hand from the Actions tab builds the installers as the run's artifacts without releasing them.
+
+The installers aren't code-signed: Windows SmartScreen and macOS Gatekeeper warn on first launch, and the release notes say how to get past that. On macOS the app is signed ad hoc, which Apple silicon requires. Signing for real needs a Windows code-signing certificate and an Apple Developer ID, given to electron-builder as secrets.
+
+To build an installer for your own computer: `npm run build -w fwc-editor-electron`, then `npm run package -w fwc-editor-electron`. It goes in `apps/electron/release/`.
+
 An app calls `mountEditor(element, { host })` (`packages/editor/src/mount.tsx`). The host (`packages/editor/src/host.ts`) holds what apps do differently. Its required members have a browser default, so an app overrides only what it changes: the web app passes nothing. A feature only some apps can offer will be an optional member, and the editor hides it where it's missing. So far:
 
 | Host member | Web | Desktop |
