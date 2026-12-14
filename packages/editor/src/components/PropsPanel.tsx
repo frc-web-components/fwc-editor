@@ -7,6 +7,7 @@ import { componentLabel } from '../preview/components';
 import type { PropInfo, PropKind } from '../preview/props';
 import { emptyOf, valueFits } from '../preview/shape';
 import { NtStatus } from './TopicsPanel';
+import { askText } from './TextPrompt';
 
 const KIND_LABEL: Record<PropKind, string> = {
   string: 'text',
@@ -70,8 +71,8 @@ export function PropsPanel({ tabs }: { tabs: ReactNode }) {
     if (await copyText(workspace.componentCode())) workspace.notify('info', `Copied. The imports are written for a file in ${dirname(path)}/`);
     else workspace.notify('error', 'Could not copy. Open "Generated code" and copy it from there.');
   };
-  const save = () => {
-    const target = prompt('Save the generated component as:', workspace.suggestedComponentPath());
+  const save = async () => {
+    const target = await askText('Save the generated component as:', workspace.suggestedComponentPath());
     if (target) void workspace.saveComponentCode(target);
   };
 
@@ -84,7 +85,7 @@ export function PropsPanel({ tabs }: { tabs: ReactNode }) {
         <button onClick={() => void copy()} disabled={!info} title="Copy a component that renders this one with these props">
           Copy code
         </button>
-        <button className="primary" onClick={save} disabled={!info} title="Save a component that renders this one with these props">
+        <button className="primary" onClick={() => void save()} disabled={!info} title="Save a component that renders this one with these props">
           Save as file…
         </button>
       </div>

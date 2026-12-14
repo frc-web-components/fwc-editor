@@ -1,6 +1,6 @@
 # FWC Editor
 
-A browser-based React + TypeScript editor that runs as a static site served over **plain HTTP** with **no backend** and **no internet access**.
+A browser-based React + TypeScript editor that runs as a static site served over **plain HTTP** with **no backend** and **no internet access**. It also comes as a desktop app, built with Electron, for what a browser can't do (see [Web and desktop apps](#web-and-desktop-apps)).
 
 - Monaco editor with TypeScript IntelliSense; types come from the installed packages. Go to Definition (F12 or Ctrl+click) opens the file it leads to, and a package's types open read-only.
 - Ctrl+S saves, rebuilds with esbuild-wasm, and reloads the preview beside the editor.
@@ -13,23 +13,25 @@ A browser-based React + TypeScript editor that runs as a static site served over
 
 | Folder | What it is |
 | --- | --- |
-| `packages/editor/` | The editor (`fwc-editor`), a static site. |
+| `packages/editor/` | The editor (`fwc-editor`), as a library: `mountEditor()` and the Vite plugin the apps build it with. |
+| `apps/web/` | The editor as a static site (`fwc-editor-web`). |
+| `apps/electron/` | The editor as a desktop app (`fwc-editor-electron`). |
 | `packages/react/` | [`@frc-web-components/react`](packages/react/README.md): the NT4 client, the NetworkTables store, the React hooks and the dashboard components that dashboards are built with. |
 | `packages/wpilib-ws/` | [`@frc-web-components/wpilib-ws`](packages/wpilib-ws/README.md): a browser client for the simulator's WPILib 2027 WebSocket protocol (HALSim WS). `@frc-web-components/react` depends on it and wraps it in a store and hooks. |
 | `templates/` | The starter projects, one folder each, listed under [Starter templates](#starter-templates). They depend on `@frc-web-components/react`. |
 
-`packages/wpilib-ws`, `packages/react` and the templates are npm workspaces, so the templates use the packages from this repository. They all use React 18. The editor uses React 19, so it has its own `node_modules` and `package-lock.json` instead of being a workspace: with one shared, hoisted `node_modules`, packages used by the templates would load the editor's React. `npm install` at the root installs both.
+`packages/wpilib-ws`, `packages/react`, the templates and the apps are npm workspaces, so the templates use the packages from this repository. The templates use React 18. The editor uses React 19, so it has its own `node_modules` and `package-lock.json` instead of being a workspace: with one shared, hoisted `node_modules`, packages used by the templates would load the editor's React. `npm install` at the root installs both. The apps link to the editor (`"fwc-editor": "file:../../packages/editor"`) and don't import React themselves; the editor's Vite plugin points `react` and `react-dom` at the editor's own copy.
 
 ## Build and deploy
 
 ```sh
 npm install
 npm run registry   # needs internet: packs @frc-web-components/react and downloads the offline packages into packages/editor/public/registry/
-npm run build      # builds @frc-web-components/react, the templates and the editor; the site is in packages/editor/dist/
+npm run build      # builds @frc-web-components/react, the templates and both apps; the site is in apps/web/dist/
 ```
 
-Copy `packages/editor/dist/` to any static file server. Any sub-path works and no rewrite rules are needed. The server only has to serve files; the `.wasm` MIME type doesn't matter.
-`npm run dev` starts a dev server, and `npm run preview -- --host` serves the built `dist/` on your LAN.
+Copy `apps/web/dist/` to any static file server. Any sub-path works and no rewrite rules are needed. The server only has to serve files; the `.wasm` MIME type doesn't matter.
+`npm run dev` starts a dev server, and `npm run preview -w fwc-editor-web` serves the built `dist/` on your LAN.
 
 ## Choosing the offline packages
 
@@ -38,9 +40,33 @@ Edit `packages/editor/registry.config.json`, then run `npm run registry` on a ma
 - every dependency and required peer dependency,
 - the matching `@types/*` package for packages that ship no `.d.ts` (when `autoTypes` is on).
 
-It verifies tarball integrity and is incremental. Ship the resulting `public/registry/` inside the site. It is gitignored because it is generated. `vite build` copies it into `dist/`, so run the build again after the registry.
+It verifies tarball integrity and is incremental. Ship the resulting `packages/editor/public/registry/` inside the site. It is gitignored because it is generated. The apps' `vite build` copies it into their `dist/`, so run the build again after the registry.
 
 Users can also add packages without rebuilding the site. In **Packages → Import .tgz files…**, pick the files from `npm pack <name>` (or downloaded from the registry). They're stored in that browser's IndexedDB. Import the package's dependencies too.
+
+## Web and desktop apps
+
+The editor is a library that two apps mount:
+
+- `apps/web/` is the static site described above.
+- `apps/electron/` is a desktop app. `npm run dev:electron` opens it on Vite's dev server; restart it after changing `src/main` or `src/preload`. `npm run build -w fwc-editor-electron` builds it, then `npm start -w fwc-editor-electron` runs the build. Electron downloads its binary the first time it runs, not at `npm install`.
+
+An app calls `mountEditor(element, { host })` (`packages/editor/src/mount.tsx`). The host (`packages/editor/src/host.ts`) holds what apps do differently. Its required members have a browser default, so an app overrides only what it changes: the web app passes nothing. A feature only some apps can offer will be an optional member, and the editor hides it where it's missing. So far:
+
+| Host member | Web | Desktop |
+| --- | --- | --- |
+| `saveFile`: Export project and Download site | Downloads the zip | Asks where to save it |
+
+To add one, add the member to `EditorHost`, use it through `host()` in the editor, and implement it in the apps that have it. In the desktop app, a feature that needs Node or the operating system goes through the bridge:
+
+- `src/shared/bridge.ts`: the `ElectronBridge` interface and its IPC channel names
+- `src/preload/preload.ts`: exposes the bridge to the page as `window.fwcElectron`
+- `src/main/main.ts`: handles the IPC calls; it rejects calls that don't come from the editor's own page
+- `src/renderer/main.ts`: mounts the editor with a host that calls the bridge
+
+The desktop app serves the built editor from `fwc://app/`, a standard scheme, so `fetch`, module workers and IndexedDB work as over HTTP. Like the web editor on plain HTTP it isn't a secure context, so the preview can open `ws://` connections to the robot. In development the page comes from `http://localhost`, which is a secure context. Projects are stored in the app's own IndexedDB, separate from any browser's.
+
+Both apps build with the editor's Vite plugin, `fwcEditor()` from `fwc-editor/vite` (`packages/editor/vite.ts`): the build info shown in the toolbar, the offline registry as the public folder, relative URLs, ES workers, and access to the editor's files and the templates.
 
 ## Starter templates
 
@@ -113,7 +139,11 @@ While a component is previewed, the tab also picks the robot it connects to: **S
 The editor, in `packages/editor/`:
 
 ```
+vite.ts                  Vite plugin the apps build the editor with
 src/
+  index.ts               the library's entry: mountEditor and the host types
+  mount.tsx              mountEditor(): renders the editor with the app's host
+  host.ts                what apps do differently (EditorHost), with the browser's defaults
   workspace.ts           central controller: files, models, save/build/install/export
   bundler/
     bundler.worker.ts    esbuild-wasm in a Web Worker, holding an in-memory copy of the files
@@ -133,7 +163,7 @@ src/
   preview/harness.ts     entry points: one component with props from the editor, or the app;
                          both report NetworkTables topics to the editor
   preview/codegen.ts     prop bindings -> generated component source
-  components/            React UI
+  components/            React UI; TextPrompt.tsx stands in for window.prompt(), which Electron lacks
 scripts/build-registry.mjs   builds public/registry/ at build time
 ```
 

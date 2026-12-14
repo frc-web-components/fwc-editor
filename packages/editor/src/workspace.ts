@@ -8,6 +8,7 @@
 //   Monaco models (working copies, may be dirty)
 import { unzipSync, zipSync, strToU8 } from 'fflate';
 import { Store, decoder, encoder, errorMessage, randomId } from './lib/store';
+import { host } from './host';
 import { prefs, storage, type FileContent, type ProjectSummary } from './lib/storage';
 import { basename, dirname, isNodeModules, isTextPath, normalize } from './lib/path';
 import { BundlerClient } from './bundler/client';
@@ -180,15 +181,6 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(
 const sortPaths = (paths: Iterable<string>) => [...paths].sort((a, b) => a.localeCompare(b));
 const asText = (c: FileContent) => (typeof c === 'string' ? c : decoder.decode(c));
 const asBytes = (c: FileContent) => (typeof c === 'string' ? encoder.encode(c) : c);
-
-function download(data: Uint8Array | string, filename: string, type = 'application/zip') {
-  const url = URL.createObjectURL(new Blob([data as BlobPart], { type }));
-  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
 
 class Workspace {
   readonly store = new Store<WorkspaceState>({
@@ -954,7 +946,7 @@ class Workspace {
       for (const [p, c] of this.files) if (p.startsWith('/public/')) zip[p.slice('/public/'.length)] = asBytes(c);
       for (const f of r.files) zip[f.path] = f.contents;
       zip['index.html'] = strToU8(exportDocument(this.files, r.js, r.css));
-      download(zipSync(zip, { level: 6 }), `${slug(this.state.projectName)}-site.zip`);
+      if (!(await this.saveZip(`${slug(this.state.projectName)}-site.zip`, zipSync(zip, { level: 6 })))) return;
       const kb = Object.values(zip).reduce((n, b) => n + b.length, 0) / 1024;
       this.notify('info', `Exported ${Object.keys(zip).length} files (${kb.toFixed(0)} KB)`);
     } catch (e) {
@@ -973,7 +965,17 @@ class Workspace {
     const files = withStandaloneTooling(Object.fromEntries(this.files), this.availableVersions());
     const zip: Record<string, Uint8Array> = {};
     for (const [p, c] of Object.entries(files)) zip[root + p] = asBytes(c);
-    download(zipSync(zip, { level: 6 }), `${root}-project.zip`);
+    await this.saveZip(`${root}-project.zip`, zipSync(zip, { level: 6 }));
+  }
+
+  /** Saves a zip through the host. False when the user cancels or it fails. */
+  private async saveZip(name: string, data: Uint8Array): Promise<boolean> {
+    try {
+      return await host().saveFile({ name, data, type: 'application/zip' });
+    } catch (e) {
+      this.notify('error', `Could not save ${name}: ${errorMessage(e)}`);
+      return false;
+    }
   }
 
   async importProject(file: File) {

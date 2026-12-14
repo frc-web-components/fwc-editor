@@ -1,0 +1,4 @@
+{
+  "extends": "../../packages/editor/tsconfig.json",
+  "include": ["src", "vite.config.ts"]
+}

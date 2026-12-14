@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useStore } from '../lib/store';
 import { workspace } from '../workspace';
 import { NewProjectDialog } from './NewProjectDialog';
+import { askText } from './TextPrompt';
 import { APP_BUILD_DATE, APP_COMMIT, APP_COMMIT_URL, APP_VERSION } from '../version';
 
 /**
@@ -55,8 +56,8 @@ export function Toolbar() {
       <button onClick={() => setCreating(true)} title="Start a project from a template">New</button>
       <NewProjectDialog open={creating} onClose={() => setCreating(false)} />
       <button
-        onClick={() => {
-          const name = prompt('Rename project:', projectName);
+        onClick={async () => {
+          const name = await askText('Rename project:', projectName);
           if (name) void workspace.renameProject(name);
         }}
       >

@@ -4,6 +4,7 @@ import { dirname } from '../lib/path';
 import { workspace } from '../workspace';
 import { PreviewButton } from './PreviewButton';
 import { PencilIcon, PlayIcon, TrashIcon } from './icons';
+import { askText } from './TextPrompt';
 
 interface TreeNode {
   name: string;
@@ -57,14 +58,14 @@ export function FileTree() {
       return n;
     });
 
-  const newFile = () => {
+  const newFile = async () => {
     const base = selectedDir === '/' ? '' : selectedDir.replace(/^\//, '') + '/';
-    const name = prompt('New file path (folders are created as needed):', base);
+    const name = await askText('New file path (folders are created as needed):', base);
     if (name && !name.endsWith('/')) void workspace.createFile('/' + name);
   };
 
-  const rename = (path: string) => {
-    const to = prompt('Rename / move to:', path.slice(1));
+  const rename = async (path: string) => {
+    const to = await askText('Rename / move to:', path.slice(1));
     if (to) void workspace.renamePath(path, '/' + to);
   };
 
@@ -96,7 +97,7 @@ export function FileTree() {
             <span className={'tree-name' + (dirty.includes(n.path) ? ' dirty' : '')}>{n.name}</span>
             {/* The actions show on hover, left of the preview button, so it doesn't move. */}
             <span className="tree-actions">
-              <button title="Rename / move" onClick={(e) => (e.stopPropagation(), rename(n.path))}>
+              <button title="Rename / move" onClick={(e) => (e.stopPropagation(), void rename(n.path))}>
                 <PencilIcon />
               </button>
               <button className="danger" title="Delete" onClick={(e) => (e.stopPropagation(), remove(n.path, isDir))}>
@@ -118,7 +119,7 @@ export function FileTree() {
     <div className="file-tree">
       <div className="panel-toolbar">
         <span className="panel-title">Files</span>
-        <button onClick={newFile} title="New file">+ File</button>
+        <button onClick={() => void newFile()} title="New file">+ File</button>
         <button onClick={() => upload.current?.click()} title={`Upload files into ${selectedDir}`}>Upload</button>
         <input
           ref={upload}

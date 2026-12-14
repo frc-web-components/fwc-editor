@@ -1,0 +1,24 @@
+{
+  "name": "fwc-editor-electron",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The FWC editor as a desktop app",
+  "type": "module",
+  "main": "dist-electron/main.cjs",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run typecheck && vite build && node scripts/build-electron.mjs",
+    "start": "electron .",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json"
+  },
+  "dependencies": {
+    "fwc-editor": "file:../../packages/editor"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@vitejs/plugin-react": "^6.3.0",
+    "electron": "^45.7.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  }
+}

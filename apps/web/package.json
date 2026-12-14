@@ -1,0 +1,21 @@
+{
+  "name": "fwc-editor-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The FWC editor as a static site: plain HTTP, no backend, no internet",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "fwc-editor": "file:../../packages/editor"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  }
+}

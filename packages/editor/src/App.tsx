@@ -9,6 +9,7 @@ import { TopicsPanel } from './components/TopicsPanel';
 import { Preview } from './components/Preview';
 import { BottomPanel } from './components/BottomPanel';
 import { Notice, StatusBar, Toolbar } from './components/Toolbar';
+import { TextPromptDialog } from './components/TextPrompt';
 
 type SideTab = 'files' | 'topics' | 'packages';
 const SIDE_TABS: [SideTab, string][] = [
@@ -69,6 +70,7 @@ export function App() {
       </Group>
       <StatusBar />
       <Notice />
+      <TextPromptDialog />
       {!ready && <div className="loading">Loading workspace…</div>}
     </div>
   );

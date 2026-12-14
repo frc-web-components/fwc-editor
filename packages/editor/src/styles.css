@@ -955,8 +955,9 @@ pre {
   color: var(--warn);
 }
 
-/* New project dialog */
-dialog.new-project {
+/* New project dialog, and the text prompt (TextPrompt.tsx) */
+dialog.new-project,
+dialog.text-prompt {
   width: min(520px, calc(100vw - 32px));
   padding: 16px 18px;
   background: var(--bg-2);
@@ -965,7 +966,8 @@ dialog.new-project {
   border-radius: 6px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
 }
-dialog.new-project::backdrop {
+dialog.new-project::backdrop,
+dialog.text-prompt::backdrop {
   background: rgba(0, 0, 0, 0.5);
 }
 dialog.new-project h2 {
@@ -980,6 +982,15 @@ dialog.new-project h2 {
   margin-bottom: 12px;
 }
 .new-project-name input {
+  padding: 4px 8px;
+}
+dialog.text-prompt label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+dialog.text-prompt input {
   padding: 4px 8px;
 }
 .template-list {
