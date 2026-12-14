@@ -1,6 +1,6 @@
 {
   "name": "@frc-web-components/react",
-  "version": "3.0.0-alpha.1",
+  "version": "3.0.0-alpha.2",
   "description": "NetworkTables 4 client, React hooks and React components for building FRC robot dashboards",
   "license": "MIT",
   "homepage": "https://github.com/frc-web-components/fwc-editor/tree/main/packages/react",
