@@ -19,16 +19,31 @@ npm run typecheck  # config, components and capture scripts
 The build fails on broken links. Search is built into the site, so it also works
 offline.
 
-### Hosting under a path
+## Deploy
 
-By default the site expects to be served at `https://frc-web-components.github.io/`.
-To serve it from somewhere else, set these variables when you build:
+The site is published on GitHub Pages at
+<https://frc-web-components.github.io/fwc-editor-docs/>, from the `fwc-editor-docs/`
+folder of the
+[frc-web-components.github.io](https://github.com/frc-web-components/frc-web-components.github.io)
+repository. It sits next to `fwc-editor/`, the editor itself, rather than inside it, so
+replacing the editor's build doesn't remove the docs.
+
+To update it, build and replace that folder's contents:
 
 ```sh
-DOCS_URL=https://example.org DOCS_BASE_URL=/fwc-editor/docs/ npm run build
+cd docs && npm run build
+rm -rf ../../frc-web-components.github.io/fwc-editor-docs
+cp -r build ../../frc-web-components.github.io/fwc-editor-docs
 ```
 
-`DOCS_BASE_URL` must start and end with `/`.
+Then commit and push that repository.
+
+To serve the site from somewhere else, set these when you build (`DOCS_BASE_URL` must
+start and end with `/`):
+
+```sh
+DOCS_URL=https://example.org DOCS_BASE_URL=/docs/ npm run build
+```
 
 ## Layout
 

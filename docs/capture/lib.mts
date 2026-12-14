@@ -42,7 +42,8 @@ const MIME: Record<string, string> = {
 };
 
 /** Serves a folder over plain HTTP, as a team would serve the built editor. */
-export function serveFolder(root: string, port: number): Promise<Server> {
+export function serveFolder(folder: string, port: number): Promise<Server> {
+  const root = path.resolve(folder);
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     let file = path.join(root, decodeURIComponent(url.pathname));

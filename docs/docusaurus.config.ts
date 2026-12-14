@@ -6,7 +6,7 @@ import type * as Preset from '@docusaurus/preset-classic';
 // sub-path, for example the editor's GitHub Pages site:
 //   DOCS_URL=https://frc-web-components.github.io DOCS_BASE_URL=/fwc-editor/docs/ npm run build
 const url = process.env.DOCS_URL ?? 'https://frc-web-components.github.io';
-const baseUrl = process.env.DOCS_BASE_URL ?? '/';
+const baseUrl = process.env.DOCS_BASE_URL ?? '/fwc-editor-docs/';
 
 const config: Config = {
   title: 'FWC Editor',

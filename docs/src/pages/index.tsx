@@ -34,7 +34,7 @@ const GUIDES: { title: string; to: string; body: string }[] = [
 export default function Home(): ReactNode {
   const { siteConfig } = useDocusaurusContext();
   return (
-    <Layout title="Docs" description={siteConfig.tagline}>
+    <Layout title="Documentation" description={siteConfig.tagline}>
       <header className={styles.hero}>
         <div className="container">
           <h1 className={styles.title}>{siteConfig.title}</h1>
