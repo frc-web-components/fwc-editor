@@ -7,6 +7,9 @@
 //   project's src/main/deploy, so the same line serves it on localhost.
 // - The dashboard's production build is copied into src/main/deploy/dashboard/, so
 //   deploying the robot code puts it on the robot, at http://<robot>:5800/dashboard/.
+// - build.gradle's deploy artifact for src/main/deploy deletes old files on the robot,
+//   so each build replaces the last one there, as it does in the project. Its file
+//   names change with every build.
 //
 // The edits are plain text changes that keep the file's line endings. This module
 // only reads and writes through ProjectFolders, so it doesn't care where it runs.
@@ -32,6 +35,8 @@ export interface RobotProjectInfo {
   webServerIn?: string;
   /** What is in DASHBOARD_DIR: nothing, a build copied by the editor, or files of someone else's. */
   dashboard: 'none' | 'ours' | 'other';
+  /** Whether deploying deletes files on the robot that aren't in src/main/deploy. Null when build.gradle doesn't deploy that folder. */
+  deleteOldFiles: 'on' | 'off' | null;
 }
 
 /** The robot's address for a team number, 10.TE.AM.2. */
@@ -67,6 +72,41 @@ export function enableWebsockets(gradle: string): string {
   }
   const body = gradle.endsWith(nl) ? gradle : gradle + nl;
   return body + `${nl}// Starts the simulator's WebSocket server (HALSim WS) when simulating, for dashboards.${nl}wpi.sim.addWebsocketsServer().defaultEnabled = true${nl}`;
+}
+
+/** The deploy artifact for src/main/deploy: from its fileTree(...) to the `}` that closes it. */
+function deployArtifact(gradle: string): { start: number; end: number } | null {
+  const files = /fileTree\(\s*['"]src\/main\/deploy\/?['"]\s*\)/.exec(gradle);
+  if (!files) return null;
+  const end = gradle.indexOf('}', files.index);
+  return end < 0 ? null : { start: files.index, end };
+}
+
+const DELETE_OLD_FILES = /deleteOldFiles\s*=\s*(true|false)\b/;
+
+/** Whether deploying deletes old files from the robot's deploy folder. DeployUtils keeps them unless told otherwise. */
+export function deleteOldFilesState(gradle: string): 'on' | 'off' | null {
+  const artifact = deployArtifact(gradle);
+  if (!artifact) return null;
+  return DELETE_OLD_FILES.exec(gradle.slice(artifact.start, artifact.end))?.[1] === 'true' ? 'on' : 'off';
+}
+
+/** build.gradle with deleteOldFiles = true in the deploy artifact for src/main/deploy. Null when it has none. */
+export function enableDeleteOldFiles(gradle: string): string | null {
+  const artifact = deployArtifact(gradle);
+  if (!artifact) return null;
+  const m = DELETE_OLD_FILES.exec(gradle.slice(artifact.start, artifact.end));
+  if (m) {
+    if (m[1] === 'true') return gradle;
+    const at = artifact.start + m.index;
+    return gradle.slice(0, at) + 'deleteOldFiles = true' + gradle.slice(at + m[0].length);
+  }
+  // No setting yet: add one under the `files = ...` line, with its indent.
+  const lineStart = gradle.lastIndexOf('\n', artifact.start) + 1;
+  const indent = /^[ \t]*/.exec(gradle.slice(lineStart))![0];
+  const lineEnd = gradle.indexOf('\n', artifact.start);
+  const at = lineEnd < 0 ? gradle.length : gradle[lineEnd - 1] === '\r' ? lineEnd - 1 : lineEnd;
+  return gradle.slice(0, at) + `${eol(gradle)}${indent}deleteOldFiles = true` + gradle.slice(at);
 }
 
 // ---- the robot class --------------------------------------------------------
@@ -189,6 +229,7 @@ export async function inspectRobotProject(fs: ProjectFolders, root: string): Pro
     robot: 'path' in robot ? { path: robot.path, webServer: startsWebServer(robot.java) } : robot,
     webServerIn,
     dashboard: !deployed.length ? 'none' : deployed.includes(`${DASHBOARD_DIR}/${DASHBOARD_MARKER}`) ? 'ours' : 'other',
+    deleteOldFiles: gradle === null ? null : deleteOldFilesState(gradle),
   };
 }
 
@@ -197,6 +238,15 @@ export async function setUpWebsockets(fs: ProjectFolders, root: string) {
   const gradle = await fs.readText(root, 'build.gradle');
   if (gradle === null) throw new Error('The project has no build.gradle.');
   const next = enableWebsockets(gradle);
+  if (next !== gradle) await fs.write(root, 'build.gradle', next);
+}
+
+/** Makes deploying delete files on the robot that aren't in src/main/deploy any more. */
+export async function setUpDeleteOldFiles(fs: ProjectFolders, root: string) {
+  const gradle = await fs.readText(root, 'build.gradle');
+  if (gradle === null) throw new Error('The project has no build.gradle.');
+  const next = enableDeleteOldFiles(gradle);
+  if (next === null) throw new Error("build.gradle doesn't deploy src/main/deploy.");
   if (next !== gradle) await fs.write(root, 'build.gradle', next);
 }
 

@@ -70,11 +70,12 @@ The desktop app serves the built editor from `fwc://app/`, a standard scheme, so
 
 ### The Robot tab (desktop app)
 
-The **Robot** tab links a project to a WPILib robot project on disk, remembered for each project. It shows three steps, each with a button that does it:
+The **Robot** tab links a project to a WPILib robot project on disk, remembered for each project. It shows four steps, each with a button that does it:
 
 1. **Simulator WebSocket server**: adds `wpi.sim.addWebsocketsServer().defaultEnabled = true` to `build.gradle`, or turns it on where it's off. The simulator templates connect to it.
 2. **Web server in the robot code**: adds `WebServer.start(5800, Filesystem.getDeployDirectory().getPath())` to the constructor of the robot class (the class that extends `TimedRobot`, `OpModeRobot` or another robot base class; `Robot.java` if several do), with its imports: `org.wpilib.*` in 2027 projects, `edu.wpi.first.*` before. It's the line Elastic uses, so a project that already has it is done. In simulation the deploy folder is the project's `src/main/deploy`, so the same line serves it on `localhost`.
 3. **Dashboard in the deploy folder**: builds the dashboard as **Download site** does and copies it to `src/main/deploy/dashboard/`, replacing what was there. It writes `fwc-dashboard.json` there and won't replace a folder without it. Deploying the robot code puts the dashboard on the robot, at `http://10.TE.AM.2:5800/dashboard/` (the team number comes from `.wpilib/wpilib_preferences.json`); while simulating it's at `http://localhost:5800/dashboard/`.
+4. **Delete old files when deploying**: sets `deleteOldFiles = true` in the `build.gradle` deploy artifact for `src/main/deploy` (DeployUtils keeps old files when it isn't set). Each dashboard build has new file names, so without it earlier builds pile up on the robot. It deletes any file in the robot's deploy folder that isn't in `src/main/deploy`, including ones put there some other way.
 
 The edits keep the files' line endings and do nothing when the change is already there. The logic is in `packages/editor/src/robot/robotProject.ts`; it reads and writes only through the host's `folders`.
 

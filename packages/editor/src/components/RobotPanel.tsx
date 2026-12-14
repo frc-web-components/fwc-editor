@@ -6,6 +6,7 @@ import {
   DASHBOARD_DIR,
   WEB_SERVER_PORT,
   inspectRobotProject,
+  setUpDeleteOldFiles,
   setUpWebServer,
   setUpWebsockets,
   teamAddress,
@@ -118,7 +119,7 @@ export function RobotPanel() {
 function Steps({ info, busy, run }: { info: RobotProjectInfo; busy: string; run: (name: string, action: () => Promise<unknown>) => void }) {
   const folders = host().folders!;
   const root = workspace.state.robotProject!;
-  const { websockets, robot, webServerIn, dashboard, team } = info;
+  const { websockets, robot, webServerIn, dashboard, team, deleteOldFiles } = info;
   const serving = 'path' in robot ? robot.webServer || !!webServerIn : !!webServerIn;
   const dashboardUrl = (address: string) => `http://${address}:${WEB_SERVER_PORT}/dashboard/`;
 
@@ -187,6 +188,29 @@ function Steps({ info, busy, run }: { info: RobotProjectInfo; busy: string; run:
           ) : (
             <>
               {dashboard === 'ours' ? 'Copied to' : 'Builds the dashboard and copies it to'} {DASHBOARD_DIR}/. Copy again after you change the dashboard.
+            </>
+          )}
+        </Step>
+
+        <Step
+          done={deleteOldFiles === 'on'}
+          title="Delete old files when deploying"
+          action={
+            deleteOldFiles === 'off' && (
+              <button onClick={() => run('deleteOldFiles', () => setUpDeleteOldFiles(folders, root))} disabled={!!busy}>
+                Turn on
+              </button>
+            )
+          }
+        >
+          {deleteOldFiles === null ? (
+            <>build.gradle doesn't deploy src/main/deploy, so there's nothing to set.</>
+          ) : deleteOldFiles === 'on' ? (
+            <>Deploying deletes files on the robot that aren't in src/main/deploy any more, such as earlier dashboard builds.</>
+          ) : (
+            <>
+              Sets <code>deleteOldFiles = true</code> in build.gradle. Each dashboard build has new file names, so without it earlier builds pile up on the
+              robot. It deletes any file in the robot's deploy folder that isn't in src/main/deploy, including ones put there some other way.
             </>
           )}
         </Step>
