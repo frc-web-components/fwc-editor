@@ -62,9 +62,9 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
-`.github/workflows/release-desktop.yml` builds the app once on Linux, then packages it with electron-builder (`apps/electron/electron-builder.yml`) on Windows (NSIS installer), macOS (DMG for Apple silicon and Intel) and Linux (AppImage). The tag sets the version, including the one in **Help → About** (`FWC_EDITOR_VERSION`), so `package.json` doesn't need changing. A tag with a suffix, such as `v0.2.0-beta.1`, makes a pre-release. Running the workflow by hand from the Actions tab builds the installers as the run's artifacts without releasing them.
+`.github/workflows/release-desktop.yml` builds the app once on Linux, then packages it with electron-builder (`apps/electron/electron-builder.yml`) on Windows (NSIS installer) and Linux (AppImage). macOS (DMGs for Apple silicon and Intel) is set up in `electron-builder.yml` but turned off in the workflow while GitHub's macOS runners fail to pick up jobs: uncomment its line in the workflow's matrix to turn it back on. The tag sets the version, including the one in **Help → About** (`FWC_EDITOR_VERSION`), so `package.json` doesn't need changing. A tag with a suffix, such as `v0.2.0-beta.1`, makes a pre-release. Running the workflow by hand from the Actions tab builds the installers as the run's artifacts without releasing them.
 
-The installers aren't code-signed: Windows SmartScreen and macOS Gatekeeper warn on first launch, and the release notes say how to get past that. On macOS the app is signed ad hoc, which Apple silicon requires. Signing for real needs a Windows code-signing certificate and an Apple Developer ID, given to electron-builder as secrets.
+The installers aren't code-signed: Windows SmartScreen (and macOS Gatekeeper) warn on first launch, and the release notes say how to get past that. On macOS the app is signed ad hoc, which Apple silicon requires. Signing for real needs a Windows code-signing certificate and an Apple Developer ID, given to electron-builder as secrets.
 
 To build an installer for your own computer: `npm run build -w fwc-editor-electron`, then `npm run package -w fwc-editor-electron`. It goes in `apps/electron/release/`.
 
