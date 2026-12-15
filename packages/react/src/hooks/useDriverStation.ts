@@ -71,9 +71,9 @@ function useDriverStationTopics(key?: string): Record<string, unknown> {
 }
 
 /**
- * The match and the robot's mode, for `<BasicFmsInfo {...info} />`. Reads the table WPILib
- * publishes, or another with the same topics. For a component of your own,
- * useDriverStation has the same data in a form that's easier to use.
+ * The match and the robot's mode, named as in WPILib 2026's FMSInfo table. Reads the table
+ * WPILib publishes, or another with the same topics. useDriverStation has the same data in
+ * a form that's easier to use.
  */
 export function useFmsInfo(key?: string): FmsInfo {
   const topics = useDriverStationTopics(key);

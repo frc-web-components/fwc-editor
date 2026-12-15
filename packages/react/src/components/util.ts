@@ -42,25 +42,6 @@ export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(value, min));
 }
 
-/**
- * State that starts from a prop and follows it whenever the prop changes, but that
- * the component can also change itself, as when a toggle button is clicked. This
- * keeps components working whether or not the app feeds the change back.
- *
- * The prop counts as changed when `key` changes. It defaults to the prop itself;
- * pass something like JSON.stringify(prop) for arrays and objects, which are often
- * new on every render.
- */
-export function useSyncedState<T>(prop: T, key: unknown = prop): [T, (value: T) => void] {
-  const [value, setValue] = useState(prop);
-  const [prevKey, setPrevKey] = useState(key);
-  if (!Object.is(prevKey, key)) {
-    setPrevKey(key);
-    setValue(prop);
-  }
-  return [value, setValue];
-}
-
 export interface Size {
   width: number;
   height: number;

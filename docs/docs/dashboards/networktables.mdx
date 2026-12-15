@@ -32,18 +32,9 @@ const [enabled = false, setEnabled] = useNTValue<boolean>('/SmartDashboard/Intak
 return <button onClick={() => setEnabled(!enabled)}>{enabled ? 'Disable intake' : 'Enable intake'}</button>;
 ```
 
-The robot code reads it like any other entry, such as `SmartDashboard.getBoolean("Intake Enabled", false)`. Components that let the driver choose, like `SendableChooser`, `Preferences` and the PID tuners, report changes through callbacks such as `onChange`; pass them a setter:
+The robot code reads it like any other entry, such as `SmartDashboard.getBoolean("Intake Enabled", false)`.
 
-```tsx title="src/dashboard/AutoChooserPanel.tsx (simplified)"
-const key = (name: string) => `/SmartDashboard/Auto Chooser/${name}`;
-const [options = []] = useNTValue<string[]>(key('options'));
-const [active = ''] = useNTValue<string>(key('active'));
-const [selected, setSelected] = useNTValue<string>(key('selected'));
-
-return <SendableChooser options={options} active={active} selected={selected} onChange={setSelected} />;
-```
-
-For choosers and the other objects WPILib publishes as a table, there's a hook that does this for you: see [Hooks for your own components](/dashboards/hooks/).
+For choosers, PID controllers, commands and the other objects WPILib publishes as a table, there's a hook that knows the table's topics; see [Hooks](/dashboards/hooks/).
 
 A new value is published as the topic's own type. If nobody has published the topic yet, the type comes from the value: numbers are `double`. Pass another as the third argument, as in `useNTValue('/SmartDashboard/Level', 0, 'int')`.
 

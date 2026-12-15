@@ -1,8 +1,8 @@
-// NetworkTables keys the dashboard reads. /FMSInfo is published by WPILib's
-// DriverStation class and the Alerts group by WPILib's Alert class. The rest are
-// examples: match them to what your robot code puts on SmartDashboard.
+// NetworkTables keys the dashboard reads. The Alerts group is published by WPILib's
+// Alert class. The rest are examples: match them to what your robot code puts on
+// SmartDashboard. (The match panel has no key here: useDriverStation finds what WPILib's
+// DriverStation class publishes.)
 export const TOPICS = {
-  fmsInfo: '/FMSInfo',
   alerts: '/SmartDashboard/Alerts',
   autoChooser: '/SmartDashboard/Auto Chooser',
   /** Seconds left in the current period: SmartDashboard.putNumber("Match Time", DriverStation.getMatchTime()). */

@@ -177,29 +177,28 @@ export function FrontCamera() {
 
 ## Components
 
-The package also has dashboard components, written in React. Each one takes its data as props, so you bind it to NetworkTables with `useNTValue`, and reports edits through callbacks such as `onChange` and `onToggle`:
+The package also has dashboard components, written in React. Each one takes its data as props, so you bind it to NetworkTables with `useNTValue` or another hook:
 
 ```tsx
-import { BooleanBox, useNTValue } from '@frc-web-components/react';
+import { Gyro, useNTValue } from '@frc-web-components/react';
 
-export function IntakeSensor() {
-  const [hasNote = false] = useNTValue<boolean>('/SmartDashboard/Has Note');
-  return <BooleanBox value={hasNote} trueColor="green" falseColor="gray" label="Note" />;
+export function Heading() {
+  const [heading = 0] = useNTValue<number>('/SmartDashboard/Heading');
+  return <Gyro value={heading} precision={1} style={{ width: 240, height: 240 }} />;
 }
 ```
 
-The components are the ones a general UI library doesn't have. For text, sliders, switches, toggle buttons, checkboxes and tables, use a library such as [MUI](https://mui.com/material-ui/), as the editor's templates do. For charts, use a chart library such as [MUI X Charts](https://mui.com/x/react-charts/): the editor's Charts template shows how to keep a history of live values for one to draw.
+The components are the ones that are hard to draw. Choosers, PID tuning, preferences, alerts, commands and match info are a [hook](#hooks-for-components-of-your-own) and a little markup instead: the editor's Custom Components template has one of each to copy. (Up to 3.0.0-alpha.2 they were components, such as `SendableChooser` and `NetworkAlerts`.) For text, sliders, switches, toggle buttons, checkboxes and tables, use a library such as [MUI](https://mui.com/material-ui/), as the editor's templates do. For charts, use a chart library such as [MUI X Charts](https://mui.com/x/react-charts/): the editor's Charts template shows how to keep a history of live values for one to draw.
 
 | Kind | Components |
 | --- | --- |
-| Readouts | `BooleanBox`, `NumberBar`, `VoltageView`, `Gyro`, `BasicFmsInfo`, `NetworkAlerts` |
-| Controls | `SendableChooser`, `Preferences`, `PidController`, `ProfiledPidController`, `PidCommand`, `RobotCommand`, `RobotSubsystem` |
+| Readouts | `NumberBar`, `Gyro` |
 | Commands v3 | `MechanismStatus`, `CommandTimeline`, `CommandTree` (see [Commands v3](#commands-v3)) |
 | Drawings | `DifferentialDrivebase`, `MecanumDrivebase`, `SwerveDrivebase`, `Mechanism2d` |
 | 2D field | `Field`, with `FieldRobot`, `FieldPath` and `FieldElement` inside, and objects of your own made with `useFieldObject` (see [2D field](#2d-field)). |
 | Canvas | `Canvas`, with `CanvasGroup`, `CanvasRect`, `CanvasCircle`, `CanvasNGon`, `CanvasLine`, `CanvasText` and `CanvasMjpgStream` inside. `useCanvasDraw` draws your own shapes. |
 
-Most of the [hooks](#hooks-for-components-of-your-own) return what the matching component takes, so spread the result into it: `<Mechanism2d {...useMechanism2d(key)} />`, and `useFmsInfo()` for `BasicFmsInfo`. `useSwerveDrive(table)` does the same for `SwerveDrivebase`. It reads the swerve drive telemetry that YAMS and YAGSL 2027 publish, and Elastic reads, under `/Mechanisms/<drive name>`: struct module states (`states/current`, `states/desired`), the `rotation`, `maxModuleVelocity` and the robot-relative `chassis/current`. `SwerveDrivebase`'s props are those structs (`SwerveModuleState[]`, `Rotation2d`, `ChassisSpeeds`, `Translation2d[]`, exported as types with `Pose2d`), so each topic can also be bound to its prop on its own. It also reads YAGSL's older `/SmartDashboard/swerve` table and a `SwerveDrive` sendable with `Front Left Angle`, `Front Left Velocity` and so on.
+The hooks for drivetrains and mechanisms return what the matching component takes, so spread the result into it: `<Mechanism2d {...useMechanism2d(key)} />`. `useSwerveDrive(table)` does the same for `SwerveDrivebase`. It reads the swerve drive telemetry that YAMS and YAGSL 2027 publish, and Elastic reads, under `/Mechanisms/<drive name>`: struct module states (`states/current`, `states/desired`), the `rotation`, `maxModuleVelocity` and the robot-relative `chassis/current`. `SwerveDrivebase`'s props are those structs (`SwerveModuleState[]`, `Rotation2d`, `ChassisSpeeds`, `Translation2d[]`, exported as types with `Pose2d`), so each topic can also be bound to its prop on its own. It also reads YAGSL's older `/SmartDashboard/swerve` table and a `SwerveDrive` sendable with `Front Left Angle`, `Front Left Velocity` and so on.
 
 The components put their own styles in the page, so there's no stylesheet to import. Their colors come from `--frc-*` CSS variables, such as `--frc-bar-foreground`, which you can set on any parent to theme them.
 

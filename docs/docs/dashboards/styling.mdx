@@ -22,17 +22,15 @@ Change `primary` to your team's color, or `mode` to `'light'` for a bright room.
 
 ## The FRC components' colors
 
-The components from `@frc-web-components/react` take their colors from CSS variables that start with `--frc-`, so they can match any theme. The templates set them from the Material UI theme, in the same file:
+The components from `@frc-web-components/react` take their colors from CSS variables that start with `--frc-`, so they can match any theme. The FRC Dashboard template sets them from the Material UI theme, in the same file:
 
 ```ts title="src/theme.ts"
 const { text, primary, action } = theme.palette;
 export const fwcThemeVariables = {
   '--frc-gyro-dial-color': primary.main,
+  '--frc-bar-color': text.primary,
+  '--frc-bar-background': action.selected,
   '--frc-bar-foreground': primary.dark,
-  '--frc-voltage-view-foreground-color': '#ffbd2f',
-  '--frc-network-alerts-text-color': text.primary,
-  '--frc-button-toggled-background-color': primary.main,
-  // ...
 };
 ```
 

@@ -103,7 +103,7 @@ export function HelpPanel() {
         <li>Drag a waypoint or the blue start robot to move it.</li>
         <li>Click either to set its heading; double-click or right-click a waypoint to delete it.</li>
         <li>
-          Point at the robot to see its pose, read from <code>{TOPICS.robotPose}</code>. Its trail shows where it has driven.
+          Point at the robot to see its pose, read from <code>{TOPICS.field}</code>. Its trail shows where it has driven.
         </li>
       </Typography>
     </Panel>

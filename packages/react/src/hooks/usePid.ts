@@ -53,8 +53,6 @@ export interface PidControllerState extends PidValues {
  * const pid = usePidController('/SmartDashboard/Arm PID');
  * <input type="number" value={pid.p} onChange={(ev) => pid.setValues({ p: ev.target.valueAsNumber })} />
  * ```
- *
- * For the PidController component: `<PidController {...pid} onChange={pid.setValues} />`.
  */
 export function usePidController(key: string): PidControllerState {
   const table = tableKey(key);
@@ -108,8 +106,7 @@ const CONSTRAINTS_TYPE = 'struct:TrapezoidProfileConstraints';
 
 /**
  * A WPILib ProfiledPIDController, such as "/SmartDashboard/Elevator PID" or
- * "/Tunables/Elevator PID". For the ProfiledPidController component:
- * `<ProfiledPidController {...pid} onChange={pid.setValues} />`.
+ * "/Tunables/Elevator PID".
  */
 export function useProfiledPidController(key: string): ProfiledPidControllerState {
   const table = tableKey(key);

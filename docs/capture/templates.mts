@@ -9,6 +9,7 @@ const TEMPLATES: Record<string, string> = {
   dashboard: 'FRC Dashboard',
   charts: 'Charts',
   commands: 'Commands',
+  'custom-components': 'Custom Components',
   'field-basics': 'Field Basics',
   field: 'Field Planner',
   'sim-basics': 'Simulation Basics',
@@ -42,6 +43,13 @@ const ACT: Record<string, (app: Page) => Promise<void>> = {
       await app.waitForTimeout(700);
     }
     await app.waitForTimeout(1500);
+  },
+  async 'custom-components'(app) {
+    await app.setViewportSize({ width: VIEWPORT.width, height: 960 });
+    await app.getByRole('button', { name: 'Two Piece' }).click();
+    // Caught while the arm is on its way up.
+    await app.getByRole('button', { name: 'Raise Arm' }).click();
+    await app.waitForTimeout(900);
   },
   async swerve(app) {
     await app.locator('body').click({ position: { x: 5, y: 5 } });

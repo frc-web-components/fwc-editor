@@ -11,7 +11,7 @@ export interface AlertsState {
 
 /**
  * The alerts that are active, from a group of WPILib 2026's Alert class. The default group
- * is "/SmartDashboard/Alerts". For the NetworkAlerts component: `<NetworkAlerts {...alerts} />`.
+ * is "/SmartDashboard/Alerts".
  *
  * WPILib 2027's Alert class doesn't publish them to NetworkTables. A robot can still
  * publish string arrays named errors, warnings and infos in a table of its own.

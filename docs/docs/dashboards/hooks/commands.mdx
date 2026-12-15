@@ -1,0 +1,83 @@
+---
+title: Commands and subsystems
+description: Hooks to run and cancel commands, show what a subsystem is doing, and read the commands v2 and v3 schedulers.
+---
+
+## A command
+
+`useCommand(key)` reads a commands v2 command and can run it. In robot code, publish it with `SmartDashboard.putData("Raise Arm", arm.raise())`, or in WPILib 2027 with `Tunables.publish("Raise Arm", arm.raise())`.
+
+```tsx
+import { useCommand } from '@frc-web-components/react';
+
+export function RaiseArm() {
+  const raise = useCommand('/SmartDashboard/Raise Arm');
+  return (
+    <button disabled={!raise.exists} onClick={() => raise.setRunning(!raise.running)}>
+      {raise.running ? `Cancel ${raise.name}` : raise.name}
+    </button>
+  );
+}
+```
+
+`setRunning(true)` schedules the command and `setRunning(false)` cancels it. `runsWhenDisabled` says whether it runs while the robot is disabled. Other commands can only be run while it's enabled.
+
+## A subsystem
+
+`useSubsystem(key)` reads a commands v2 subsystem: the command using it, and its default command.
+
+```tsx
+import { useSubsystem } from '@frc-web-components/react';
+
+export function ArmStatus() {
+  const arm = useSubsystem('/SmartDashboard/Arm');
+  return <p>Arm: {arm.command ?? 'no command'}</p>;
+}
+```
+
+## Everything that's running
+
+`useCommandScheduler(key)` lists the running commands v2 commands, and can cancel one. Publish the scheduler with `SmartDashboard.putData("Scheduler", CommandScheduler.getInstance())`.
+
+```tsx
+import { useCommandScheduler } from '@frc-web-components/react';
+
+export function RunningCommands() {
+  const { commands, cancel } = useCommandScheduler('/SmartDashboard/Scheduler');
+  return (
+    <ul>
+      {commands.map(({ id, name }) => (
+        <li key={id}>
+          {name} <button onClick={() => cancel(id)}>Cancel</button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+```
+
+## Commands v3
+
+`useScheduler()` reads the scheduler of WPILib 2027's commands v3. It's read only: robot code has to [publish it](/dashboards/commands/#publish-the-scheduler), and the dashboard can't start or cancel commands through it.
+
+The package has [components](/dashboards/commands/) that show it. For your own, two functions arrange what it returns:
+
+- `mechanismUses(scheduler)` gives each mechanism and the command driving it.
+- `commandTree(commands)` gives the running commands, each with the commands it started inside it.
+
+```tsx
+import { mechanismUses, useScheduler } from '@frc-web-components/react';
+
+export function Mechanisms() {
+  const scheduler = useScheduler();
+  return (
+    <ul>
+      {mechanismUses(scheduler).map(({ mechanism, command }) => (
+        <li key={mechanism}>
+          {mechanism}: {command?.name ?? 'nothing'}
+        </li>
+      ))}
+    </ul>
+  );
+}
+```

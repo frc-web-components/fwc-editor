@@ -1,0 +1,87 @@
+---
+title: Build your own components with hooks
+sidebar_label: Overview
+description: React hooks that read what WPILib publishes, such as choosers, PID controllers, commands, fields and cameras, for building your own components on.
+slug: /dashboards/hooks/
+---
+
+A **hook** connects a component to the robot. It gives you plain values and functions, and you decide what to draw with them. The hooks in `@frc-web-components/react` know how WPILib publishes choosers, PID controllers, commands, cameras and more, so you don't have to look up topic names.
+
+```tsx title="A complete auto picker"
+import { useSendableChooser } from '@frc-web-components/react';
+
+export function AutoPicker() {
+  const auto = useSendableChooser('/SmartDashboard/Auto Chooser');
+  if (!auto.exists) return <p>No chooser</p>;
+  return (
+    <div>
+      {auto.options.map((option) => (
+        <button key={option} aria-pressed={option === auto.selected} onClick={() => auto.setSelected(option)}>
+          {option}
+        </button>
+      ))}
+    </div>
+  );
+}
+```
+
+The quickest way to start is the [**Custom Components** template](/dashboards/templates/#custom-components). It has ten components like this one, each in its own short file, and a practice robot to try them on.
+
+<Figure src="template-custom-components" alt="The Custom Components template: match info, an auto picker, a camera, an arm command, a PID tuner, preferences, the battery and alerts" caption="The Custom Components template. Every box is a hook and a few lines of HTML." />
+
+## Which hook to use
+
+| To show or change | Hook |
+| --- | --- |
+| One topic | [`useNTValue`](/dashboards/networktables/) |
+| An autonomous chooser | [`useSendableChooser`](/dashboards/hooks/tuning/#choosers) |
+| A PID controller's gains | [`usePidController`, `useProfiledPidController`](/dashboards/hooks/tuning/#pid-controllers) |
+| Values saved on the robot | [`usePreferences`, `usePreference`](/dashboards/hooks/tuning/#preferences) |
+| A WPILib 2027 tunable | [`useTunable`](/dashboards/hooks/tuning/#tunables) |
+| Commands and subsystems | [`useCommand`, `useSubsystem`, `useCommandScheduler`, `useScheduler`](/dashboards/hooks/commands/) |
+| The match, alliance and robot mode | [`useDriverStation`](/dashboards/hooks/robot-status/#the-match-and-the-robots-mode) |
+| Alerts | [`useAlerts`](/dashboards/hooks/robot-status/#alerts) |
+| Battery voltage and currents | [`usePowerDistribution`](/dashboards/hooks/robot-status/#power) |
+| Where the robot is | [`useField2d`, `usePose2d`, `useField3dPoses`](/dashboards/hooks/field-and-cameras/#the-field) |
+| A drivetrain or mechanism | [`useSwerveDrive`, `useDifferentialDrive`, `useMecanumDrive`, `useMechanism2d`](/dashboards/hooks/field-and-cameras/#drivetrains-and-mechanisms) |
+| A camera | [`useCameraStream`, `useCameras`, `useMjpgStream`](/dashboards/hooks/field-and-cameras/#cameras) |
+| The simulator's devices | [`useWpilibWsDevice`, `useWpilibWsValue`](/dashboards/simulator/) |
+| Every table of a type, such as every `Field2d` | `useNTTables('Field2d')` |
+
+Point at a hook's name in the code editor to see everything it returns.
+
+## Which key to use
+
+Hooks for an object take its key, which depends on how the robot code publishes it. They read what both WPILib 2026 and 2027 publish:
+
+| | Read only | Can also be changed |
+| --- | --- | --- |
+| WPILib 2026 | | `SmartDashboard.putData("Arm PID", pid)`: `/SmartDashboard/Arm PID` |
+| WPILib 2027 | `Telemetry.log("Arm PID", pid)`: `/Telemetry/Arm PID` | `Tunables.publish("Arm PID", pid)`: `/Tunables/Arm PID` |
+
+Setters such as `setSelected` only work on an object that can be changed. `useDriverStation()`, `usePreferences()` and `useCameras()` need no key, because WPILib always uses the same table.
+
+## What they return
+
+- Until the robot has published the object, the values are empty: `0`, `''` or `[]`. Most hooks also return `exists`, which is false until then, so you can say what's missing.
+- The component renders again only when one of the object's own topics changes.
+- Setters stay the same between renders, so they're safe in a `useEffect` dependency list.
+
+## Make a hook of your own
+
+When several components read the same topics, put them in a hook. It's a function whose name starts with `use` that calls other hooks:
+
+```tsx title="src/useShooter.ts"
+import { useNTValue } from '@frc-web-components/react';
+
+/** The shooter's speed, and whether it's close enough to its target to shoot. */
+export function useShooter() {
+  const [speed = 0] = useNTValue<number>('/SmartDashboard/Shooter/Speed');
+  const [target = 0, setTarget] = useNTValue<number>('/SmartDashboard/Shooter/Target Speed');
+  return { speed, target, setTarget, ready: target > 0 && Math.abs(target - speed) < 100 };
+}
+```
+
+## Importing them
+
+Import hooks from `@frc-web-components/react`, like the components. `@frc-web-components/react/hooks` has the same hooks without the components, for an app that only needs the data.

@@ -11,8 +11,8 @@
 //     Pose2d pose = new Pose2d(waypoints[i], waypoints[i + 1], Rotation2d.fromDegrees(waypoints[i + 2]));
 //   }
 export const TOPICS = {
-  /** The robot's pose from a WPILib Field2d: SmartDashboard.putData("Field", field). */
-  robotPose: '/SmartDashboard/Field/Robot',
+  /** A WPILib Field2d, for where the robot is: SmartDashboard.putData("Field", field). */
+  field: '/SmartDashboard/Field',
   /** Where the route starts: [x, y, heading]. Reset the robot's odometry here before running it. */
   startPose: '/FieldPlanner/Start Pose',
   /** The waypoints after the start: [x, y, heading] for each, one after another, as a Field2d object is. */

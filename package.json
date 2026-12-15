@@ -21,6 +21,7 @@
     "dev:swerve-template": "npm run build:packages && npm run dev -w frc-swerve-drive",
     "dev:commands-template": "npm run build:packages && npm run dev -w frc-commands",
     "dev:charts-template": "npm run build:packages && npm run dev -w frc-charts",
+    "dev:custom-components": "npm run build:packages && npm run dev -w frc-custom-components",
     "registry": "cd packages/editor && npm run registry",
     "build:packages": "npm run build -w @frc-web-components/wpilib-ws && npm run build -w @frc-web-components/react",
     "build": "npm run build --workspaces",

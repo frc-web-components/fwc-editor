@@ -25,7 +25,18 @@ const sidebars: SidebarsConfig = {
     'dashboards/first-dashboard',
     'dashboards/networktables',
     'dashboards/components',
-    'dashboards/hooks',
+    {
+      type: 'category',
+      label: 'Hooks',
+      collapsed: false,
+      items: [
+        'dashboards/hooks/index',
+        'dashboards/hooks/tuning',
+        'dashboards/hooks/commands',
+        'dashboards/hooks/robot-status',
+        'dashboards/hooks/field-and-cameras',
+      ],
+    },
     {
       type: 'category',
       label: 'Topics',

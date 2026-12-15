@@ -1,0 +1,101 @@
+---
+title: Field, mechanisms and cameras
+description: Hooks for poses, a Field2d, drivetrains, a Mechanism2d and camera streams.
+---
+
+Drawing a field, a swerve drive or a mechanism takes real work, so the package has [components](/dashboards/components/) for those. These hooks read the robot's data for them, or for drawings of your own.
+
+## The field
+
+`useField2d(key)` reads a WPILib `Field2d`. Poses are `[x, y, degrees]`, in meters from the blue alliance's corner, as the [`Field`](/dashboards/field/) component takes them:
+
+```tsx
+import { Field, FieldPath, FieldRobot, useField2d } from '@frc-web-components/react';
+
+export function FieldView() {
+  const { robot, objects } = useField2d('/SmartDashboard/Field');
+  return (
+    <Field game="Rebuilt" unit="m" rotationUnit="deg">
+      {objects.map(({ name, poses }) => (
+        <FieldPath key={name} poses={poses} />
+      ))}
+      {robot && <FieldRobot pose={robot} />}
+    </Field>
+  );
+}
+```
+
+`setRobot(pose)` and `setObject(name, poses)` move things on the field, such as to pick where the robot starts. Robot code reads them back from its `Field2d`.
+
+For a pose published by itself, use `usePose2d(key)` or `usePose3d(key)`, or `usePoses2d(key)` and `usePoses3d(key)` for a list. They take structs, struct arrays and arrays of numbers, and return `Pose2d` or `Pose3d` objects, with angles in radians:
+
+```tsx
+const pose = usePose2d('/Telemetry/Robot/pose');
+<p>{pose ? `${pose.translation.x.toFixed(2)} m, ${pose.translation.y.toFixed(2)} m` : 'No pose'}</p>
+```
+
+`useField3dPoses(key)` returns the same topics as the poses `Field3dObject` takes.
+
+## Drivetrains and mechanisms
+
+Each of these returns what the component of the same kind takes, so spread the result into it:
+
+| Hook | Reads | Component |
+| --- | --- | --- |
+| `useSwerveDrive('/Mechanisms/swerve')` | swerve telemetry from YAMS and YAGSL 2027, and older YAGSL tables | `SwerveDrivebase` |
+| `useDifferentialDrive('/SmartDashboard/Drive')` | a `DifferentialDrive` | `DifferentialDrivebase` |
+| `useMecanumDrive('/SmartDashboard/Drive')` | a `MecanumDrive` | `MecanumDrivebase` |
+| `useMechanism2d('/SmartDashboard/Arm')` | a `Mechanism2d` | `Mechanism2d` |
+
+```tsx
+import { Mechanism2d, useMechanism2d } from '@frc-web-components/react';
+
+export function Arm() {
+  return <Mechanism2d {...useMechanism2d('/SmartDashboard/Arm')} />;
+}
+```
+
+## Cameras
+
+`useCameraStream(name)` finds a camera by its name in `CameraServer`, and tries each of the robot's addresses until one connects. Put `containerRef` on an empty element to show the picture there:
+
+```tsx
+import { useCameraStream } from '@frc-web-components/react';
+
+export function FrontCamera() {
+  const front = useCameraStream('Front');
+  return (
+    <div>
+      <div ref={front.containerRef} style={{ width: 320, height: 240 }} />
+      {!front.isConnected && <p>No picture</p>}
+    </div>
+  );
+}
+```
+
+To put something on top of the picture, such as a line to aim with, position another element over it, as `CameraView.tsx` in the Custom Components template does. To draw on it, draw `front.image` on a canvas on every frame. Use that rather than an `<img>` with `front.src`, which would stream the camera a second time and use twice the bandwidth.
+
+`useCameras()` lists every camera, for a menu to pick from:
+
+```tsx
+import { useState } from 'react';
+import { useCameras, useCameraStream } from '@frc-web-components/react';
+
+export function CameraPicker() {
+  const cameras = useCameras();
+  const [picked, setPicked] = useState('');
+  const { containerRef } = useCameraStream(picked || (cameras[0]?.name ?? ''));
+  return (
+    <div>
+      {cameras.map(({ name }) => (
+        <button key={name} onClick={() => setPicked(name)}>
+          {name}
+        </button>
+      ))}
+      <div ref={containerRef} style={{ width: 320, height: 240 }} />
+    </div>
+  );
+}
+```
+
+For a stream that isn't in `CameraServer`, such as a Limelight's, give its URLs to `useMjpgStream(['http://10.2.54.11:5800'])`.

@@ -1,37 +1,18 @@
-// React components for robot dashboards. Each takes its data as props: bind them to
-// NetworkTables with useNTValue and the other hooks in ../hooks. Props that take a struct
+// React components for robot dashboards: the ones that take real work to draw. Choosers, PID
+// tuning, preferences, alerts and the like are a hook from ../hooks and a little markup, as
+// the Custom Components template shows.
+//
+// Each component takes its data as props: bind them to NetworkTables with useNTValue and the
+// other hooks. Props that take a struct
 // topic are typed with the struct's fields (see structs.ts), so the topic's value goes
 // straight in. The 3D field is in '@frc-web-components/react/field3d'.
 
 export type { StyleProps } from './util.js';
 
-export { NumberBar, VoltageView } from './NumberBar.js';
+export { NumberBar } from './NumberBar.js';
 export type { NumberBarProps } from './NumberBar.js';
-export { BooleanBox } from './BooleanBox.js';
-export type { BooleanBoxProps } from './BooleanBox.js';
 export { Gyro } from './Gyro.js';
 export type { GyroProps } from './Gyro.js';
-export { BasicFmsInfo } from './BasicFmsInfo.js';
-export type { BasicFmsInfoProps } from './BasicFmsInfo.js';
-export { NetworkAlerts } from './NetworkAlerts.js';
-export type { AlertLevel, NetworkAlertsProps } from './NetworkAlerts.js';
-
-// Controls
-export { SendableChooser } from './SendableChooser.js';
-export type { SendableChooserProps } from './SendableChooser.js';
-export { Preferences } from './Preferences.js';
-export type { PreferencesProps } from './Preferences.js';
-export { PidCommand, PidController, ProfiledPidController } from './Pid.js';
-export type {
-  PidCommandProps,
-  PidCommandValues,
-  PidControllerProps,
-  PidControllerValues,
-  ProfiledPidControllerProps,
-  ProfiledPidControllerValues,
-} from './Pid.js';
-export { RobotCommand, RobotSubsystem } from './CommandBased.js';
-export type { RobotCommandProps, RobotSubsystemProps } from './CommandBased.js';
 
 // WPILib commands v3: the scheduler, read from its protobuf telemetry
 export * from './commands/index.js';

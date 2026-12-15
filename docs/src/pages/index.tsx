@@ -28,7 +28,7 @@ const GUIDES: { title: string; to: string; body: string }[] = [
   { title: 'Getting started', to: '/guide/getting-started/', body: 'Open the editor, find your way around and make your first change.' },
   { title: 'Your first dashboard', to: '/dashboards/first-dashboard/', body: 'Show live robot values: preview a component, bind its props to topics, and add it to the app.' },
   { title: 'Putting a dashboard on the robot', to: '/guide/robot-tab/', body: 'Link a WPILib robot project and serve the dashboard from the robot or the simulator.' },
-  { title: 'Starter templates', to: '/dashboards/templates/', body: 'Eight projects to start from: a match dashboard, charts, the field, commands, swerve and the simulator.' },
+  { title: 'Starter templates', to: '/dashboards/templates/', body: 'Nine projects to start from: a match dashboard, charts, the field, commands, custom components, swerve and the simulator.' },
 ];
 
 export default function Home(): ReactNode {

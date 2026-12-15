@@ -22,9 +22,6 @@ const css = `
   width: calc(100% - 45px);
   margin: 2px auto 0;
 }
-.fwc-voltage-view > .fwc-bar .fwc-bar-foreground {
-  background: var(--frc-voltage-view-foreground-color, #ffbd2f);
-}
 `;
 
 export interface NumberBarProps extends StyleProps {
@@ -71,12 +68,6 @@ export function NumberBar({
       {numTickMarks > 0 && <Axis ticks={numTickMarks} min={lo} max={hi} unit={unit} />}
     </div>
   );
-}
-
-/** A voltage shown as a bar, from 0 to 5 V unless set otherwise. */
-export function VoltageView({ min = 0, max = 5, unit = 'V', className, ...props }: NumberBarProps) {
-  useStyles('number-bar', css);
-  return <NumberBar min={min} max={max} unit={unit} className={cx('fwc-voltage-view', className)} {...props} />;
 }
 
 export default NumberBar;

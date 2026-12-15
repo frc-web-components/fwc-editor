@@ -7,11 +7,6 @@ const PREFERENCES_TABLE = '/Preferences';
 
 export type PreferenceValue = string | number | boolean;
 
-/** Preference values by name. A nested record is a subtable. */
-export type PreferenceValues = {
-  [name: string]: PreferenceValues | PreferenceValue;
-};
-
 function isPreference(value: unknown): value is PreferenceValue {
   return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
 }
@@ -24,8 +19,12 @@ export interface PreferencesState {
 }
 
 /**
- * The robot's preferences: the values WPILib's Preferences class saves on the robot. For
- * the Preferences component: `<Preferences preferences={preferences} onChange={setPreference} />`.
+ * The robot's preferences: the values WPILib's Preferences class saves on the robot.
+ *
+ * ```tsx
+ * const { preferences, setPreference } = usePreferences();
+ * Object.entries(preferences).map(([name, value]) => <p key={name}>{name}: {String(value)}</p>);
+ * ```
  */
 export function usePreferences(): PreferencesState {
   const topics = useNTSubtree(PREFERENCES_TABLE);

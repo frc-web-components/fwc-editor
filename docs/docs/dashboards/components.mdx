@@ -3,16 +3,18 @@ title: Components
 description: The FRC components in @frc-web-components/react, how to bind them to topics, and what to use from a UI library instead.
 ---
 
-`@frc-web-components/react` has the components an FRC dashboard needs that a general UI library doesn't. Each one takes its data as **props**, so you pass it values from `useNTValue`, and reports what the user changes through callbacks such as `onChange`.
+`@frc-web-components/react` has the components that are hard to make yourself: the field, drivetrains, mechanisms, a gyro and the commands timeline. Each one takes its data as **props**, so you pass it values from `useNTValue` or another hook.
 
 ```tsx
-import { BooleanBox, useNTValue } from '@frc-web-components/react';
+import { Gyro, useNTValue } from '@frc-web-components/react';
 
-export function IntakeSensor() {
-  const [hasNote = false] = useNTValue<boolean>('/SmartDashboard/Has Note');
-  return <BooleanBox value={hasNote} trueColor="green" falseColor="gray" label="Note" />;
+export function Heading() {
+  const [heading = 0] = useNTValue<number>('/SmartDashboard/Heading');
+  return <Gyro value={heading} precision={1} style={{ width: 240, height: 240 }} />;
 }
 ```
+
+For choosers, PID tuning, preferences, alerts, commands and match info there's a [hook](/dashboards/hooks/) instead: it has the data, and you draw it the way you like.
 
 ## Try them first
 
@@ -24,8 +26,7 @@ Every component can be tried in the editor before you write code. In the **Packa
 
 | Kind | Components |
 | --- | --- |
-| Readouts | `BooleanBox`, `NumberBar`, `VoltageView`, `Gyro`, `BasicFmsInfo`, `NetworkAlerts` |
-| Controls | `SendableChooser`, `Preferences`, `PidController`, `ProfiledPidController`, `PidCommand`, `RobotCommand`, `RobotSubsystem` |
+| Readouts | `NumberBar`, `Gyro` |
 | Commands v3 | `MechanismStatus`, `CommandTimeline`, `CommandTree` (see [Commands v3](/dashboards/commands/)) |
 | Drawings | `DifferentialDrivebase`, `MecanumDrivebase`, `SwerveDrivebase`, `Mechanism2d` |
 | The 2D field | `Field`, with `FieldRobot`, `FieldPath` and `FieldElement`, and objects of your own (see [The 2D field](/dashboards/field/)) |
@@ -36,14 +37,14 @@ Point at a component's name in the code editor to see its props and what each on
 
 ## Reading WPILib's tables
 
-Some WPILib classes publish a whole table. These hooks read one into the props a component takes. [Hooks for your own components](/dashboards/hooks/) has the rest, and how to build a component of your own on them.
+Some WPILib classes publish a whole table. These hooks read one into the props a component takes. The [Hooks](/dashboards/hooks/) pages have the rest.
 
 | Hook | Reads | For |
 | --- | --- | --- |
-| `useFmsInfo()` | the match, from `DriverStation` | `BasicFmsInfo` |
-| `useAlerts()` | the active alerts of WPILib 2026's `Alert` class | `NetworkAlerts` |
+| `useField2d('/SmartDashboard/Field')` | a `Field2d` | `Field`, `FieldRobot`, `FieldPath` |
 | `useMechanism2d('/SmartDashboard/Arm')` | a `Mechanism2d` put on SmartDashboard | `Mechanism2d` |
 | `useSwerveDrive('/Mechanisms/swerve')` | swerve telemetry from YAMS and YAGSL 2027 (and older YAGSL tables) | `SwerveDrivebase` |
+| `useDifferentialDrive(key)`, `useMecanumDrive(key)` | a drive class | `DifferentialDrivebase`, `MecanumDrivebase` |
 | `useScheduler()` | the commands v3 scheduler | `MechanismStatus`, `CommandTimeline`, `CommandTree` |
 
 ```tsx
@@ -57,25 +58,22 @@ export function Swerve() {
 
 <Figure src="template-swerve" alt="SwerveDrivebase drawing a swerve robot with each module's speed and angle" width={520} caption="SwerveDrivebase, in the Swerve Drive template." />
 
-## Examples from the FRC Dashboard template
+## Components that were removed
 
-```tsx title="Battery voltage and status lights (RobotStatusPanel.tsx)"
-const [voltage = 0] = useNTValue<number>('/SmartDashboard/Battery Voltage');
-<VoltageView value={voltage} min={8} max={13} numTickMarks={6} style={{ width: '100%' }} />
+Version 3.0.0-alpha.3 removed the components that were only a hook and a little markup. The [Custom Components template](/dashboards/templates/#custom-components) has a file to copy in place of each:
 
-const [ready = false] = useNTValue<boolean>('/SmartDashboard/Shooter Ready');
-<BooleanBox value={ready} trueColor="#43a047" falseColor="#3a3f47" style={{ width: '100%', height: 56, borderRadius: 8 }} />
-```
+| Removed | Use | Example |
+| --- | --- | --- |
+| `SendableChooser` | `useSendableChooser` | `AutoPicker.tsx` |
+| `PidController`, `ProfiledPidController`, `PidCommand` | `usePidController`, `useProfiledPidController`, and `useCommand` to run one | `PidTuner.tsx` |
+| `Preferences` | `usePreferences` | `PreferencesEditor.tsx` |
+| `RobotCommand`, `RobotSubsystem` | `useCommand`, `useSubsystem` | `CommandButton.tsx`, `SubsystemStatus.tsx` |
+| `NetworkAlerts` | `useAlerts` | `Alerts.tsx` |
+| `BasicFmsInfo` | `useDriverStation` | `MatchInfo.tsx` |
+| `BooleanBox` | `useNTValue` | `StatusLight.tsx` |
+| `VoltageView` | `useNTValue`, or `NumberBar` with `unit="V"` | `Battery.tsx` |
 
-```tsx title="Heading (HeadingPanel.tsx)"
-const [heading = 0] = useNTValue<number>('/SmartDashboard/Heading');
-<Gyro value={heading} precision={1} style={{ width: 240, height: 240 }} />
-```
-
-```tsx title="Alerts from WPILib's Alert class"
-const alerts = useAlerts('/SmartDashboard/Alerts');
-<NetworkAlerts hideTitle {...alerts} />
-```
+A project made with an earlier version keeps that version, and these components, until you update the package in the [Packages](/guide/packages/) tab.
 
 ## What to use a UI library for
 

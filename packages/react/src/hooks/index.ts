@@ -22,7 +22,7 @@ export { useTunable } from './useTunable.js';
 export { useSendableChooser } from './useSendableChooser.js';
 export type { SendableChooserState } from './useSendableChooser.js';
 export { usePreference, usePreferences } from './usePreferences.js';
-export type { PreferencesState, PreferenceValue, PreferenceValues } from './usePreferences.js';
+export type { PreferencesState, PreferenceValue } from './usePreferences.js';
 export { usePidController, useProfiledPidController } from './usePid.js';
 export type { PidControllerState, PidValues, ProfiledPidControllerState, ProfiledPidValues } from './usePid.js';
 

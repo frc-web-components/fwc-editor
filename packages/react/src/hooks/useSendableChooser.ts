@@ -30,8 +30,6 @@ export interface SendableChooserState {
  * </select>
  * ```
  *
- * For the SendableChooser component: `<SendableChooser {...auto} onChange={auto.setSelected} />`.
- *
  * Show the driver when `active` isn't `selected`: the robot hasn't got the pick. When robot
  * code restarts, it goes back to its default, and so does `selected`.
  */

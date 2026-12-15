@@ -8,7 +8,7 @@ import {
   FieldElement,
   FieldPath,
   FieldRobot,
-  useNTValue,
+  useField2d,
   type FieldPoint,
   type FieldPointerEvent,
 } from '@frc-web-components/react';
@@ -36,8 +36,8 @@ export function FieldView() {
   const { addWaypoint, select, updateStart } = usePlan.getState();
 
   // The robot's pose as the robot code reports it: [x, y, heading degrees].
-  const [robotPose] = useNTValue<number[]>(TOPICS.robotPose);
-  const robot = robotPose && robotPose.length >= 3 ? { x: robotPose[0], y: robotPose[1], heading: robotPose[2] } : undefined;
+  const { robot: robotPose } = useField2d(TOPICS.field);
+  const robot = robotPose && { x: robotPose[0], y: robotPose[1], heading: robotPose[2] };
 
   const [pointer, setPointer] = useState<FieldPoint | null>(null);
   const [hoveringRobot, setHoveringRobot] = useState(false);

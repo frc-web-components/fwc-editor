@@ -5,15 +5,13 @@
 import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import CssBaseline from '@mui/material/CssBaseline';
-import GlobalStyles from '@mui/material/GlobalStyles';
 import { ThemeProvider } from '@mui/material/styles';
-import { fwcThemeVariables, theme } from './theme';
+import { theme } from './theme';
 
 export default function PreviewWrapper({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <GlobalStyles styles={{ ':root': fwcThemeVariables }} />
       <Box sx={{ p: 2 }}>{children}</Box>
     </ThemeProvider>
   );

@@ -3,22 +3,23 @@ import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { alpha } from '@mui/material/styles';
-import { useNTValue } from '@frc-web-components/react';
+import { useDriverStation, useNTValue, type DriverStationState } from '@frc-web-components/react';
 import { allianceColors } from '../theme';
 import { Panel } from './Panel';
 import { TOPICS } from './topics';
 
-const MATCH_TYPES = ['', 'Practice', 'Qualification', 'Elimination'];
+const MATCH_TYPES = { none: '', practice: 'Practice', qualification: 'Qualification', elimination: 'Elimination' };
 
-// Bits of the FMSControlData word published by WPILib's DriverStation.
-const CONTROL = { enabled: 0x01, auto: 0x02, test: 0x04, eStop: 0x08, fmsAttached: 0x10, dsAttached: 0x20 };
+const MODES = {
+  autonomous: { label: 'Autonomous', color: 'info' },
+  teleoperated: { label: 'Teleop', color: 'success' },
+  test: { label: 'Test', color: 'warning' },
+} as const;
 
-function robotState(control: number): { label: string; color: 'default' | 'success' | 'info' | 'warning' | 'error' } {
-  if (control & CONTROL.eStop) return { label: 'E-Stopped', color: 'error' };
-  if (!(control & CONTROL.enabled)) return { label: 'Disabled', color: 'default' };
-  if (control & CONTROL.auto) return { label: 'Autonomous', color: 'info' };
-  if (control & CONTROL.test) return { label: 'Test', color: 'warning' };
-  return { label: 'Teleop', color: 'success' };
+function robotState({ emergencyStopped, enabled, mode }: DriverStationState) {
+  if (emergencyStopped) return { label: 'E-Stopped', color: 'error' } as const;
+  if (!enabled) return { label: 'Disabled', color: 'default' } as const;
+  return MODES[mode];
 }
 
 function formatMatchTime(seconds: number): string {
@@ -27,21 +28,14 @@ function formatMatchTime(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** Match number, alliance, robot mode and time left, from /FMSInfo. */
+/** Match number, alliance, robot mode and time left. WPILib publishes all but the time by itself. */
 export function MatchPanel() {
-  const key = (name: string) => `${TOPICS.fmsInfo}/${name}`;
-  const [eventName = ''] = useNTValue<string>(key('EventName'));
-  const [matchType = 0] = useNTValue<number>(key('MatchType'));
-  const [matchNumber = 0] = useNTValue<number>(key('MatchNumber'));
-  const [isRed = false] = useNTValue<boolean>(key('IsRedAlliance'));
-  const [station = 0] = useNTValue<number>(key('StationNumber'));
-  const [control = 0] = useNTValue<number>(key('FMSControlData'));
-  const [gameMessage = ''] = useNTValue<string>(key('GameSpecificMessage'));
+  const match = useDriverStation();
   const [matchTime = -1] = useNTValue<number>(TOPICS.matchTime);
 
-  const alliance = isRed ? allianceColors.red : allianceColors.blue;
-  const state = robotState(control);
-  const matchLabel = MATCH_TYPES[matchType] ? `${MATCH_TYPES[matchType]} ${matchNumber}` : 'No match';
+  const alliance = allianceColors[match.alliance ?? 'unknown'];
+  const state = robotState(match);
+  const matchLabel = match.matchType === 'none' ? 'No match' : `${MATCH_TYPES[match.matchType]} ${match.matchNumber}`;
 
   return (
     <Panel title="Match">
@@ -63,7 +57,7 @@ export function MatchPanel() {
           <Typography variant="h4" component="p">
             {matchLabel}
           </Typography>
-          <Typography color="textSecondary">{eventName || 'No event'}</Typography>
+          <Typography color="textSecondary">{match.eventName || 'No event'}</Typography>
         </Box>
         <Typography variant="h2" component="p" sx={{ fontVariantNumeric: 'tabular-nums' }} aria-label="Match time">
           {formatMatchTime(matchTime)}
@@ -73,12 +67,12 @@ export function MatchPanel() {
       <Stack direction="row" spacing={1} sx={{ mt: 2, flexWrap: 'wrap', rowGap: 1 }}>
         <Chip label={state.label} color={state.color} />
         <Chip
-          label={`${isRed ? 'Red' : 'Blue'} ${station || '-'}`}
+          label={match.alliance ? `${match.alliance === 'red' ? 'Red' : 'Blue'} ${match.station || '-'}` : 'No alliance'}
           sx={{ bgcolor: alliance, color: '#fff', fontWeight: 600 }}
         />
-        <Chip label="FMS" variant="outlined" color={control & CONTROL.fmsAttached ? 'success' : 'default'} />
-        <Chip label="Driver Station" variant="outlined" color={control & CONTROL.dsAttached ? 'success' : 'default'} />
-        {gameMessage && <Chip label={`Game data: ${gameMessage}`} variant="outlined" />}
+        <Chip label="FMS" variant="outlined" color={match.fmsAttached ? 'success' : 'default'} />
+        <Chip label="Driver Station" variant="outlined" color={match.dsAttached ? 'success' : 'default'} />
+        {match.gameData && <Chip label={`Game data: ${match.gameData}`} variant="outlined" />}
       </Stack>
     </Panel>
   );

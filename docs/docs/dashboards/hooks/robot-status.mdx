@@ -1,0 +1,107 @@
+---
+title: Match and robot status
+description: Hooks for the match, the alliance, the robot's mode, alerts, and the power distribution panel.
+---
+
+## The match and the robot's mode
+
+`useDriverStation()` reads what the Driver Station and the field tell the robot. WPILib publishes it by itself, so there's nothing to add to robot code.
+
+```tsx
+import { useDriverStation } from '@frc-web-components/react';
+
+export function MatchBanner() {
+  const { alliance, station, matchType, matchNumber, enabled, mode } = useDriverStation();
+  return (
+    <div style={{ background: alliance ?? 'gray', color: 'white', padding: 12 }}>
+      {matchType === 'none' ? 'No match' : `${matchType} ${matchNumber}`}
+      {alliance && `, ${alliance} ${station}`}
+      <br />
+      {enabled ? mode : 'disabled'}
+    </div>
+  );
+}
+```
+
+| Value | What it is |
+| --- | --- |
+| `enabled`, `emergencyStopped` | Whether the robot is enabled, or emergency stopped. |
+| `mode` | `'autonomous'`, `'teleoperated'` or `'test'`. WPILib 2027 calls test "utility". |
+| `alliance`, `station` | `'red'` or `'blue'`, and 1 to 3. `undefined` while it isn't known. |
+| `matchType`, `matchNumber`, `replayNumber`, `eventName` | The match. `matchType` is `'none'`, `'practice'`, `'qualification'` or `'elimination'`. |
+| `gameData` | The game's message for your alliance. |
+| `dsAttached`, `fmsAttached` | Whether a Driver Station, and the field, are connected. |
+| `opMode` | The selected op mode, in WPILib 2027. |
+
+The time left isn't part of it. Publish it with `SmartDashboard.putNumber("Match Time", DriverStation.getMatchTime())`, and read it with `useNTValue`.
+
+## Alerts
+
+`useAlerts()` reads the active alerts of WPILib 2026's `Alert` class. Give it a key for a group other than the default, such as `useAlerts('/SmartDashboard/Vision')`.
+
+```tsx
+import { useAlerts } from '@frc-web-components/react';
+
+export function Problems() {
+  const { errors, warnings } = useAlerts();
+  return (
+    <ul>
+      {errors.map((text) => (
+        <li key={text} style={{ color: 'red' }}>
+          {text}
+        </li>
+      ))}
+      {warnings.map((text) => (
+        <li key={text} style={{ color: 'darkorange' }}>
+          {text}
+        </li>
+      ))}
+    </ul>
+  );
+}
+```
+
+It returns `errors`, `warnings` and `infos`, each a list of texts. With Material UI, its `Alert` component shows them well; see `AlertsPanel.tsx` in the FRC Dashboard template.
+
+:::note
+WPILib 2027's `Alert` class doesn't publish alerts to NetworkTables. Robot code can publish string arrays named `errors`, `warnings` and `infos` in a table of its own, and `useAlerts` reads that.
+:::
+
+## Power
+
+`usePowerDistribution(key)` reads a PDP or PDH, published with `SmartDashboard.putData("PDH", powerDistribution)`.
+
+```tsx
+import { usePowerDistribution } from '@frc-web-components/react';
+
+export function Power() {
+  const pdh = usePowerDistribution('/SmartDashboard/PDH');
+  return (
+    <div>
+      <p>
+        {pdh.voltage.toFixed(1)} V, {pdh.totalCurrent.toFixed(0)} A
+      </p>
+      {pdh.currents.map((current, channel) => (
+        <div key={channel}>
+          {channel} <meter value={current} max={40} />
+        </div>
+      ))}
+    </div>
+  );
+}
+```
+
+`currents` has each channel's current in amps, by channel number.
+
+## One number or light
+
+Most of a robot's status is single topics, and `useNTValue` is enough for those:
+
+```tsx
+import { useNTValue } from '@frc-web-components/react';
+
+export function StatusLight({ topic, label }: { topic: string; label: string }) {
+  const [on = false] = useNTValue<boolean>(topic);
+  return <div style={{ padding: 12, background: on ? 'limegreen' : 'lightgray' }}>{label}</div>;
+}
+```

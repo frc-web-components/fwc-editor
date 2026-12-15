@@ -1,36 +1,43 @@
+import MenuItem from '@mui/material/MenuItem';
+import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { SendableChooser, useNTValue } from '@frc-web-components/react';
+import { useSendableChooser } from '@frc-web-components/react';
 import { Panel } from './Panel';
 import { TOPICS } from './topics';
 
 /**
  * The autonomous routine picker, for a SendableChooser put on SmartDashboard with
- * SmartDashboard.putData("Auto Chooser", chooser). Picking an option publishes it
- * to the chooser's "selected" topic; the robot echoes it back as "active".
+ * SmartDashboard.putData("Auto Chooser", chooser). `selected` is the routine picked here
+ * and `active` the one the robot will run, so they differ until the robot gets the pick.
  */
 export function AutoChooserPanel() {
-  const key = (name: string) => `${TOPICS.autoChooser}/${name}`;
-  const [options = []] = useNTValue<string[]>(key('options'));
-  const [defaultOption = ''] = useNTValue<string>(key('default'));
-  const [active = ''] = useNTValue<string>(key('active'));
-  const [selected, setSelected] = useNTValue<string>(key('selected'));
+  const auto = useSendableChooser(TOPICS.autoChooser);
+  const ready = auto.active === auto.selected;
 
   return (
     <Panel title="Autonomous">
-      {options.length === 0 ? (
+      {auto.exists ? (
+        <TextField
+          select
+          fullWidth
+          size="small"
+          value={auto.options.includes(auto.selected) ? auto.selected : ''}
+          onChange={(e) => auto.setSelected(e.target.value)}
+          color={ready ? 'success' : 'warning'}
+          focused
+          helperText={ready ? '✓ The robot is ready to run this' : `The robot is still set to ${auto.active || 'nothing'}`}
+          slotProps={{ htmlInput: { 'aria-label': 'Autonomous routine' } }}
+        >
+          {auto.options.map((option) => (
+            <MenuItem key={option} value={option}>
+              {option}
+            </MenuItem>
+          ))}
+        </TextField>
+      ) : (
         <Typography color="textSecondary">
           No chooser at <code>{TOPICS.autoChooser}</code>
         </Typography>
-      ) : (
-        <SendableChooser
-          label=""
-          options={options}
-          default={defaultOption}
-          active={active}
-          selected={selected || active || defaultOption}
-          onChange={setSelected}
-          style={{ width: '100%' }}
-        />
       )}
     </Panel>
   );

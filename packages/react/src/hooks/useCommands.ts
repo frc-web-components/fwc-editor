@@ -32,8 +32,12 @@ export interface CommandState {
 
 /**
  * A commands v2 command, such as "/SmartDashboard/Raise Arm" or "/Tunables/Raise Arm",
- * and a function that runs and cancels it. For the RobotCommand component:
- * `<RobotCommand {...command} controllable onToggle={command.setRunning} />`.
+ * and a function that runs and cancels it.
+ *
+ * ```tsx
+ * const raise = useCommand('/SmartDashboard/Raise Arm');
+ * <button onClick={() => raise.setRunning(!raise.running)}>{raise.running ? 'Cancel' : raise.name}</button>
+ * ```
  */
 export function useCommand(key: string): CommandState {
   const table = tableKey(key);
@@ -68,8 +72,7 @@ export interface SubsystemState {
 }
 
 /**
- * A commands v2 subsystem, such as "/SmartDashboard/Arm" or "/Telemetry/Arm". For the
- * RobotSubsystem component: `<RobotSubsystem {...subsystem} />`.
+ * A commands v2 subsystem, such as "/SmartDashboard/Arm" or "/Telemetry/Arm".
  */
 export function useSubsystem(key: string): SubsystemState {
   const table = tableKey(key);

@@ -1,0 +1,25 @@
+{
+  "name": "frc-custom-components",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Build your own dashboard components with hooks: an auto picker, PID tuning, preferences, commands, alerts, match info and a camera, each in its own short file, with a practice robot to try them on.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@frc-web-components/react": "^3.0.0-alpha.3",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^6.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  }
+}

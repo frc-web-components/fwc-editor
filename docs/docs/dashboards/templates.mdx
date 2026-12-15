@@ -1,17 +1,17 @@
 ---
 title: Starter templates
-description: The eight projects the New project dialog starts from, and what each one teaches.
+description: The nine projects the New project dialog starts from, and what each one teaches.
 ---
 
 **File → New Project** starts from one of these templates. Each is a working dashboard, with comments that explain its code. The screenshots are the templates as they come, without changes.
 
 ## FRC Dashboard
 
-The default. A competition dashboard: match info, the autonomous chooser, a WPILib `Field2d`, battery voltage, status lights, the heading and alerts. The NetworkTables keys it reads are in `src/dashboard/topics.ts`; match them to what your robot code publishes.
+The default. A competition dashboard: match info, the autonomous chooser, a WPILib `Field2d`, battery voltage, status lights, the heading and alerts. The NetworkTables keys it reads are in `src/dashboard/topics.ts`; match them to what your robot code publishes. Its panels are [hooks](/dashboards/hooks/) drawn with Material UI.
 
 <Figure src="template-dashboard" alt="The FRC Dashboard template: match info, autonomous chooser, field with the robot and its path, battery and status indicators" />
 
-`/FMSInfo` (from WPILib's `DriverStation`) and `/SmartDashboard/Alerts` (WPILib's `Alert`) are standard. The others are examples, such as `SmartDashboard.putNumber("Battery Voltage", ...)`.
+The match info (from WPILib's `DriverStation`) and `/SmartDashboard/Alerts` (WPILib 2026's `Alert`) are standard. The others are examples, such as `SmartDashboard.putNumber("Battery Voltage", ...)`.
 
 ## Charts
 
@@ -24,6 +24,12 @@ Live charts of robot data with [MUI X Charts](https://mui.com/x/react-charts/): 
 The WPILib 2027 commands v3 components, with nothing else: which command drives each mechanism, a timeline of commands, and the tree of running commands. A practice robot with a small scheduler runs in the page. **Your robot** reads your robot's scheduler. See [Commands v3](/dashboards/commands/).
 
 <Figure src="template-commands" alt="The Commands template with the practice robot: buttons to run commands, the mechanisms, a timeline and the running commands" />
+
+## Custom Components
+
+How to make components of your own with [hooks](/dashboards/hooks/): an auto picker, match info, a camera with an aiming line, a command button, a subsystem's status, a PID tuner, a preferences editor, a battery bar, a status light and alerts. Each is one short file of plain HTML to copy and change, with no other libraries. A practice robot with an arm runs in the page, so you can raise the arm and tune its PID. **Your robot** reads the keys in `topics.ts` from your robot instead.
+
+<Figure src="template-custom-components" alt="The Custom Components template: match info, an auto picker, a camera, an arm command, a PID tuner, preferences, the battery and alerts" />
 
 ## Field Planner
 
