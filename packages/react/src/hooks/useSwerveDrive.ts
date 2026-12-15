@@ -1,11 +1,11 @@
-// Reads a swerve drive's telemetry from NetworkTables into SwerveDrivebase's props.
+// Reads a swerve drive's telemetry from NetworkTables, in the form of SwerveDrivebase's props.
 //
-// Three layouts are read, all into the same props:
+// Three layouts are read, all into the same form:
 //
 // - The swerve drive telemetry standard of YAMS, which YAGSL 2027 publishes through and
 //   Elastic's Swerve Drive widget reads (Elastic PR #399). The table is
 //   Mechanisms/<drive name>, with ".type" = "SwerveDrive" and these structs, which go
-//   straight into the props of the same types:
+//   straight into the fields of the same types:
 //     states/current, states/desired   SwerveModuleVelocity[] (or SwerveModuleState[])
 //     rotation (or gyro, or pose)      Rotation2d (Pose2d)
 //     maxModuleVelocity                double, in meters per second
@@ -17,23 +17,31 @@
 //
 // Modules are in the order front left, front right, back left, back right.
 import { useMemo } from 'react';
-import { useNTTree } from '../ntTree.js';
-import type { NTNode } from '../ntTree.js';
 import type { ChassisSpeeds, Rotation2d, SwerveModuleState, Translation2d } from '../structs.js';
-import { DEFAULT_MAX_SPEED } from './SwerveDrivebase.js';
-import type { SwerveDrivebaseProps } from './SwerveDrivebase.js';
+import { tableKey } from './publish.js';
+import { useNTTree } from './useNTTree.js';
+import type { NTNode } from './useNTTree.js';
+import { isRecord } from './values.js';
 
-/** The SwerveDrivebase props a swerve drive's table fills in. Spread it into <SwerveDrivebase>. */
-export type SwerveDriveTelemetry = Pick<
-  SwerveDrivebaseProps,
-  'measuredStates' | 'desiredStates' | 'robotRotation' | 'moduleLocations' | 'maxSpeed' | 'chassisSpeeds' | 'showDesiredStates'
->;
+/** What a swerve drive's table says, in the form of SwerveDrivebase's props. Spread it into <SwerveDrivebase>. */
+export interface SwerveDriveTelemetry {
+  /** Each module's measured state, in the order of `moduleLocations`. */
+  measuredStates?: readonly SwerveModuleState[];
+  /** Each module's desired state, in the same order. */
+  desiredStates?: readonly SwerveModuleState[];
+  /** The robot's heading. */
+  robotRotation?: Rotation2d;
+  /** Where each module is on the robot. Only YAGSL's older table has it. */
+  moduleLocations?: readonly Translation2d[];
+  /** The fastest a module can go, in meters per second. */
+  maxSpeed?: number;
+  /** How fast the robot is moving, relative to itself. */
+  chassisSpeeds?: ChassisSpeeds;
+  /** False for a table with no desired states. */
+  showDesiredStates?: boolean;
+}
 
 const BASIC_MODULES = ['Front Left', 'Front Right', 'Back Left', 'Back Right'];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function finite(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
@@ -125,7 +133,6 @@ export function readSwerveDrive(tree: NTNode): SwerveDriveTelemetry {
  * <SwerveDrivebase>. Props you set after the spread win over it.
  */
 export function useSwerveDrive(table: string): SwerveDriveTelemetry {
-  const key = table.startsWith('/') ? table : `/${table}`;
-  const tree = useNTTree(key);
+  const tree = useNTTree(tableKey(table));
   return useMemo(() => readSwerveDrive(tree), [tree]);
 }

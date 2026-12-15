@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import type { AnyWPILibWSDeviceType, PayloadOf } from '@frc-web-components/wpilib-ws';
-import useWpilibWsStore from './useWpilibWsStore.js';
+import useWpilibWsStore from '../store/useWpilibWsStore.js';
 
 const NO_DEVICES: Record<string, never> = Object.freeze({});
 

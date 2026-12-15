@@ -36,12 +36,13 @@ Point at a component's name in the code editor to see its props and what each on
 
 ## Reading WPILib's tables
 
-Some WPILib classes publish a whole table. These hooks read one into the props a component takes:
+Some WPILib classes publish a whole table. These hooks read one into the props a component takes. [Hooks for your own components](/dashboards/hooks/) has the rest, and how to build a component of your own on them.
 
 | Hook | Reads | For |
 | --- | --- | --- |
-| `useFmsInfo('/FMSInfo')` | the match, from `DriverStation` | `BasicFmsInfo` |
-| `useMechanism2dRoots('/SmartDashboard/Arm')` | a `Mechanism2d` put on SmartDashboard | `Mechanism2d` |
+| `useFmsInfo()` | the match, from `DriverStation` | `BasicFmsInfo` |
+| `useAlerts()` | the active alerts of WPILib 2026's `Alert` class | `NetworkAlerts` |
+| `useMechanism2d('/SmartDashboard/Arm')` | a `Mechanism2d` put on SmartDashboard | `Mechanism2d` |
 | `useSwerveDrive('/Mechanisms/swerve')` | swerve telemetry from YAMS and YAGSL 2027 (and older YAGSL tables) | `SwerveDrivebase` |
 | `useScheduler()` | the commands v3 scheduler | `MechanismStatus`, `CommandTimeline`, `CommandTree` |
 
@@ -71,12 +72,9 @@ const [heading = 0] = useNTValue<number>('/SmartDashboard/Heading');
 <Gyro value={heading} precision={1} style={{ width: 240, height: 240 }} />
 ```
 
-```tsx title="Alerts from WPILib's Alert class (AlertsPanel.tsx)"
-const key = (name: string) => `/SmartDashboard/Alerts/${name}`;
-const [errors = []] = useNTValue<string[]>(key('errors'));
-const [warnings = []] = useNTValue<string[]>(key('warnings'));
-const [infos = []] = useNTValue<string[]>(key('infos'));
-<NetworkAlerts hideTitle errors={errors} warnings={warnings} infos={infos} />
+```tsx title="Alerts from WPILib's Alert class"
+const alerts = useAlerts('/SmartDashboard/Alerts');
+<NetworkAlerts hideTitle {...alerts} />
 ```
 
 ## What to use a UI library for

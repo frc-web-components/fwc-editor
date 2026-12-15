@@ -3,7 +3,7 @@ import type { ArrowShape } from './curvedArrow.js';
 import { Shapes } from './shared.js';
 import { clamp, cx, num, useStyles } from '../util.js';
 import type { StyleProps } from '../util.js';
-import type { ChassisSpeeds, Rotation2d, SwerveModuleState, Translation2d } from '../structs.js';
+import type { ChassisSpeeds, Rotation2d, SwerveModuleState, Translation2d } from '../../structs.js';
 
 const css = `
 .fwc-swerve-drivebase {

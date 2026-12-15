@@ -43,6 +43,10 @@ const [selected, setSelected] = useNTValue<string>(key('selected'));
 return <SendableChooser options={options} active={active} selected={selected} onChange={setSelected} />;
 ```
 
+For choosers and the other objects WPILib publishes as a table, there's a hook that does this for you: see [Hooks for your own components](/dashboards/hooks/).
+
+A new value is published as the topic's own type. If nobody has published the topic yet, the type comes from the value: numbers are `double`. Pass another as the third argument, as in `useNTValue('/SmartDashboard/Level', 0, 'int')`.
+
 ## Structs
 
 WPILib publishes geometry and kinematics as **structs**, such as `Pose2d`, `Rotation2d` and `SwerveModuleState[]`. They arrive decoded, as objects with the struct's fields:
@@ -65,7 +69,7 @@ const { isConnected, address } = useNTConnection();
 return <Chip color={isConnected ? 'success' : 'default'} label={isConnected ? `Connected to ${address}` : 'Not connected'} />;
 ```
 
-`useNTKeys()` lists every topic seen so far, and `useNTKeyExists(key)` tells whether one has been, for example to show *No chooser at /SmartDashboard/Auto Chooser* when the robot doesn't publish it. `useNTSubtree(key)` reads a whole table as a tree.
+`useNTKeys()` lists every topic seen so far, and `useNTKeyExists(key)` tells whether one has been, for example to show *No chooser at /SmartDashboard/Auto Chooser* when the robot doesn't publish it. `useNTTree(key)` reads a whole table as a tree, and `useNTSubtree(key)` as a list of its topics by path.
 
 ## Choosing the robot
 

@@ -9,10 +9,10 @@
 // which puts it at /Telemetry/Robot/scheduler, or with Telemetry.log("Scheduler",
 // Scheduler.getDefault()) in robotPeriodic, which puts it at /Telemetry/Scheduler.
 
-import useNt4Store from '../../store/useNt4Store.js';
-import { SCHEDULER_PROTO_TYPE } from '../../nt4/SchedulerProto.js';
-import type { ProtobufCommand, ProtobufScheduler } from '../../nt4/SchedulerProto.js';
-import type { TopicState } from '../../store/useNt4Store.js';
+import useNt4Store from '../store/useNt4Store.js';
+import { SCHEDULER_PROTO_TYPE } from '../nt4/SchedulerProto.js';
+import type { ProtobufCommand, ProtobufScheduler } from '../nt4/SchedulerProto.js';
+import type { TopicState } from '../store/useNt4Store.js';
 
 /** Command.LOWEST_PRIORITY: any command can interrupt it. Mechanisms' idle commands have it. */
 export const LOWEST_PRIORITY = -2147483648;

@@ -1,5 +1,6 @@
 import { CommitInput } from './CommitInput.js';
 import { cx, useStyles, useSyncedState } from './util.js';
+import type { PreferenceValues } from '../hooks/usePreferences.js';
 import type { StyleProps } from './util.js';
 
 const css = `
@@ -127,11 +128,6 @@ const css = `
   width: 100%;
 }
 `;
-
-/** Preference values by name. A nested record is a subtable, shown with its path in front of each name. */
-export type PreferenceValues = {
-  [name: string]: PreferenceValues | string | number | boolean;
-};
 
 function withValue(prefs: PreferenceValues, path: string[], value: string | number | boolean): PreferenceValues {
   const [first, ...rest] = path;

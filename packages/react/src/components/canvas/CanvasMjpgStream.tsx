@@ -1,92 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
+import { useMjpgStream } from '../../hooks/useMjpgStream.js';
 import { num } from '../util.js';
 import { useCanvasDraw } from './Canvas.js';
 import type { CanvasDrawApi } from './Canvas.js';
-
-const RETRY_MS = 5000;
-
-/**
- * One camera stream. It keeps trying to load until an image arrives, at most once
- * every five seconds, and reports when it connects and disconnects.
- */
-class StreamConnection {
-  readonly src: string;
-  image = new Image();
-  connected = false;
-  private disabled = false;
-  private disposed = false;
-  private retryTimer?: ReturnType<typeof setTimeout>;
-  private lastAttempt = -Infinity;
-  private pendingAttempt?: ReturnType<typeof setTimeout>;
-  private onChange: (connected: boolean) => void;
-
-  constructor(src: string, onChange: (connected: boolean) => void) {
-    this.src = src;
-    this.onChange = onChange;
-    this.scheduleAttempt();
-  }
-
-  setDisabled(disabled: boolean) {
-    if (disabled === this.disabled) return;
-    this.disabled = disabled;
-    if (disabled) {
-      clearTimeout(this.retryTimer);
-      this.image.src = '';
-    } else {
-      this.scheduleAttempt();
-    }
-  }
-
-  dispose() {
-    this.disposed = true;
-    clearTimeout(this.retryTimer);
-    clearTimeout(this.pendingAttempt);
-    this.image.onload = null;
-    this.image.onerror = null;
-    this.image.src = '';
-  }
-
-  /** Tries to load now, or when five seconds have passed since the last try. */
-  private scheduleAttempt() {
-    if (this.pendingAttempt) return;
-    const wait = Math.max(0, this.lastAttempt + RETRY_MS - Date.now());
-    this.pendingAttempt = setTimeout(() => {
-      this.pendingAttempt = undefined;
-      this.lastAttempt = Date.now();
-      this.attempt();
-    }, wait);
-  }
-
-  private attempt() {
-    clearTimeout(this.retryTimer);
-    if (this.disposed || this.disabled) return;
-    if (this.image.complete && this.image.naturalHeight !== 0) return;
-
-    this.retryTimer = setTimeout(() => this.scheduleAttempt(), RETRY_MS);
-    this.image.onload = null;
-    this.image.onerror = null;
-    this.image.src = '';
-    this.image = new Image();
-    this.setConnected(false);
-    this.image.onload = () => {
-      this.setConnected(true);
-      clearTimeout(this.retryTimer);
-    };
-    this.image.onerror = () => this.scheduleAttempt();
-    this.image.src = this.src;
-  }
-
-  /** Called when drawing the image fails, as it does when the stream breaks. */
-  drawFailed() {
-    this.scheduleAttempt();
-  }
-
-  private setConnected(connected: boolean) {
-    if (connected === this.connected) return;
-    this.connected = connected;
-    this.onChange(connected);
-  }
-}
 
 /** The size of an image scaled to fit inside a box, keeping its proportions. */
 function fit(image: { width: number; height: number }, box: { width: number; height: number }) {
@@ -126,11 +42,7 @@ export function CanvasMjpgStream({
   crosshairColor = 'white',
   zIndex = 0,
 }: CanvasMjpgStreamProps) {
-  // Keyed by the URLs' text, so a new array with the same URLs doesn't reconnect.
-  const srcsKey = srcs.join('\n');
-  const urls = useMemo(() => (srcsKey ? srcsKey.split('\n') : []).map((src) => src.replace('mjpg:', '')), [srcsKey]);
-  const [connectedSrc, setConnectedSrc] = useState<string>();
-  const connections = useRef(new Map<string, StreamConnection>());
+  const { image, reconnect } = useMjpgStream(srcs);
 
   const waitImageElement = useMemo(() => {
     const image = new Image();
@@ -138,48 +50,22 @@ export function CanvasMjpgStream({
     return image;
   }, [waitImage]);
 
-  useEffect(() => {
-    const created = urls.map(
-      (src) =>
-        new StreamConnection(src, (connected) => {
-          setConnectedSrc((current) => {
-            if (connected) return current ?? src;
-            return current === src ? undefined : current;
-          });
-        }),
-    );
-    connections.current = new Map(created.map((c) => [c.src, c]));
-    return () => {
-      created.forEach((c) => c.dispose());
-      setConnectedSrc(undefined);
-    };
-  }, [urls]);
-
-  // Once one stream connects, stop loading the others.
-  useEffect(() => {
-    for (const connection of connections.current.values()) {
-      connection.setDisabled(!!connectedSrc && connection.src !== connectedSrc);
-    }
-  }, [connectedSrc, urls]);
-
   useCanvasDraw(({ canvas, ctx }: CanvasDrawApi) => {
     const box = { width: width || canvas.width, height: height || canvas.height };
     ctx.translate(num(origin[0]), num(origin[1]));
-    const connection = connectedSrc ? connections.current.get(connectedSrc) : undefined;
 
-    if (!connection) {
+    if (!image) {
       if (!waitImageElement.complete || waitImageElement.naturalWidth === 0) return;
       const size = fit(waitImageElement, box);
       ctx.drawImage(waitImageElement, (box.width - size.width) / 2, (box.height - size.height) / 2, size.width, size.height);
       return;
     }
 
-    if (!connection.connected) return;
     try {
-      const size = fit(connection.image, box);
+      const size = fit(image, box);
       const x = (box.width - size.width) / 2;
       const y = (box.height - size.height) / 2;
-      ctx.drawImage(connection.image, x, y, size.width, size.height);
+      ctx.drawImage(image, x, y, size.width, size.height);
 
       if (!hideCrosshair) {
         ctx.strokeStyle = crosshairColor || 'white';
@@ -196,7 +82,7 @@ export function CanvasMjpgStream({
         ctx.stroke();
       }
     } catch {
-      connection.drawFailed();
+      reconnect();
     }
   }, zIndex);
 

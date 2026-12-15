@@ -25,6 +25,7 @@ const sidebars: SidebarsConfig = {
     'dashboards/first-dashboard',
     'dashboards/networktables',
     'dashboards/components',
+    'dashboards/hooks',
     {
       type: 'category',
       label: 'Topics',

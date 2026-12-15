@@ -45,6 +45,7 @@ export function Speed() {
 | `useNTConnection()` | `isConnected`, `address`, `connect` and `disconnect`. |
 | `useNTKeys()` | The names of every topic seen so far. |
 | `useNTKeyExists(key)` | Whether a topic has been seen. |
+| `useNTSubtree(key)`, `useNTTree(key)` | Every topic in a table, by its path or as a tree. |
 | `useNt4Store` | The zustand store underneath: `topics` (value, type and timestamp by name), `isConnected`, `address`, `connect`, `disconnect` and `updateTopic`. Select from it for anything the hooks don't cover. |
 | `useConnectionSettings`, `addressFor`, `parseTeamNumber` | Simulation or robot, and the team number, remembered between visits. |
 | `NT4Provider`, `NT4_Client`, `StructDecoder`, `getRobotAddress` | The client the store is built on. |
@@ -105,6 +106,75 @@ The editor's Simulation Basics template is a first look at this for beginners, a
 
 Each device's state is every field received or sent so far, merged, since messages carry only what changed. Sent fields are merged too, so `'>enabled'` reads back what you sent. The devices are cleared each time a connection opens, and the simulator then sends their current state. Messages from the simulator are written to the store at most once a frame; what you send is written right away.
 
+## Hooks for components of your own
+
+These hooks read what WPILib's classes publish, and give you plain values and functions to build a component around. They draw nothing themselves:
+
+```tsx
+import { useSendableChooser } from '@frc-web-components/react/hooks';
+
+export function AutoPicker() {
+  const auto = useSendableChooser('/SmartDashboard/Auto Chooser');
+  if (!auto.exists) return <p>No chooser</p>;
+  return (
+    <div>
+      {auto.options.map((option) => (
+        <button key={option} aria-pressed={option === auto.selected} onClick={() => auto.setSelected(option)}>
+          {option}
+        </button>
+      ))}
+      {auto.active !== auto.selected && <p>The robot is still using {auto.active}</p>}
+    </div>
+  );
+}
+```
+
+| Hook | Reads | Gives |
+| --- | --- | --- |
+| `useSendableChooser(key)` | a `SendableChooser`, or a 2027 `Selectable` | `options`, `selected`, `active`, `default`, `setSelected` |
+| `usePreferences()`, `usePreference(name)` | the robot's `Preferences` | every preference by name and `setPreference`, or one and its setter |
+| `usePidController(key)`, `useProfiledPidController(key)` | a `PIDController` or `ProfiledPIDController` | the gains, setpoint or goal, measurement and error, and `setValues` |
+| `useTunable(key)` | a 2027 tunable | its value and a setter, like `useNTValue` |
+| `useScheduler(topic?)` | the commands v3 scheduler | the running commands. `commandTree` and `mechanismUses` arrange them |
+| `useCommand(key)`, `useSubsystem(key)`, `useCommandScheduler(key)` | commands v2 | whether a command is running and `setRunning`; a subsystem's commands; the running commands and `cancel` |
+| `useDriverStation()` | what WPILib publishes about the match | `enabled`, `mode`, `alliance`, `station`, `matchNumber`, `gameData` and more |
+| `useAlerts(key?)` | a group of 2026's `Alert` | `errors`, `warnings`, `infos` |
+| `usePowerDistribution(key)` | a PDP or PDH | `voltage`, `totalCurrent`, `currents` |
+| `useField2d(key)` | a `Field2d` | `robot`, `objects`, `setRobot`, `setObject` |
+| `usePose2d(key)`, `usePoses2d(key)`, `usePose3d(key)`, `usePoses3d(key)` | poses, as structs, struct arrays or numbers | `Pose2d` or `Pose3d` structs |
+| `useField3dPoses(key)` | the same topics | poses for `Field3dObject` |
+| `useMechanism2d(key)` | a `Mechanism2d` | `dims`, `backgroundColor`, `roots` |
+| `useSwerveDrive(table)` | swerve telemetry from YAMS and YAGSL | module states, heading, speeds |
+| `useDifferentialDrive(key)`, `useMecanumDrive(key)` | a drive class | each motor's output, from -1 to 1 |
+| `useCameras()`, `useCamera(name)`, `useCameraStream(name)` | `CameraServer`'s cameras | their names, modes and stream URLs, or a live picture |
+| `useMjpgStream(urls)` | any MJPEG stream | a live picture from the first URL that connects |
+| `useNTTables(type?)` | every table's type | the keys of the tables of a type, such as every `"Field2d"` |
+
+They read what both WPILib 2026 and 2027 publish. Which key to use depends on how the robot code publishes the object:
+
+| | Read only | Can also be changed |
+| --- | --- | --- |
+| WPILib 2026 | | `SmartDashboard.putData("Arm PID", pid)`: `/SmartDashboard/Arm PID` |
+| WPILib 2027 | `Telemetry.log("Arm PID", pid)`: `/Telemetry/Arm PID` | `Tunables.publish("Arm PID", pid)`: `/Tunables/Arm PID` |
+
+Every hook is exported from `@frc-web-components/react`, and also from `@frc-web-components/react/hooks`, which has the hooks and stores without the components. The fields of the structs WPILib publishes are exported as types, such as `Pose3d`, `ChassisVelocities` and `HolonomicSample`, for use with `useNTValue`.
+
+For a camera, put `containerRef` on an empty element, or draw `image` on a canvas of your own:
+
+```tsx
+import { useCameraStream } from '@frc-web-components/react/hooks';
+
+export function FrontCamera() {
+  const front = useCameraStream('Front');
+  return (
+    <div>
+      <div ref={front.containerRef} style={{ width: 320, height: 240 }} />
+      {!front.isConnected && <p>No picture</p>}
+    </div>
+  );
+}
+```
+
 ## Components
 
 The package also has dashboard components, written in React. Each one takes its data as props, so you bind it to NetworkTables with `useNTValue`, and reports edits through callbacks such as `onChange` and `onToggle`:
@@ -129,7 +199,7 @@ The components are the ones a general UI library doesn't have. For text, sliders
 | 2D field | `Field`, with `FieldRobot`, `FieldPath` and `FieldElement` inside, and objects of your own made with `useFieldObject` (see [2D field](#2d-field)). |
 | Canvas | `Canvas`, with `CanvasGroup`, `CanvasRect`, `CanvasCircle`, `CanvasNGon`, `CanvasLine`, `CanvasText` and `CanvasMjpgStream` inside. `useCanvasDraw` draws your own shapes. |
 
-`useFmsInfo(key)` and `useMechanism2dRoots(key)` read WPILib's `FMSInfo` and `Mechanism2d` tables into the props those components take, and `useSwerveDrive(table)` does the same for `SwerveDrivebase`. It reads the swerve drive telemetry that YAMS and YAGSL 2027 publish, and Elastic reads, under `/Mechanisms/<drive name>`: struct module states (`states/current`, `states/desired`), the `rotation`, `maxModuleVelocity` and the robot-relative `chassis/current`. `SwerveDrivebase`'s props are those structs (`SwerveModuleState[]`, `Rotation2d`, `ChassisSpeeds`, `Translation2d[]`, exported as types with `Pose2d`), so each topic can also be bound to its prop on its own. It also reads YAGSL's older `/SmartDashboard/swerve` table and a `SwerveDrive` sendable with `Front Left Angle`, `Front Left Velocity` and so on. `useNTSubtree(key)` reads any table as a tree.
+Most of the [hooks](#hooks-for-components-of-your-own) return what the matching component takes, so spread the result into it: `<Mechanism2d {...useMechanism2d(key)} />`, and `useFmsInfo()` for `BasicFmsInfo`. `useSwerveDrive(table)` does the same for `SwerveDrivebase`. It reads the swerve drive telemetry that YAMS and YAGSL 2027 publish, and Elastic reads, under `/Mechanisms/<drive name>`: struct module states (`states/current`, `states/desired`), the `rotation`, `maxModuleVelocity` and the robot-relative `chassis/current`. `SwerveDrivebase`'s props are those structs (`SwerveModuleState[]`, `Rotation2d`, `ChassisSpeeds`, `Translation2d[]`, exported as types with `Pose2d`), so each topic can also be bound to its prop on its own. It also reads YAGSL's older `/SmartDashboard/swerve` table and a `SwerveDrive` sendable with `Front Left Angle`, `Front Left Velocity` and so on.
 
 The components put their own styles in the page, so there's no stylesheet to import. Their colors come from `--frc-*` CSS variables, such as `--frc-bar-foreground`, which you can set on any parent to theme them.
 

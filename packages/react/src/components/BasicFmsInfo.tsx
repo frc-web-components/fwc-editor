@@ -1,6 +1,5 @@
-import { useMemo } from 'react';
 import { Icon } from './Icon.js';
-import { useNTTree } from './ntTree.js';
+import { decodeFmsControlData } from '../hooks/useDriverStation.js';
 import { cx, num, useStyles } from './util.js';
 import type { StyleProps } from './util.js';
 
@@ -31,26 +30,7 @@ const css = `
 }
 `;
 
-const ENABLED_FLAG = 0x01;
-const AUTO_FLAG = 0x02;
-const TEST_FLAG = 0x04;
-const EMERGENCY_STOP_FLAG = 0x08;
-const FMS_ATTACHED_FLAG = 0x10;
-const DS_ATTACHED_FLAG = 0x20;
-
 const MATCH_TYPES = ['Unknown', 'Practice', 'Qualification', 'Elimination'];
-
-/** Robot state from the bits of WPILib's FMSControlData word. */
-export function decodeFmsControlData(fmsControlData: number) {
-  return {
-    enabled: !!(fmsControlData & ENABLED_FLAG),
-    auto: !!(fmsControlData & AUTO_FLAG),
-    test: !!(fmsControlData & TEST_FLAG),
-    emergencyStopped: !!(fmsControlData & EMERGENCY_STOP_FLAG),
-    fmsAttached: !!(fmsControlData & FMS_ATTACHED_FLAG),
-    dsAttached: !!(fmsControlData & DS_ATTACHED_FLAG),
-  };
-}
 
 export interface BasicFmsInfoProps extends StyleProps {
   /** 0 unknown, 1 practice, 2 qualification, 3 elimination. */
@@ -98,55 +78,3 @@ export function BasicFmsInfo({ matchType = 0, matchNumber = 0, eventName = '', f
 }
 
 export default BasicFmsInfo;
-
-/** The FMSInfo table WPILib's DriverStation class publishes. */
-export interface FmsInfo {
-  eventName: string;
-  fmsControlData: number;
-  gameSpecificMessage: string;
-  isRedAlliance: boolean;
-  matchNumber: number;
-  matchType: number;
-  replayNumber: number;
-  stationNumber: number;
-}
-
-const fmsInfoNtKeyPropertyMap: Record<string, keyof FmsInfo> = {
-  EventName: 'eventName',
-  FMSControlData: 'fmsControlData',
-  GameSpecificMessage: 'gameSpecificMessage',
-  IsRedAlliance: 'isRedAlliance',
-  MatchNumber: 'matchNumber',
-  MatchType: 'matchType',
-  ReplayNumber: 'replayNumber',
-  StationNumber: 'stationNumber',
-};
-
-const DEFAULT_FMS_INFO: FmsInfo = {
-  eventName: '',
-  fmsControlData: 0,
-  gameSpecificMessage: '',
-  isRedAlliance: false,
-  matchNumber: 0,
-  matchType: 0,
-  replayNumber: 0,
-  stationNumber: 0,
-};
-
-/**
- * Reads an FMSInfo table, such as "/FMSInfo", from NetworkTables. Spread the result
- * into <BasicFmsInfo>.
- */
-export function useFmsInfo(key: string): FmsInfo {
-  const tree = useNTTree(key);
-  return useMemo(() => {
-    const info = { ...DEFAULT_FMS_INFO } as Record<keyof FmsInfo, unknown>;
-    if (tree.children['.type']?.value === 'FMSInfo') {
-      for (const [ntKey, property] of Object.entries(fmsInfoNtKeyPropertyMap)) {
-        const node = tree.children[ntKey];
-        if (node?.hasValue) info[property] = node.value;
-      }
-    }
-    return info as FmsInfo;
-  }, [tree]);
-}

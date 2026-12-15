@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { ProtobufScheduler } from '../../nt4/SchedulerProto.js';
 import { cx, useStyles } from '../util.js';
 import type { StyleProps } from '../util.js';
-import { mechanismUses } from './scheduler.js';
+import { mechanismUses } from '../../hooks/useScheduler.js';
 
 const css = `
 .fwc-mechanism-status {

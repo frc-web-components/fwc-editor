@@ -1,11 +1,9 @@
 // React components for robot dashboards. Each takes its data as props: bind them to
-// NetworkTables with useNTValue. Props that take a struct topic are typed with the
-// struct's fields (see structs.ts), so the topic's value goes straight in. The 3D field
-// is in '@frc-web-components/react/field3d'.
+// NetworkTables with useNTValue and the other hooks in ../hooks. Props that take a struct
+// topic are typed with the struct's fields (see structs.ts), so the topic's value goes
+// straight in. The 3D field is in '@frc-web-components/react/field3d'.
 
 export type { StyleProps } from './util.js';
-// WPILib structs as NetworkTables decodes them, for props that take struct topics.
-export type { ChassisSpeeds, Pose2d, Rotation2d, SwerveModuleState, Translation2d } from './structs.js';
 
 export { NumberBar, VoltageView } from './NumberBar.js';
 export type { NumberBarProps } from './NumberBar.js';
@@ -13,8 +11,8 @@ export { BooleanBox } from './BooleanBox.js';
 export type { BooleanBoxProps } from './BooleanBox.js';
 export { Gyro } from './Gyro.js';
 export type { GyroProps } from './Gyro.js';
-export { BasicFmsInfo, useFmsInfo, decodeFmsControlData } from './BasicFmsInfo.js';
-export type { BasicFmsInfoProps, FmsInfo } from './BasicFmsInfo.js';
+export { BasicFmsInfo } from './BasicFmsInfo.js';
+export type { BasicFmsInfoProps } from './BasicFmsInfo.js';
 export { NetworkAlerts } from './NetworkAlerts.js';
 export type { AlertLevel, NetworkAlertsProps } from './NetworkAlerts.js';
 
@@ -22,7 +20,7 @@ export type { AlertLevel, NetworkAlertsProps } from './NetworkAlerts.js';
 export { SendableChooser } from './SendableChooser.js';
 export type { SendableChooserProps } from './SendableChooser.js';
 export { Preferences } from './Preferences.js';
-export type { PreferencesProps, PreferenceValues } from './Preferences.js';
+export type { PreferencesProps } from './Preferences.js';
 export { PidCommand, PidController, ProfiledPidController } from './Pid.js';
 export type {
   PidCommandProps,
@@ -40,8 +38,8 @@ export * from './commands/index.js';
 
 // Drawings
 export * from './drivebases/index.js';
-export { Mechanism2d, useMechanism2dRoots } from './Mechanism2d.js';
-export type { Mechanism2dLine, Mechanism2dProps, Mechanism2dRoot } from './Mechanism2d.js';
+export { Mechanism2d } from './Mechanism2d.js';
+export type { Mechanism2dProps } from './Mechanism2d.js';
 
 // The 2D field
 export { Field, useFieldDraw, useFieldObject } from './field/Field.js';
@@ -82,7 +80,3 @@ export type {
 } from './canvas/CanvasShapes.js';
 export { CanvasMjpgStream } from './canvas/CanvasMjpgStream.js';
 export type { CanvasMjpgStreamProps } from './canvas/CanvasMjpgStream.js';
-
-// Reading NetworkTables tables as trees
-export { buildNTTree, useNTSubtree, useNTTree } from './ntTree.js';
-export type { NTNode } from './ntTree.js';

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 
+export { num } from '../hooks/values.js';
+
 /** Props every component's outer element takes. */
 export interface StyleProps {
   /** Class names for the outer element. */
@@ -38,11 +40,6 @@ export function useStyles(id: string, css: string): void {
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(value, min));
-}
-
-/** A number prop that may arrive as something else from NetworkTables. */
-export function num(value: unknown, fallback = 0): number {
-  return typeof value === 'number' && !Number.isNaN(value) ? value : fallback;
 }
 
 /**

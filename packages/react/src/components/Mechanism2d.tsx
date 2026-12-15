@@ -1,6 +1,4 @@
-import { useMemo } from 'react';
-import { hasChildren, useNTTree } from './ntTree.js';
-import type { NTNode } from './ntTree.js';
+import type { Mechanism2dLine, Mechanism2dRoot } from '../hooks/useMechanism2d.js';
 import { cx, num, useElementSize, useStyles } from './util.js';
 import type { StyleProps } from './util.js';
 
@@ -18,30 +16,12 @@ const css = `
 }
 `;
 
-/** A ligament: a line from the end of its parent, with more ligaments attached to its end. */
-export interface Mechanism2dLine {
-  /** Degrees counter-clockwise from the parent's direction. */
-  angle: number;
-  color: string;
-  /** In the mechanism's units. */
-  length: number;
-  weight: number;
-  children: Mechanism2dLine[];
-}
-
-/** Where a chain of ligaments starts, in the mechanism's units from the bottom left. */
-export interface Mechanism2dRoot {
-  x: number;
-  y: number;
-  children: Mechanism2dLine[];
-}
-
 export interface Mechanism2dProps extends StyleProps {
   /** The background color. */
   backgroundColor?: string;
   /** The mechanism's width and height, in the units of its lengths. */
   dims?: readonly [number, number] | readonly number[];
-  /** The ligaments to draw, from useMechanism2dRoots. */
+  /** The ligaments to draw, from useMechanism2d. */
   roots?: readonly Mechanism2dRoot[];
 }
 
@@ -94,31 +74,3 @@ export function Mechanism2d({ backgroundColor = '#000020', dims = [3, 3], roots 
 }
 
 export default Mechanism2d;
-
-function getLines(node: NTNode): Mechanism2dLine[] {
-  return Object.values(node.children)
-    .filter((child) => hasChildren(child) && child.children['.type']?.value === 'line')
-    .map((child) => ({
-      angle: num(child.children.angle?.value, 0),
-      color: typeof child.children.color?.value === 'string' ? (child.children.color.value as string) : '#ffffff',
-      length: num(child.children.length?.value, 1),
-      weight: num(child.children.weight?.value, 1),
-      children: getLines(child),
-    }));
-}
-
-/** Reads the ligaments of a WPILib Mechanism2d, such as "/SmartDashboard/Arm", for <Mechanism2d roots>. */
-export function useMechanism2dRoots(key: string): Mechanism2dRoot[] {
-  const tree = useNTTree(key);
-  return useMemo(
-    () =>
-      Object.values(tree.children)
-        .filter(hasChildren)
-        .map((root) => ({
-          x: num(root.children.x?.value, 0),
-          y: num(root.children.y?.value, 0),
-          children: getLines(root),
-        })),
-    [tree],
-  );
-}

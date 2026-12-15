@@ -10,6 +10,7 @@ const basicTypes = [
   'float',
   'double',
   'string',
+  'boolean[]',
   'int[]',
   'float[]',
   'double[]',
@@ -21,6 +22,13 @@ export class NT4Provider extends SourceProvider {
   #structDecoder = new StructDecoder();
   static STRUCT_PREFIX = 'struct:';
   #topics: Record<string, NT4_Topic> = {};
+  /** Each topic's latest struct value that came before its schema, to decode once that arrives. */
+  #undecoded = new Map<string, { topic: NT4_Topic; value: Uint8Array }>();
+  /**
+   * The latest value sent to each topic the server hasn't announced yet. The server
+   * doesn't send a client's own values back, so they're kept until it announces the topic.
+   */
+  #unannounced = new Map<string, unknown>();
   /** The address connected to, or undefined after disconnect(). */
   #address?: string;
   #isConnected = false;
@@ -42,17 +50,26 @@ export class NT4Provider extends SourceProvider {
     this.#nt4?.disconnect();
     this.#isConnected = false;
     this.#address = address;
+    this.#undecoded.clear();
+    this.#unannounced.clear();
     this.#updateConnectionStatus();
 
     const client = new NT4_Client(
       getRobotAddress(address),
       'FRC Web Components',
       (topic: NT4_Topic) => {
+        const known = this.#topics[topic.name];
         this.#topics[topic.name] = topic;
-        this.update(topic.name, undefined, topic.type);
+        // WPILib 2027's server announces a topic again when this client publishes to it.
+        // The value it has is still good then.
+        if (known?.type !== topic.type) {
+          this.update(topic.name, this.#unannounced.get(topic.name), topic.type);
+        }
+        this.#unannounced.delete(topic.name);
       },
       (topic: NT4_Topic) => {
         delete this.#topics[topic.name];
+        this.#undecoded.delete(topic.name);
       },
       (topic: NT4_Topic, _: number, value: unknown) => {
         if (topic.type === 'structschema') {
@@ -80,6 +97,9 @@ export class NT4Provider extends SourceProvider {
       () => {
         if (client === this.#nt4) {
           this.#isConnected = true;
+          // The server announces its topics again, and never got what was sent before this.
+          this.#topics = {};
+          this.#unannounced.clear();
           this.#updateConnectionStatus();
         }
       },
@@ -139,8 +159,10 @@ export class NT4Provider extends SourceProvider {
             decodedData.data,
             topic.type,
           );
+          this.#undecoded.delete(topic.name);
         } catch {
-          /* */
+          // A value that's only published once, such as a tunable's, never comes again.
+          this.#undecoded.set(topic.name, { topic, value });
         }
       } else if (topic.type === SCHEDULER_PROTO_TYPE) {
         // The commands v3 scheduler. Other protobuf types aren't decoded yet.
@@ -189,6 +211,10 @@ export class NT4Provider extends SourceProvider {
           'structschema',
         );
       });
+
+      const undecoded = [...this.#undecoded.values()];
+      this.#undecoded.clear();
+      undecoded.forEach(({ topic, value }) => this.#handleRawData(topic, value));
     }
   }
 
@@ -225,6 +251,7 @@ export class NT4Provider extends SourceProvider {
     } else if (type !== undefined) {
       this.#nt4.publishTopic(key, type);
       this.#nt4.addSample(key, serializedValue);
+      this.#unannounced.set(key, value);
       this.update(key, value, type);
     }
   }
