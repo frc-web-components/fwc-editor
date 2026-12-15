@@ -33,6 +33,7 @@ import { openNewProject } from './NewProjectDialog';
 import { APP_BUILD_DATE, APP_COMMIT, APP_COMMIT_URL, APP_VERSION } from '../version';
 
 const HOMEPAGE = 'https://github.com/frc-web-components/fwc-editor';
+const DOCS = 'https://frc-web-components.github.io/fwc-editor-docs/';
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 /** A shortcut as the system writes it: "Ctrl+S", or "⌘S" on macOS. */
 const keys = (k: string) => (isMac ? k.replace('Ctrl+', '⌘').replace('Shift+', '⇧') : k);
@@ -129,6 +130,7 @@ function useMenus(): MenuDef[] {
   menus.push({
     label: 'Help',
     items: [
+      { label: 'Documentation', onClick: () => window.open(DOCS, '_blank', 'noopener') },
       { label: 'FWC Editor on GitHub', onClick: () => window.open(HOMEPAGE, '_blank', 'noopener') },
       'divider',
       { label: 'About FWC Editor', onClick: () => about.set({ open: true }) },

@@ -1,6 +1,6 @@
 {
   "name": "fwc-editor",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "The FWC editor: an offline, backend-free React + TypeScript editor. apps/web and apps/electron embed it.",
   "homepage": "https://github.com/frc-web-components/fwc-editor",
