@@ -39,11 +39,11 @@
 }
 
 .editor {
-  max-height: 480px;
   overflow: auto;
   font-family: var(--ifm-font-family-monospace);
   font-size: var(--ifm-code-font-size);
-  line-height: var(--ifm-pre-line-height);
+  /* Whole pixels, like the full editor's, so the code doesn't move when that takes over. */
+  line-height: 21px;
 }
 
 .editor pre {

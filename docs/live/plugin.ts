@@ -1,11 +1,13 @@
-// Bundles the sandbox that live examples run in, with @frc-web-components/react from its
-// source in this repository, so the examples always run the version the docs describe. It
-// runs when the docs start and build, and again when the sandbox or the package changes.
+// Bundles the sandbox that live examples run in and the editor for their code. Both get
+// @frc-web-components/react from its source in this repository, so the examples always run,
+// and suggest, the version the docs describe. It runs when the docs start and build, and
+// again when one of these changes.
 
-import { copyFile, mkdir, stat } from 'node:fs/promises';
+import { copyFile, mkdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { LoadContext, Plugin } from '@docusaurus/types';
 import { build } from 'esbuild';
+import { collectTypes } from './types';
 
 /** A folder of static files, next to static/. It's in .gitignore. */
 export const LIVE_STATIC_DIR = '.live';
@@ -13,6 +15,7 @@ export const LIVE_STATIC_DIR = '.live';
 export default function liveExamples({ siteDir }: LoadContext): Plugin {
   const repo = path.dirname(siteDir);
   const sandbox = path.join(siteDir, 'live/sandbox');
+  const editor = path.join(siteDir, 'live/editor');
   const out = path.join(siteDir, LIVE_STATIC_DIR, 'live');
   const packages = path.join(repo, 'packages');
 
@@ -51,11 +54,38 @@ export default function liveExamples({ siteDir }: LoadContext): Plugin {
         path.join(repo, 'templates/dashboard/public/field-images/2026-field.jpg'),
         path.join(out, 'field-images/2026-field.jpg'),
       );
+
+      // The editor, which the page itself loads, as a module.
+      const editorOut = path.join(out, 'editor');
+      await build({
+        entryPoints: [path.join(editor, 'index.ts')],
+        outdir: editorOut,
+        bundle: true,
+        minify: true,
+        format: 'esm',
+        target: 'es2022',
+        loader: { '.ttf': 'file' },
+        logLevel: 'warning',
+      });
+      await build({
+        entryPoints: {
+          'editor.worker': 'monaco-editor/editor/editor.worker',
+          'ts.worker': 'monaco-editor/language/typescript/ts.worker',
+        },
+        absWorkingDir: repo,
+        outdir: editorOut,
+        bundle: true,
+        minify: true,
+        format: 'iife',
+        target: 'es2022',
+        logLevel: 'warning',
+      });
+      await writeFile(path.join(editorOut, 'types.json'), JSON.stringify(collectTypes(repo)));
     },
 
     getPathsToWatch() {
       const glob = (folder: string) => `${folder.replaceAll('\\', '/')}/**/*`;
-      return [glob(sandbox), glob(path.join(packages, 'react/src')), glob(path.join(packages, 'wpilib-ws/src'))];
+      return [glob(sandbox), glob(editor), glob(path.join(packages, 'react/src')), glob(path.join(packages, 'wpilib-ws/src'))];
     },
   };
 }

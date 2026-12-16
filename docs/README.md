@@ -55,7 +55,7 @@ DOCS_URL=https://example.org DOCS_BASE_URL=/docs/ npm run build
 | `sidebars.ts` | The two sidebars' order |
 | `src/components/Media.tsx` | `<Figure>`, `<Gallery>` and `<Video>`, available in every MDX page |
 | `src/components/live/` | `<Live>`, an example readers can edit, with the mock data it reads |
-| `live/` | The sandbox (an iframe) `<Live>` runs examples in, and the plugin that bundles it |
+| `live/` | The sandbox (an iframe) `<Live>` runs examples in, the editor for their code, and the plugin that bundles them |
 | `src/pages/index.tsx` | The home page |
 | `static/img/screenshots/`, `static/video/` | Screenshots and recordings, all made by `capture/` |
 | `capture/` | Scripts that drive the real editor to make the screenshots and recordings |
@@ -96,6 +96,10 @@ export function Speed() {
   `../packages/react/src`, so an example can use what isn't released yet.
 - For pictures there's `field-images/2026-field.jpg` (`game="Rebuilt"`), and `camera.svg`
   in place of a camera's stream.
+- Clicking into the code loads Monaco, the FWC editor's own, with completions, hints and
+  errors for everything the example can import. `live/types.ts` collects the definitions
+  from the package's source, so they follow it too. It's about 3 MB compressed, and only
+  loads then. On touch screens the code stays a plain text box.
 - The code runs in a sandboxed iframe that can't reach this site, and never looks for a
   robot on the reader's computer.
 

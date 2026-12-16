@@ -1,10 +1,12 @@
-import { isValidElement, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, isValidElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import useBaseUrl from '@docusaurus/useBaseUrl';
-import { usePrismTheme } from '@docusaurus/theme-common';
-import { Highlight } from 'prism-react-renderer';
+import { useColorMode, usePrismTheme } from '@docusaurus/theme-common';
 import Editor from 'react-simple-code-editor';
+import type { EditorColors, LiveEditor } from '../../../live/editor';
 import type { FromSandbox, ToSandbox, Topic } from '../../../live/protocol';
+import { highlight } from './highlight';
 import { TopicsTable } from './TopicsTable';
 import type { Sliders } from './TopicsTable';
 import styles from './Live.module.css';
@@ -126,35 +128,98 @@ export function Live({ children, topics = {}, sliders }: LiveProps) {
   );
 }
 
-/** A text box with the same colors as the site's code blocks. */
+/**
+ * Imports a file plugin.ts made. The site's build would look for it among its own modules,
+ * so this hides the import from it.
+ */
+const importFile = new Function('url', 'return import(url)') as (url: string) => Promise<typeof import('../../../live/editor')>;
+
+const CODE_LABEL = "The example's code. Press Escape before Tab to leave it.";
+const CODE_PADDING = 16;
+/** How tall the code can get before it scrolls. */
+const MAX_CODE_HEIGHT = 480;
+
+/**
+ * The code, in the same colors as the site's code blocks. It starts as a plain text box.
+ * When the reader clicks into it, an editor with completions loads and takes its place.
+ */
 function CodeEditor({ code, onChange }: { code: string; onChange: (code: string) => void }) {
   const theme = usePrismTheme();
+  const dark = useColorMode().colorMode === 'dark';
+  const editorUrl = useBaseUrl('/live/editor/index.js');
+  const host = useRef<HTMLDivElement>(null);
+  const editor = useRef<LiveEditor>(undefined);
+  const loading = useRef(false);
+  const [loaded, setLoaded] = useState(false);
+
+  const colors = useMemo<EditorColors>(() => ({ dark, plain: theme.plain, highlight: (text) => highlight(text, theme) }), [dark, theme]);
+
+  const latest = useRef({ colors, onChange });
+  latest.current = { colors, onChange };
+
+  useEffect(() => editor.current?.setCode(code), [code]);
+  useEffect(() => editor.current?.setColors(colors), [colors]);
+  useEffect(() => () => editor.current?.dispose(), []);
+
+  const load = async (textBox: HTMLTextAreaElement) => {
+    // The editor doesn't work well with a touch keyboard.
+    if (loading.current || window.matchMedia('(pointer: coarse)').matches) return;
+    loading.current = true;
+    let createEditor: Awaited<ReturnType<typeof importFile>>['createEditor'];
+    try {
+      ({ createEditor } = await importFile(editorUrl));
+    } catch (error) {
+      // The text box still works. Clicking into it again tries again.
+      console.warn("Couldn't load the code editor.", error);
+      loading.current = false;
+      return;
+    }
+    // The reader left the page meanwhile.
+    if (!host.current) return;
+
+    const { fontFamily, fontSize, lineHeight } = getComputedStyle(textBox);
+    const options = {
+      code: textBox.value,
+      selection: document.activeElement === textBox ? ([textBox.selectionStart, textBox.selectionEnd] as const) : undefined,
+      colors: latest.current.colors,
+      label: CODE_LABEL,
+      fontFamily,
+      fontSize: parseFloat(fontSize),
+      lineHeight: parseFloat(lineHeight),
+      padding: CODE_PADDING,
+      maxHeight: MAX_CODE_HEIGHT,
+      onChange: (newCode: string) => latest.current.onChange(newCode),
+    };
+    flushSync(() => setLoaded(true));
+    editor.current = createEditor(host.current, options);
+  };
+
   return (
-    <div className={styles.editor} style={theme.plain as CSSProperties}>
-      <Editor
-        value={code}
-        onValueChange={onChange}
-        padding={16}
-        textareaClassName={styles.textarea}
-        // Escape, then Tab, moves on to the next control. Without Escape, Tab indents.
-        aria-label="The example's code. Press Escape before Tab to leave it."
-        highlight={(text) => (
-          <Highlight code={text} language="tsx" theme={theme}>
-            {({ tokens, getTokenProps }) => (
-              <>
-                {tokens.map((line, i) => (
-                  <span key={i}>
-                    {line.map((token, j) => (
-                      <span key={j} {...getTokenProps({ token })} />
-                    ))}
-                    {i < tokens.length - 1 && '\n'}
+    <div className={styles.editor} style={{ ...(theme.plain as CSSProperties), maxHeight: MAX_CODE_HEIGHT }}>
+      <div ref={host} />
+      {!loaded && (
+        <Editor
+          value={code}
+          onValueChange={onChange}
+          onFocus={(e) => void load(e.target as HTMLTextAreaElement)}
+          padding={CODE_PADDING}
+          textareaClassName={styles.textarea}
+          // Escape, then Tab, moves on to the next control. Without Escape, Tab indents.
+          aria-label={CODE_LABEL}
+          highlight={(text) =>
+            colors.highlight(text).map((line, i) => (
+              <Fragment key={i}>
+                {i > 0 && '\n'}
+                {line.map((piece, j) => (
+                  <span key={j} style={piece.style}>
+                    {piece.text}
                   </span>
                 ))}
-              </>
-            )}
-          </Highlight>
-        )}
-      />
+              </Fragment>
+            ))
+          }
+        />
+      )}
     </div>
   );
 }
