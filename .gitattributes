@@ -1,0 +1,5 @@
+# The packages published on npm, which the editor also ships copies of. tsc keeps the line
+# endings of comments, so with CRLF on Windows they'd pack to other files than on GitHub's
+# runners. A project's package-lock.json would then have a checksum npm rejects.
+packages/react/** text=auto eol=lf
+packages/wpilib-ws/** text=auto eol=lf

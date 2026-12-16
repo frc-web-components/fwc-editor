@@ -1,6 +1,6 @@
 {
   "name": "@frc-web-components/wpilib-ws",
-  "version": "0.1.0-alpha.0",
+  "version": "0.1.0-alpha.1",
   "description": "Browser client for the WPILib 2027 WebSocket protocol (HALSim WS), for talking to the robot simulator from a web page",
   "license": "MIT",
   "homepage": "https://github.com/frc-web-components/fwc-editor/tree/main/packages/wpilib-ws",
