@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { SwerveDrivebase } from '@frc-web-components/react';
+import { SwerveDrivebase, useSwerveDrive } from '@frc-web-components/react';
 import type { SwerveDrivebaseProps } from '@frc-web-components/react';
-import { usePracticeSwerve } from './usePracticeSwerve';
+import { MODULES, PRACTICE_TABLE, usePracticeSwerve } from './usePracticeSwerve';
 
 // A practice swerve robot to drive with the keyboard. Open usePracticeSwerve.ts to see
 // how it works out where each module points and how fast it goes.
@@ -10,8 +10,11 @@ import { usePracticeSwerve } from './usePracticeSwerve';
 export function PracticeRobot({ options }: { options: SwerveDrivebaseProps }) {
   const [fieldOriented, setFieldOriented] = useState(true);
 
-  // The practice robot's state, as SwerveDrivebase props.
-  const drive = usePracticeSwerve(fieldOriented);
+  // Runs the practice robot, which publishes its state to mock NetworkTables data.
+  usePracticeSwerve(fieldOriented);
+
+  // Reads it as SwerveDrivebase props, the same way YourRobot.tsx reads a real robot's.
+  const drive = useSwerveDrive(PRACTICE_TABLE);
 
   return (
     <div>
@@ -26,7 +29,7 @@ export function PracticeRobot({ options }: { options: SwerveDrivebaseProps }) {
       </p>
 
       {/* The practice robot's props first, then the display options, so the options win. */}
-      <SwerveDrivebase {...drive} {...options} style={{ width: 360 }} />
+      <SwerveDrivebase {...drive} moduleLocations={MODULES} {...options} style={{ width: 360 }} />
     </div>
   );
 }

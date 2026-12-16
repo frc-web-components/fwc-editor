@@ -29,7 +29,7 @@ export async function ready(page: Page) {
 export async function newProject(page: Page, name: string, template: string) {
   if (!(await page.locator('dialog.new-project[open]').count())) await page.getByRole('button', { name: /New project/ }).first().click();
   await page.locator('dialog.new-project input[type="text"]').fill(name);
-  await page.locator('.template-card', { hasText: template }).click();
+  await page.locator('.template-card', { has: page.getByText(template, { exact: true }) }).click();
   await page.locator('dialog.new-project').getByRole('button', { name: 'Create' }).click();
   await projectReady(page, name, template);
 }
@@ -287,6 +287,19 @@ export const scenes: Record<string, (browser: Browser) => Promise<void>> = {
     await page.getByRole('combobox', { name: 'Filter topics and devices by type' }).selectOption('struct:Pose2d');
     await page.waitForTimeout(800);
     await shot(page, 'sources-type-filter', { around: page.locator('.sidebar'), pad: 0 });
+    await page.context().close();
+  },
+
+  /** A template's practice robot, as mock data. It needs no robot simulation. */
+  async 'sources-mock'(browser) {
+    const page = await openEditor(browser);
+    await newProject(page, 'Custom Components', 'Custom Components');
+    await page.getByRole('tab', { name: 'Sources' }).click();
+    await page.waitForTimeout(800);
+    for (const name of ['SmartDashboard', 'Arm PID']) await folder(page, name);
+    await page.waitForTimeout(600);
+    await hideCursor(page);
+    await shot(page, 'sources-mock', { around: page.locator('.sidebar'), pad: 0 });
     await page.context().close();
   },
 

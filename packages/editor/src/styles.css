@@ -697,6 +697,9 @@ pre {
 .nt-status.warn {
   color: var(--warn);
 }
+.nt-status.mock {
+  color: #4daafc;
+}
 .props-scroll {
   flex: 1;
   overflow: auto;

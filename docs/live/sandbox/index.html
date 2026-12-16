@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>Live example</title>
+    <style>
+      html {
+        color-scheme: light;
+        background: white;
+        font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        box-sizing: border-box;
+        padding: 16px;
+        /* Keeps the margins of what's inside in its height. */
+        display: flow-root;
+      }
+      #root > :first-child {
+        margin-top: 0;
+      }
+      #root > :last-child {
+        margin-bottom: 0;
+      }
+      #error {
+        margin: 12px 0 0;
+        padding: 8px 12px;
+        border-radius: 4px;
+        background: #fdecea;
+        color: #8c1d18;
+        font: 13px/1.45 ui-monospace, Consolas, monospace;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div id="root"></div>
+      <pre id="error" hidden></pre>
+    </main>
+    <script src="sandbox.js"></script>
+  </body>
+</html>

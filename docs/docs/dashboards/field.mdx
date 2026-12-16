@@ -14,19 +14,25 @@ description: Draw the field with the robot, paths and objects of your own, and h
 
 WPILib's `Field2d` (`SmartDashboard.putData("Field", field)`) publishes the robot's pose as `[x, y, degrees]` at `/SmartDashboard/Field/Robot`:
 
+<Live
+  topics={{ '/SmartDashboard/Field/Robot': [4, 3, 30] }}
+>
+
 ```tsx
 import { Field, FieldPath, FieldRobot, useNTValue } from '@frc-web-components/react';
 
 export function FieldView() {
   const [pose = [0, 0, 0]] = useNTValue<number[]>('/SmartDashboard/Field/Robot');
   return (
-    <Field game="Rebuilt" unit="m" rotationUnit="deg">
+    <Field game="Rebuilt" unit="m" rotationUnit="deg" style={{ width: '100%', height: 200 }}>
       <FieldPath poses={[[2, 4, 0], [5, 5, 0], [8, 3, 0]]} />
       <FieldRobot pose={pose} />
     </Field>
   );
 }
 ```
+
+</Live>
 
 Positions are in the Field's `unit` (meters by default) from the `origin` alliance's wall, and rotations in its `rotationUnit`. `game` picks the field image; the images are in the project's `public/field-images/`.
 

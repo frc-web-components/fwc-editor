@@ -4,6 +4,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
+import { useNt4Store } from '@frc-web-components/react';
 import { useHistory } from './useHistory';
 import type { History } from './useHistory';
 import { BatteryGauge } from './charts/BatteryGauge';
@@ -12,7 +13,7 @@ import { RecoveryBars } from './charts/RecoveryBars';
 import { ResponseChart } from './charts/ResponseChart';
 import { StatTile } from './charts/StatTile';
 
-/** What the charts show about a flywheel, read from the practice robot or yours. */
+/** What the charts show about a flywheel. */
 export type FlywheelSample = {
   /** The speed the code is asking for, in rpm. */
   target?: number;
@@ -28,14 +29,32 @@ export type FlywheelSample = {
 
 export type FlywheelHistory = History<FlywheelSample>;
 
-// All the charts, drawn from one history of samples. read() is called 60 times a second
-// and gives back the flywheel's values right then.
-export function FlywheelCharts({ read }: { read: () => FlywheelSample }) {
+// This is the part to copy for charts of your own: it looks up each topic's newest value in
+// the flywheel's table, which the practice robot and yours both publish to.
+function readFlywheel(table: string): FlywheelSample {
+  // getState() reads the store without re-rendering the component when it changes.
+  const topics = useNt4Store.getState().topics;
+  const number = (name: string) => {
+    const value = topics[`${table}/${name}`]?.value;
+    return typeof value === 'number' ? value : undefined;
+  };
+  return {
+    target: number('Target'),
+    speed: number('Speed'),
+    voltage: number('Voltage'),
+    current: number('Current'),
+    battery: number('Battery'),
+  };
+}
+
+// All the charts, drawn from one history of samples. useHistory calls readFlywheel 60
+// times a second and keeps the list of samples the charts draw.
+export function FlywheelCharts({ table }: { table: string }) {
   const [paused, setPaused] = useState(false);
 
   // The last 30 seconds. The line chart shows the newest 10 of them; the scatter plot
   // uses all 30, so it has the speeds you held a little while ago too.
-  const history = useHistory(read, { seconds: 30, rate: 60, paused });
+  const history = useHistory(() => readFlywheel(table), { seconds: 30, rate: 60, paused });
   const { values } = history;
 
   return (

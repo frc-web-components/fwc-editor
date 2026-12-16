@@ -1,0 +1,126 @@
+---
+title: Mock data
+description: Fill NetworkTables with made-up topics, to build and try components with no robot or simulator running.
+---
+
+`useNt4Store.mock()` fills NetworkTables with topics of your own, so you can build a dashboard with no robot or simulator running. Components don't change: every hook reads the mock topics as if a robot had published them, and what a component publishes changes them. Nothing leaves the page.
+
+The live examples in these docs use it. Change a topic on the right, or the code, and see what happens:
+
+<Live
+  topics={{
+    '/SmartDashboard/Battery Voltage': 12.4,
+    '/SmartDashboard/Slow Mode': false,
+  }}
+  sliders={{ '/SmartDashboard/Battery Voltage': [7, 13] }}
+>
+
+```tsx
+import { NumberBar, useNTValue } from '@frc-web-components/react';
+
+export function Battery() {
+  const [voltage = 0] = useNTValue<number>('/SmartDashboard/Battery Voltage');
+  const [slow = false, setSlow] = useNTValue<boolean>('/SmartDashboard/Slow Mode');
+  return (
+    <div>
+      <NumberBar value={voltage} min={7} max={13} unit="V" />
+      {voltage < 11.5 && <p>Change the battery!</p>}
+      <label>
+        <input type="checkbox" checked={slow} onChange={(ev) => setSlow(ev.target.checked)} /> Slow mode
+      </label>
+    </div>
+  );
+}
+```
+
+</Live>
+
+## Use it in a project
+
+Call it once, before the app starts, with the topics your components read:
+
+```tsx title="src/main.tsx"
+import { useNt4Store } from '@frc-web-components/react';
+
+useNt4Store.mock({
+  '/SmartDashboard/Battery Voltage': 12.4,
+  '/SmartDashboard/Auto Chooser/options': ['Leave', 'Two Piece'],
+  '/FMSInfo/MatchNumber': { type: 'int', value: 12 },
+  '/Telemetry/Robot/pose': {
+    type: 'struct:Pose2d',
+    value: { translation: { x: 4, y: 3 }, rotation: { value: 0.5 } },
+  },
+});
+```
+
+A number is published as a `double`, and text, true or false, and lists of them as their own types. For anything else, such as an `int`, a struct or an empty list, give `{ type, value }`. A struct's value has the fields its hook or type returns.
+
+The editor's [Sources](/guide/sources/) tab lists the topics and says **Mock data** beside them, so you can drag them onto props and into code as usual.
+
+:::caution Take it out before you connect to a robot
+While there's mock data, the store doesn't connect to a robot, even when the app or the editor asks it to. `useNTConnection()` says it's connected to `mock data`, and its `isMock` is `true`.
+:::
+
+## Data that changes
+
+`mock()` returns the mock robot. Change its topics with `set`, and read what components publish with `get`. To run it only while a component is on the page, stop it when the component goes away:
+
+<Live sliders={{ '/SmartDashboard/Turn Speed': [-360, 360, 10] }}>
+
+```tsx
+import { useEffect } from 'react';
+import { Gyro, useNt4Store, useNTValue } from '@frc-web-components/react';
+
+/** A robot that turns in place. */
+function useSpinningRobot() {
+  useEffect(() => {
+    const robot = useNt4Store.mock({
+      '/SmartDashboard/Heading': 0,
+      '/SmartDashboard/Turn Speed': 90,
+    });
+    const timer = setInterval(() => {
+      const heading = robot.get<number>('/SmartDashboard/Heading') ?? 0;
+      const speed = robot.get<number>('/SmartDashboard/Turn Speed') ?? 0;
+      robot.set('/SmartDashboard/Heading', (heading + speed * 0.02) % 360);
+    }, 20);
+    return () => {
+      clearInterval(timer);
+      robot.stop();
+    };
+  }, []);
+}
+
+export function Heading() {
+  useSpinningRobot();
+  const [heading = 0] = useNTValue<number>('/SmartDashboard/Heading');
+  return <Gyro value={heading} style={{ width: 240, height: 240 }} />;
+}
+```
+
+</Live>
+
+| Function | What it does |
+| --- | --- |
+| `robot.set(key, value)` | Publishes a value. A new topic's type comes from the value, or from a third argument. |
+| `robot.set({ ... })` | Publishes several at once, written as for `mock()`. |
+| `robot.get(key)` | A topic's value now, including one a component has published. |
+| `robot.stop()` | Removes the mock topics. If the app has asked to connect to a robot, it connects then. |
+
+The practice robots in the **Custom Components**, **Swerve Drive**, **Commands** and **Charts** [templates](/dashboards/templates/) work this way. `usePracticeRobot.ts` in Custom Components is a good one to copy: it moves an arm with the PID gains you set on the dashboard.
+
+## While previewing a component
+
+When you [preview one component](/guide/previewing-components/), the editor wraps it in the project's `src/preview.tsx`. Mock data there gives every previewed component something to show, and the app itself still connects to the robot:
+
+```tsx title="src/preview.tsx"
+import type { ReactNode } from 'react';
+import { useNt4Store } from '@frc-web-components/react';
+
+useNt4Store.mock({
+  '/SmartDashboard/Battery Voltage': 12.4,
+});
+
+export default function PreviewWrapper({ children }: { children: ReactNode }) {
+  return <div style={{ padding: 16 }}>{children}</div>;
+}
+```

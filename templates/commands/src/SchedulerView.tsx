@@ -1,5 +1,4 @@
-import { CommandTimeline, CommandTree, MechanismStatus, NumberBar } from '@frc-web-components/react';
-import type { ProtobufScheduler } from '@frc-web-components/react';
+import { CommandTimeline, CommandTree, MechanismStatus, NumberBar, useScheduler } from '@frc-web-components/react';
 
 /** The display options from App.tsx. */
 export interface ViewOptions {
@@ -9,18 +8,21 @@ export interface ViewOptions {
   paused: boolean;
 }
 
-// The three commands v3 components, all reading the same scheduler. Each takes it as its
-// scheduler prop: from the practice robot here, or from useScheduler() for a real one.
+// The three commands v3 components, all showing the same scheduler. useScheduler() reads it
+// from NetworkTables, where the practice robot publishes one just like a real robot's.
 export function SchedulerView({
-  scheduler,
+  topic,
   mechanisms,
   options,
 }: {
-  scheduler: ProtobufScheduler | undefined;
+  /** The scheduler's topic. Left out, it's the first one that holds a scheduler. */
+  topic?: string;
   /** Mechanisms to always show, in this order. Others show up once a command uses them. */
   mechanisms?: string[];
   options: ViewOptions;
 }) {
+  const scheduler = useScheduler(topic);
+
   return (
     <div style={{ display: 'grid', gap: 8, maxWidth: 900 }}>
       {/* MechanismStatus: the command driving each mechanism right now. */}

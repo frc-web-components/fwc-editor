@@ -184,6 +184,8 @@ export class NT4_Client {
     } catch {
       //
     }
+    // disconnect() may have been called while waiting.
+    if (!this.serverConnectionRequested) return;
     if (result === null || !(result.ok || result.type === 'opaque')) {
       const requestLength = new Date().getTime() - requestStart;
       setTimeout(() => this.connectOnAlive(), 350 - requestLength);
@@ -199,7 +201,9 @@ export class NT4_Client {
   connect() {
     if (!this.serverConnectionRequested) {
       this.serverConnectionRequested = true;
-      this.connectOnAlive();
+      // Waits for the page's own code, so a page that disconnects or mocks NetworkTables
+      // as it starts never looks for a robot.
+      setTimeout(() => this.connectOnAlive());
     }
   }
 
@@ -207,7 +211,8 @@ export class NT4_Client {
   disconnect() {
     if (this.serverConnectionRequested) {
       this.serverConnectionRequested = false;
-      if (this.serverConnectionActive && this.ws) {
+      // Also when it's still opening.
+      if (this.ws) {
         this.ws_onClose(new CloseEvent('close'), this.ws);
       }
       if (this.timestampInterval !== null) {

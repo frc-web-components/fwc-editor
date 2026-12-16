@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { parseTeamNumber, useNTConnection, useScheduler, useSchedulerTopic } from '@frc-web-components/react';
+import { parseTeamNumber, useNTConnection, useSchedulerTopic } from '@frc-web-components/react';
 import { SchedulerView } from './SchedulerView';
 import type { ViewOptions } from './SchedulerView';
 
@@ -38,10 +38,9 @@ export function YourRobot({ options }: { options: ViewOptions }) {
     return disconnect;
   }, [address, connect, disconnect]);
 
-  // The topic to read. Left blank, useScheduler reads the first scheduler it finds.
+  // The topic to read. Left blank, SchedulerView shows the first scheduler it finds.
   const [topic, setTopic] = useState('');
   const found = useSchedulerTopic();
-  const scheduler = useScheduler(topic);
 
   return (
     <div>
@@ -62,10 +61,10 @@ export function YourRobot({ options }: { options: ViewOptions }) {
         <label>
           Topic <input value={topic} placeholder={found ?? 'Found by itself'} onChange={(e) => setTopic(e.target.value)} />
         </label>{' '}
-        {isConnected && !scheduler && 'No scheduler yet. Open YourRobot.tsx to see how to publish it.'}
+        {isConnected && !found && 'No scheduler yet. Open YourRobot.tsx to see how to publish it.'}
       </p>
 
-      <SchedulerView scheduler={scheduler} options={options} />
+      <SchedulerView topic={topic} options={options} />
     </div>
   );
 }

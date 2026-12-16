@@ -8,6 +8,6 @@
     "strict": true,
     "types": ["node", "@docusaurus/module-type-aliases", "@docusaurus/theme-classic"]
   },
-  "include": ["docusaurus.config.ts", "sidebars.ts", "src", "capture"],
+  "include": ["docusaurus.config.ts", "sidebars.ts", "src", "live", "capture"],
   "exclude": ["node_modules", "build", ".docusaurus"]
 }

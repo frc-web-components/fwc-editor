@@ -55,7 +55,7 @@ export function Preview() {
       } else if (e.data.type === 'topics') {
         const { nt, sim } = e.data;
         workspace.setData(
-          nt ? { connected: !!nt.connected, address: String(nt.address), topics: Array.isArray(nt.topics) ? nt.topics : [] } : undefined,
+          nt ? { connected: !!nt.connected, mock: !!nt.mock, address: String(nt.address), topics: Array.isArray(nt.topics) ? nt.topics : [] } : undefined,
           sim
             ? { connected: !!sim.connected, started: !!sim.started, address: String(sim.address), signals: Array.isArray(sim.signals) ? sim.signals : [] }
             : undefined,

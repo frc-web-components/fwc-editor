@@ -7,7 +7,17 @@ slug: /dashboards/hooks/
 
 A **hook** connects a component to the robot. It gives you plain values and functions, and you decide what to draw with them. The hooks in `@frc-web-components/react` know how WPILib publishes choosers, PID controllers, commands, cameras and more, so you don't have to look up topic names.
 
-```tsx title="A complete auto picker"
+The examples on these pages are live. Edit the code, or the [mock data](/dashboards/mock-data/) next to what it shows.
+
+<Live
+  topics={{
+    '/SmartDashboard/Auto Chooser/options': ['Do Nothing', 'Leave', 'Two Piece'],
+    '/SmartDashboard/Auto Chooser/default': 'Leave',
+    '/SmartDashboard/Auto Chooser/active': 'Leave',
+  }}
+>
+
+```tsx
 import { useSendableChooser } from '@frc-web-components/react';
 
 export function AutoPicker() {
@@ -16,7 +26,11 @@ export function AutoPicker() {
   return (
     <div>
       {auto.options.map((option) => (
-        <button key={option} aria-pressed={option === auto.selected} onClick={() => auto.setSelected(option)}>
+        <button
+          key={option}
+          style={{ fontWeight: option === auto.selected ? 'bold' : 'normal' }}
+          onClick={() => auto.setSelected(option)}
+        >
           {option}
         </button>
       ))}
@@ -25,7 +39,9 @@ export function AutoPicker() {
 }
 ```
 
-The quickest way to start is the [**Custom Components** template](/dashboards/templates/#custom-components). It has ten components like this one, each in its own short file, and a practice robot to try them on.
+</Live>
+
+The quickest way to start is the [**Custom Components** template](/dashboards/templates/#custom-components). It has ten components like this one, each in its own short file, and a practice robot to try them on. Without a robot of your own, [mock data](/dashboards/mock-data/) lets you try yours too.
 
 <Figure src="template-custom-components" alt="The Custom Components template: match info, an auto picker, a camera, an arm command, a PID tuner, preferences, the battery and alerts" caption="The Custom Components template. Every box is a hook and a few lines of HTML." />
 
@@ -71,7 +87,15 @@ Setters such as `setSelected` only work on an object that can be changed. `useDr
 
 When several components read the same topics, put them in a hook. It's a function whose name starts with `use` that calls other hooks:
 
-```tsx title="src/useShooter.ts"
+<Live
+  topics={{
+    '/SmartDashboard/Shooter/Speed': 2950,
+    '/SmartDashboard/Shooter/Target Speed': 3000,
+  }}
+  sliders={{ '/SmartDashboard/Shooter/Speed': [0, 5000, 10] }}
+>
+
+```tsx
 import { useNTValue } from '@frc-web-components/react';
 
 /** The shooter's speed, and whether it's close enough to its target to shoot. */
@@ -80,7 +104,21 @@ export function useShooter() {
   const [target = 0, setTarget] = useNTValue<number>('/SmartDashboard/Shooter/Target Speed');
   return { speed, target, setTarget, ready: target > 0 && Math.abs(target - speed) < 100 };
 }
+
+export function ShooterStatus() {
+  const shooter = useShooter();
+  return (
+    <div>
+      <p>
+        {shooter.speed} of {shooter.target} rpm: <b>{shooter.ready ? 'ready' : 'wait'}</b>
+      </p>
+      <button onClick={() => shooter.setTarget(4500)}>Long shot</button>
+    </div>
+  );
+}
 ```
+
+</Live>
 
 ## Importing them
 

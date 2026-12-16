@@ -8,7 +8,7 @@
 
 // The stores: the NetworkTables connection and its topics, and which robot to connect to.
 export { default as useNt4Store } from '../store/useNt4Store.js';
-export type { Nt4State, TopicState } from '../store/useNt4Store.js';
+export type { MockRobot, MockTopics, Nt4State, TopicState } from '../store/useNt4Store.js';
 export { addressFor, parseTeamNumber, useConnectionSettings } from '../store/useConnectionSettings.js';
 export type { ConnectionMode, ConnectionSettings } from '../store/useConnectionSettings.js';
 

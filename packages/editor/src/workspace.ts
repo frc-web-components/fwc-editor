@@ -81,8 +81,8 @@ export interface WorkspaceState {
   bindings: Bindings;
   /** Whether the project has the template's NetworkTables store and hooks, which topic bindings use. */
   ntAvailable: boolean;
-  /** NetworkTables as the preview sees it. */
-  nt?: { connected: boolean; address: string; topics: NtTopic[] };
+  /** NetworkTables as the preview sees it. `mock` is whether the project filled it with mock data, so there's no robot. */
+  nt?: { connected: boolean; mock?: boolean; address: string; topics: NtTopic[] };
   /** Whether the project has the WPILib WebSocket store (useWpilibWsStore), which simulator bindings use. */
   simAvailable: boolean;
   /** The robot simulator's devices as the preview sees them, through its WebSocket (HALSim WS). */

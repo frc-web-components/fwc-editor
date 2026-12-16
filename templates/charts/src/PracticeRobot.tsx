@@ -4,7 +4,7 @@ import Slider from '@mui/material/Slider';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { FlywheelCharts } from './FlywheelCharts';
-import { usePracticeFlywheel } from './practice/usePracticeFlywheel';
+import { PRACTICE_TABLE, usePracticeFlywheel } from './practice/usePracticeFlywheel';
 import type { Gains } from './practice/usePracticeFlywheel';
 
 // A practice flywheel to tune while the charts show what it does. Open
@@ -42,7 +42,7 @@ export function PracticeRobot() {
         <TextField label="kP (V per rpm)" size="small" defaultValue={gains.kP} onChange={(e) => setGain('kP', e.target.value)} />
       </Box>
 
-      <FlywheelCharts read={flywheel.read} />
+      <FlywheelCharts table={PRACTICE_TABLE} />
     </Box>
   );
 }

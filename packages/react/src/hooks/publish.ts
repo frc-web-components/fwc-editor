@@ -1,27 +1,13 @@
 // Publishing values, for the hooks' setters. These read the store when they're called
 // rather than when the hook renders, so a setter never uses a stale topic type.
 
+import { inferType } from '../nt4/inferType.js';
 import useNt4Store from '../store/useNt4Store.js';
 
 /** A table's key with a slash in front and none at the end: "/SmartDashboard/Field". */
 export function tableKey(key: string): string {
   const trimmed = key.replace(/\/+$/, '');
   return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
-}
-
-/** The NetworkTables type to publish a value as when nothing says which. */
-export function inferType(value: unknown): string {
-  if (Array.isArray(value)) return value.length > 0 ? `${inferType(value[0])}[]` : 'double[]';
-  switch (typeof value) {
-    case 'boolean':
-      return 'boolean';
-    case 'number':
-      return 'double';
-    case 'object':
-      return 'json';
-    default:
-      return 'string';
-  }
 }
 
 /** Publishes a value as the topic's own type or, for a topic nobody has published yet, as `type`. */

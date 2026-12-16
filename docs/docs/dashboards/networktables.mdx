@@ -9,6 +9,11 @@ The hooks in `@frc-web-components/react` connect a dashboard to NetworkTables. T
 
 `useNTValue(key)` returns a topic's latest value, and re-renders the component each time it changes:
 
+<Live
+  topics={{ '/SmartDashboard/Shooter/Speed': 2950 }}
+  sliders={{ '/SmartDashboard/Shooter/Speed': [0, 6000, 10] }}
+>
+
 ```tsx
 import { useNTValue } from '@frc-web-components/react';
 
@@ -18,6 +23,8 @@ export function Speed() {
 }
 ```
 
+</Live>
+
 - The type in `<number>` says what the value is: `number`, `boolean`, `string`, `number[]`, `string[]`, `boolean[]`, or a struct's fields (below).
 - Until the first value arrives the value is `undefined`; `= 0` gives a value to use until then.
 - The key is the topic's full name. Find it in the [Sources](/guide/sources/) tab, and drag it into the code instead of typing it.
@@ -26,11 +33,18 @@ export function Speed() {
 
 The second item `useNTValue` returns publishes a new value:
 
-```tsx
-const [enabled = false, setEnabled] = useNTValue<boolean>('/SmartDashboard/Intake Enabled');
+<Live topics={{ '/SmartDashboard/Intake Enabled': false }}>
 
-return <button onClick={() => setEnabled(!enabled)}>{enabled ? 'Disable intake' : 'Enable intake'}</button>;
+```tsx
+import { useNTValue } from '@frc-web-components/react';
+
+export function IntakeSwitch() {
+  const [enabled = false, setEnabled] = useNTValue<boolean>('/SmartDashboard/Intake Enabled');
+  return <button onClick={() => setEnabled(!enabled)}>{enabled ? 'Disable intake' : 'Enable intake'}</button>;
+}
 ```
+
+</Live>
 
 The robot code reads it like any other entry, such as `SmartDashboard.getBoolean("Intake Enabled", false)`.
 
@@ -42,14 +56,36 @@ A new value is published as the topic's own type. If nobody has published the to
 
 WPILib publishes geometry and kinematics as **structs**, such as `Pose2d`, `Rotation2d` and `SwerveModuleState[]`. They arrive decoded, as objects with the struct's fields:
 
+<Live
+  topics={{
+    '/Telemetry/Robot/pose': {
+      type: 'struct:Pose2d',
+      value: { translation: { x: 4, y: 3 }, rotation: { value: 0.5 } },
+    },
+  }}
+>
+
 ```tsx
 import { useNTValue, type Pose2d } from '@frc-web-components/react';
 
-const [pose] = useNTValue<Pose2d>('/Telemetry/Robot/poseEstimator/getEstimatedPose');
-// pose?.translation.x, pose?.translation.y, pose?.rotation.value (radians)
+export function RobotPosition() {
+  const [pose] = useNTValue<Pose2d>('/Telemetry/Robot/pose');
+  if (!pose) return <p>No pose yet</p>;
+  return (
+    <ul>
+      <li>x: {pose.translation.x} m</li>
+      <li>y: {pose.translation.y} m</li>
+      <li>heading: {pose.rotation.value} radians</li>
+    </ul>
+  );
+}
 ```
 
+</Live>
+
 Open a struct topic in the Sources tab to see its fields and their names. Protobuf topics are decoded too, with `ProtoDecoder` from `@frc-web-components/react/proto`.
+
+Without a robot, `useNt4Store.mock()` fills NetworkTables with topics of your own; see [Mock data](/dashboards/mock-data/).
 
 ## Connection status
 

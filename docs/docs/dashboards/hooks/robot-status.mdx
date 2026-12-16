@@ -7,6 +7,17 @@ description: Hooks for the match, the alliance, the robot's mode, alerts, and th
 
 `useDriverStation()` reads what the Driver Station and the field tell the robot. WPILib publishes it by itself, so there's nothing to add to robot code.
 
+<Live
+  topics={{
+    '/FMSInfo/.type': 'FMSInfo',
+    '/FMSInfo/IsRedAlliance': false,
+    '/FMSInfo/StationNumber': { type: 'int', value: 2 },
+    '/FMSInfo/MatchType': { type: 'int', value: 2 },
+    '/FMSInfo/MatchNumber': { type: 'int', value: 12 },
+    '/FMSInfo/FMSControlData': { type: 'int', value: 51 },
+  }}
+>
+
 ```tsx
 import { useDriverStation } from '@frc-web-components/react';
 
@@ -23,6 +34,10 @@ export function MatchBanner() {
 }
 ```
 
+</Live>
+
+These are WPILib 2026's topics. `FMSControlData` adds up what's true: 1 for enabled, 2 for autonomous, 4 for test, 8 for an emergency stop, 16 for the field and 32 for the Driver Station. So 51 is enabled in autonomous, and 49 in teleoperated.
+
 | Value | What it is |
 | --- | --- |
 | `enabled`, `emergencyStopped` | Whether the robot is enabled, or emergency stopped. |
@@ -38,6 +53,14 @@ The time left isn't part of it. Publish it with `SmartDashboard.putNumber("Match
 ## Alerts
 
 `useAlerts()` reads the active alerts of WPILib 2026's `Alert` class. Give it a key for a group other than the default, such as `useAlerts('/SmartDashboard/Vision')`.
+
+<Live
+  topics={{
+    '/SmartDashboard/Alerts/errors': ['The gyro is disconnected'],
+    '/SmartDashboard/Alerts/warnings': ['The battery is low', 'The front camera has no picture'],
+    '/SmartDashboard/Alerts/infos': { type: 'string[]', value: [] },
+  }}
+>
 
 ```tsx
 import { useAlerts } from '@frc-web-components/react';
@@ -61,6 +84,8 @@ export function Problems() {
 }
 ```
 
+</Live>
+
 It returns `errors`, `warnings` and `infos`, each a list of texts. With Material UI, its `Alert` component shows them well; see `AlertsPanel.tsx` in the FRC Dashboard template.
 
 :::note
@@ -70,6 +95,17 @@ WPILib 2027's `Alert` class doesn't publish alerts to NetworkTables. Robot code 
 ## Power
 
 `usePowerDistribution(key)` reads a PDP or PDH, published with `SmartDashboard.putData("PDH", powerDistribution)`.
+
+<Live
+  topics={{
+    '/SmartDashboard/PDH/Voltage': 12.1,
+    '/SmartDashboard/PDH/TotalCurrent': 48,
+    '/SmartDashboard/PDH/Chan0': 12,
+    '/SmartDashboard/PDH/Chan1': 31,
+    '/SmartDashboard/PDH/Chan2': 5,
+  }}
+  sliders={{ '/SmartDashboard/PDH/Voltage': [7, 13], '/SmartDashboard/PDH/Chan1': [0, 40] }}
+>
 
 ```tsx
 import { usePowerDistribution } from '@frc-web-components/react';
@@ -91,11 +127,20 @@ export function Power() {
 }
 ```
 
+</Live>
+
 `currents` has each channel's current in amps, by channel number.
 
 ## One number or light
 
 Most of a robot's status is single topics, and `useNTValue` is enough for those:
+
+<Live
+  topics={{
+    '/SmartDashboard/Arm Raised': true,
+    '/SmartDashboard/Has Game Piece': false,
+  }}
+>
 
 ```tsx
 import { useNTValue } from '@frc-web-components/react';
@@ -104,4 +149,15 @@ export function StatusLight({ topic, label }: { topic: string; label: string }) 
   const [on = false] = useNTValue<boolean>(topic);
   return <div style={{ padding: 12, background: on ? 'limegreen' : 'lightgray' }}>{label}</div>;
 }
+
+export function Lights() {
+  return (
+    <div>
+      <StatusLight topic="/SmartDashboard/Arm Raised" label="Arm raised" />
+      <StatusLight topic="/SmartDashboard/Has Game Piece" label="Has game piece" />
+    </div>
+  );
+}
 ```
+
+</Live>

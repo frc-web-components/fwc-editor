@@ -347,6 +347,7 @@ export function TopicsPanel() {
 
 function ntMessage(nt: WorkspaceState['nt'], shown: number, filtered: boolean): string | undefined {
   if (!nt) return 'Waiting for the preview…';
+  if (nt.mock && !nt.topics.length) return 'The mock data is empty.';
   if (!nt.connected && !nt.topics.length) return 'Start the robot simulator, or connect to a robot.';
   if (!nt.topics.length) return 'Nothing is published yet.';
   if (!shown && filtered) return 'No topic matches the filter.';
@@ -376,6 +377,13 @@ export function NtStatus({ available, nt }: { available: boolean; nt: WorkspaceS
     );
   }
   if (!nt) return <span className="nt-status">Connecting…</span>;
+  if (nt.mock) {
+    return (
+      <span className="nt-status mock" title={`The project made this data with useNt4Store.mock(), ${nt.topics.length} topics. It isn't connected to a robot.`}>
+        ◆ Mock data · {nt.topics.length} topics
+      </span>
+    );
+  }
   return nt.connected ? (
     <span className="nt-status ok" title={`Connected to ${showAddress(nt.address)}, ${nt.topics.length} topics`}>
       ● {showAddress(nt.address)} · {nt.topics.length} topics

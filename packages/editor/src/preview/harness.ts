@@ -50,6 +50,8 @@ interface NtState {
   topics: Record<string, TopicState>;
   isConnected?: boolean;
   address?: string;
+  /** Whether the project filled it with mock data (useNt4Store.mock). */
+  isMock?: boolean;
   connect?: (address: string) => void;
 }
 /** The parts of a zustand store hook the harness uses. */
@@ -213,7 +215,7 @@ function reportData(rawNt: unknown, rawSim: unknown) {
         if (fields || shape) row.push(fields, shape);
         return row;
       });
-    return { connected: !!s.isConnected, address: String(s.address ?? ''), topics };
+    return { connected: !!s.isConnected, mock: !!s.isMock, address: String(s.address ?? ''), topics };
   };
 
   const simReport = () => {

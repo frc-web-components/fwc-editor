@@ -42,15 +42,34 @@ export function Speed() {
 | Export | What it does |
 | --- | --- |
 | `useNTValue(key, default?)` | A topic's value and a setter. |
-| `useNTConnection()` | `isConnected`, `address`, `connect` and `disconnect`. |
+| `useNTConnection()` | `isConnected`, `address`, `isMock`, `connect` and `disconnect`. |
 | `useNTKeys()` | The names of every topic seen so far. |
 | `useNTKeyExists(key)` | Whether a topic has been seen. |
 | `useNTSubtree(key)`, `useNTTree(key)` | Every topic in a table, by its path or as a tree. |
 | `useNt4Store` | The zustand store underneath: `topics` (value, type and timestamp by name), `isConnected`, `address`, `connect`, `disconnect` and `updateTopic`. Select from it for anything the hooks don't cover. |
+| `useNt4Store.mock(topics)` | Fills the store with [mock data](#mock-data) in place of a robot's. |
 | `useConnectionSettings`, `addressFor`, `parseTeamNumber` | Simulation or robot, and the team number, remembered between visits. |
 | `NT4Provider`, `NT4_Client`, `StructDecoder`, `getRobotAddress` | The client the store is built on. |
 
 `ProtoDecoder` decodes protobuf-encoded topics. It's in `@frc-web-components/react/proto`, so apps that don't import it don't load protobufjs.
+
+## Mock data
+
+`useNt4Store.mock()` fills the store with topics of your own, for building and testing components without a robot. Every hook reads them as if a robot had published them. What components publish changes them, and isn't sent anywhere.
+
+```tsx
+const robot = useNt4Store.mock({
+  '/SmartDashboard/Speed': 3.2, // a double
+  '/SmartDashboard/Auto Chooser/options': ['Leave', 'Two Piece'], // a string[]
+  '/FMSInfo/MatchNumber': { type: 'int', value: 12 }, // any other type
+});
+
+robot.set('/SmartDashboard/Speed', 3.4); // publish a value, or several with robot.set({ ... })
+robot.get<string>('/SmartDashboard/Auto Chooser/selected'); // what a component published
+robot.stop(); // back to the robot
+```
+
+Until `stop()`, the store doesn't connect to a robot. `isMock` is `true`, `isConnected` is `true` and `address` is `"mock data"`. Asking it to `connect` takes effect once the mock stops. Called as the page starts, `mock()` keeps the store from ever looking for a robot.
 
 ## The simulator's WebSocket (HALSim WS)
 

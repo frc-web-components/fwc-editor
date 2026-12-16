@@ -1,0 +1,214 @@
+.live {
+  margin: 0 0 var(--ifm-leading);
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 4px 16px;
+  font-size: 0.8rem;
+  color: var(--ifm-color-emphasis-700);
+  background: var(--ifm-color-emphasis-100);
+  border-bottom: 1px solid var(--ifm-color-emphasis-300);
+}
+
+.live button {
+  font: inherit;
+  color: var(--ifm-color-primary);
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.live button:hover:not(:disabled) {
+  background: var(--ifm-color-emphasis-200);
+}
+
+.live button:disabled {
+  color: var(--ifm-color-emphasis-500);
+  cursor: default;
+}
+
+.reset {
+  padding: 2px 8px;
+}
+
+.editor {
+  max-height: 480px;
+  overflow: auto;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: var(--ifm-code-font-size);
+  line-height: var(--ifm-pre-line-height);
+}
+
+.editor pre {
+  /* The site's own style for code blocks, undone: the text must line up with the text box over it. */
+  border-radius: 0;
+}
+
+.textarea:focus-visible {
+  outline: none;
+}
+
+.editor:focus-within {
+  box-shadow: inset 0 0 0 2px var(--ifm-color-primary);
+}
+
+.result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  border-top: 1px solid var(--ifm-color-emphasis-300);
+}
+
+@media (max-width: 720px) {
+  .result {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.preview {
+  background: white;
+  min-height: 80px;
+}
+
+.preview iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+}
+
+.topics {
+  max-height: 420px;
+  overflow: auto;
+  padding: 8px 12px 12px;
+  font-size: 0.8rem;
+  background: var(--ifm-background-surface-color);
+  border-left: 1px solid var(--ifm-color-emphasis-300);
+}
+
+.topicsTitle {
+  font-weight: 600;
+}
+
+.topicsTitle span {
+  margin-left: 4px;
+  font-weight: normal;
+  color: var(--ifm-color-emphasis-600);
+}
+
+.table {
+  margin-top: 8px;
+}
+
+.tableName {
+  overflow-wrap: anywhere;
+  color: var(--ifm-color-emphasis-600);
+}
+
+.row,
+.field {
+  display: grid;
+  grid-template-columns: minmax(5em, 34%) minmax(0, 1fr) 1.5em;
+  align-items: center;
+  gap: 0 6px;
+  margin: 3px 0;
+}
+
+.field {
+  grid-template-columns: minmax(5em, 32%) minmax(0, 1fr);
+}
+
+/* A struct: its fields go below its name. */
+.wideRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1.5em;
+  margin: 3px 0;
+}
+
+.wideRow > :nth-child(2) {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+
+.name {
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+
+.remove {
+  padding: 0;
+  line-height: 1.4;
+}
+
+.empty {
+  margin: 8px 0 0;
+  color: var(--ifm-color-emphasis-600);
+}
+
+.value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.topics input[type='text'],
+.topics textarea,
+.add input,
+.add select {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  padding: 2px 6px;
+  font: inherit;
+  font-family: var(--ifm-font-family-monospace);
+  color: inherit;
+  background: var(--ifm-background-color);
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 4px;
+}
+
+.topics input.number {
+  flex: none;
+  width: 5.5em;
+}
+
+.topics input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--ifm-color-primary);
+}
+
+.topics [aria-invalid='true'] {
+  border-color: var(--ifm-color-danger);
+}
+
+.fields {
+  padding-left: 10px;
+  border-left: 2px solid var(--ifm-color-emphasis-200);
+}
+
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 8px;
+}
+
+.add select {
+  width: auto;
+}
+
+.add button,
+.addButton {
+  padding: 2px 8px;
+}
+
+.addButton {
+  margin: 8px 0 0 -8px;
+}

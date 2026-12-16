@@ -24,6 +24,7 @@ const sidebars: SidebarsConfig = {
     'dashboards/templates',
     'dashboards/first-dashboard',
     'dashboards/networktables',
+    'dashboards/mock-data',
     'dashboards/components',
     {
       type: 'category',

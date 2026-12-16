@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
-import type { SwerveDriveTelemetry } from '@frc-web-components/react';
+import { useEffect, useRef } from 'react';
+import { useNt4Store } from '@frc-web-components/react';
 
 // A pretend swerve drive, driven by the keyboard. It works out the same numbers a real
-// robot's swerve code does, and returns them as SwerveDrivebase props, just like
-// useSwerveDrive does for a real robot. The props are WPILib structs, the same as a
-// robot publishes to NetworkTables: SwerveModuleVelocity, Rotation2d and so on.
+// robot's swerve code does, and fills NetworkTables with them as mock data, in the topics
+// YAGSL 2027 and YAMS publish (YourRobot.tsx lists them). So useSwerveDrive reads them like
+// a real robot's, and they show up in the Sources tab. They're WPILib structs, such as
+// SwerveModuleVelocity and Rotation2d.
 //
 // Angles are in radians, counterclockwise. Speeds are in meters per second. Like in
 // WPILib, x is forward and y is to the left.
@@ -17,8 +18,10 @@ const MAX_TURN_SPEED = 2 * Math.PI;
 const MODULE_TURN_SPEED = 3 * Math.PI;
 /** How fast a module can speed up or slow down, in meters per second, per second. */
 const ACCELERATION = 8;
+/** The table it publishes to. */
+export const PRACTICE_TABLE = '/Mechanisms/swerve';
 /** Where each module is from the center of the robot, in meters: front left, front right, back left, back right. */
-const MODULES = [
+export const MODULES = [
   { x: 0.3, y: 0.3 },
   { x: 0.3, y: -0.3 },
   { x: -0.3, y: 0.3 },
@@ -54,7 +57,11 @@ function readKeys(keys: Set<string>) {
  * The practice robot. With fieldOriented on, W drives up the screen whichever way the
  * robot faces, the way most teams drive. Off, W drives the way the robot faces.
  */
-export function usePracticeSwerve(fieldOriented: boolean): SwerveDriveTelemetry {
+export function usePracticeSwerve(fieldOriented: boolean) {
+  // The newest setting, for the loop below.
+  const isFieldOriented = useRef(fieldOriented);
+  isFieldOriented.current = fieldOriented;
+
   // The keys held down right now.
   const keys = useRef(new Set<string>());
   useEffect(() => {
@@ -76,9 +83,9 @@ export function usePracticeSwerve(fieldOriented: boolean): SwerveDriveTelemetry 
     };
   }, []);
 
-  const [telemetry, setTelemetry] = useState<SwerveDriveTelemetry>({});
-
   useEffect(() => {
+    const robot = useNt4Store.mock({ [`${PRACTICE_TABLE}/.type`]: 'SwerveDrive' });
+
     // What the robot is doing. These change every frame, so they're kept here rather
     // than in React state.
     let heading = 0;
@@ -98,7 +105,7 @@ export function usePracticeSwerve(fieldOriented: boolean): SwerveDriveTelemetry 
       const turn = input.turnLeft * MAX_TURN_SPEED;
 
       // 2. The same speeds relative to the robot, turning them by the robot's heading.
-      const angle = fieldOriented ? heading : 0;
+      const angle = isFieldOriented.current ? heading : 0;
       const vx = Math.cos(angle) * fieldX + Math.sin(angle) * fieldY;
       const vy = -Math.sin(angle) * fieldX + Math.cos(angle) * fieldY;
 
@@ -151,21 +158,28 @@ export function usePracticeSwerve(fieldOriented: boolean): SwerveDriveTelemetry 
       });
       heading = wrap(heading + robotTurn * dt);
 
-      // 8. Hand it all to SwerveDrivebase, as the structs a robot would publish.
-      setTelemetry({
-        measuredStates: measured.map((state) => ({ angle: { value: state.angle }, velocity: state.speed })),
-        desiredStates: desired.map((state) => ({ angle: { value: state.angle }, velocity: state.speed })),
-        robotRotation: { value: heading },
-        moduleLocations: MODULES,
-        maxSpeed: MAX_SPEED,
-        chassisSpeeds: { vx: robotX, vy: robotY, omega: robotTurn },
+      // 8. Publish it all, as the structs a robot would.
+      const toStructs = (states: ModuleState[]) => ({
+        type: 'struct:SwerveModuleVelocity[]',
+        value: states.map((state) => ({ angle: { value: state.angle }, velocity: state.speed })),
+      });
+      robot.set({
+        [`${PRACTICE_TABLE}/states/current`]: toStructs(measured),
+        [`${PRACTICE_TABLE}/states/desired`]: toStructs(desired),
+        [`${PRACTICE_TABLE}/rotation`]: { type: 'struct:Rotation2d', value: { value: heading } },
+        [`${PRACTICE_TABLE}/maxModuleVelocity`]: MAX_SPEED,
+        [`${PRACTICE_TABLE}/chassis/current`]: {
+          type: 'struct:ChassisVelocities',
+          value: { vx: robotX, vy: robotY, omega: robotTurn },
+        },
       });
 
       frame = requestAnimationFrame(step);
     });
 
-    return () => cancelAnimationFrame(frame);
-  }, [fieldOriented]);
-
-  return telemetry;
+    return () => {
+      cancelAnimationFrame(frame);
+      robot.stop();
+    };
+  }, []);
 }

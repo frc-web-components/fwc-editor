@@ -3,13 +3,14 @@ import { useShallow } from 'zustand/react/shallow';
 import useNt4Store from '../store/useNt4Store.js';
 import { publish } from './publish.js';
 
-/** The NetworkTables connection: its status, address, and connect and disconnect. */
+/** The NetworkTables connection: its status, address, whether it's mock data, and connect and disconnect. */
 export function useNTConnection() {
   const isConnected = useNt4Store((state) => state.isConnected);
   const address = useNt4Store((state) => state.address);
+  const isMock = useNt4Store((state) => state.isMock);
   const connect = useNt4Store((state) => state.connect);
   const disconnect = useNt4Store((state) => state.disconnect);
-  return { isConnected, address, connect, disconnect };
+  return { isConnected, address, isMock, connect, disconnect };
 }
 
 /**

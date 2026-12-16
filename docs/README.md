@@ -5,7 +5,8 @@ The user guide for FWC Editor and the guide to building dashboards with it. It's
 
 ## Run and build
 
-The docs are their own npm project, separate from the root workspaces:
+The docs are their own npm project, separate from the root workspaces. The live examples
+also use the root's packages, so run `npm install` in the repository's root first:
 
 ```sh
 cd docs
@@ -13,7 +14,7 @@ npm install
 npm start          # dev server with live reload, http://localhost:3000
 npm run build      # static site in docs/build
 npm run serve      # serve docs/build locally
-npm run typecheck  # config, components and capture scripts
+npm run typecheck  # config, components and capture scripts; needs `npm run build:packages` in the root
 ```
 
 The build fails on broken links. Search is built into the site, so it also works
@@ -53,12 +54,50 @@ DOCS_URL=https://example.org DOCS_BASE_URL=/docs/ npm run build
 | `docs/dashboards/` | **Building dashboards**: templates, a tutorial, NetworkTables, components, topics |
 | `sidebars.ts` | The two sidebars' order |
 | `src/components/Media.tsx` | `<Figure>`, `<Gallery>` and `<Video>`, available in every MDX page |
+| `src/components/live/` | `<Live>`, an example readers can edit, with the mock data it reads |
+| `live/` | The sandbox (an iframe) `<Live>` runs examples in, and the plugin that bundles it |
 | `src/pages/index.tsx` | The home page |
 | `static/img/screenshots/`, `static/video/` | Screenshots and recordings, all made by `capture/` |
 | `capture/` | Scripts that drive the real editor to make the screenshots and recordings |
 
 In MDX, `<Figure src="props-panel" alt="…" />` shows `static/img/screenshots/props-panel.png`.
 `<Video src="edit-save" />` plays `static/video/edit-save.mp4`.
+
+## Live examples
+
+Put a `tsx` code block in `<Live>` to let readers edit it, with the NetworkTables topics it
+starts with:
+
+````mdx
+<Live
+  topics={{
+    '/SmartDashboard/Speed': 3,
+    '/SmartDashboard/Level': { type: 'int', value: 2 },
+  }}
+  sliders={{ '/SmartDashboard/Speed': [0, 5] }}
+>
+
+```tsx
+import { useNTValue } from '@frc-web-components/react';
+
+export function Speed() {
+  const [speed = 0] = useNTValue<number>('/SmartDashboard/Speed');
+  return <p>{speed} m/s</p>;
+}
+```
+
+</Live>
+````
+
+- It shows the block's default export or, without one, the last component it exports.
+- `topics` is what `useNt4Store.mock()` takes. `sliders` gives a number a slider, with its
+  range. For a struct's field, add its path: `/Robot/pose/rotation/value`.
+- Examples can import `react` and `@frc-web-components/react`. The package comes from
+  `../packages/react/src`, so an example can use what isn't released yet.
+- For pictures there's `field-images/2026-field.jpg` (`game="Rebuilt"`), and `camera.svg`
+  in place of a camera's stream.
+- The code runs in a sandboxed iframe that can't reach this site, and never looks for a
+  robot on the reader's computer.
 
 ## Regenerating screenshots and videos
 

@@ -7,6 +7,13 @@ description: Hooks to run and cancel commands, show what a subsystem is doing, a
 
 `useCommand(key)` reads a commands v2 command and can run it. In robot code, publish it with `SmartDashboard.putData("Raise Arm", arm.raise())`, or in WPILib 2027 with `Tunables.publish("Raise Arm", arm.raise())`.
 
+<Live
+  topics={{
+    '/SmartDashboard/Raise Arm/.name': 'Raise Arm',
+    '/SmartDashboard/Raise Arm/running': false,
+  }}
+>
+
 ```tsx
 import { useCommand } from '@frc-web-components/react';
 
@@ -20,11 +27,23 @@ export function RaiseArm() {
 }
 ```
 
+</Live>
+
 `setRunning(true)` schedules the command and `setRunning(false)` cancels it. `runsWhenDisabled` says whether it runs while the robot is disabled. Other commands can only be run while it's enabled.
 
 ## A subsystem
 
 `useSubsystem(key)` reads a commands v2 subsystem: the command using it, and its default command.
+
+<Live
+  topics={{
+    '/SmartDashboard/Arm/.name': 'Arm',
+    '/SmartDashboard/Arm/.hasCommand': true,
+    '/SmartDashboard/Arm/.command': 'Raise Arm',
+    '/SmartDashboard/Arm/.hasDefault': true,
+    '/SmartDashboard/Arm/.default': 'Hold',
+  }}
+>
 
 ```tsx
 import { useSubsystem } from '@frc-web-components/react';
@@ -35,9 +54,19 @@ export function ArmStatus() {
 }
 ```
 
+</Live>
+
 ## Everything that's running
 
 `useCommandScheduler(key)` lists the running commands v2 commands, and can cancel one. Publish the scheduler with `SmartDashboard.putData("Scheduler", CommandScheduler.getInstance())`.
+
+<Live
+  topics={{
+    '/SmartDashboard/Scheduler/Names': ['Raise Arm', 'Drive To Hub'],
+    '/SmartDashboard/Scheduler/Ids': { type: 'int[]', value: [1, 2] },
+    '/SmartDashboard/Scheduler/Cancel': { type: 'int[]', value: [] },
+  }}
+>
 
 ```tsx
 import { useCommandScheduler } from '@frc-web-components/react';
@@ -56,6 +85,10 @@ export function RunningCommands() {
 }
 ```
 
+</Live>
+
+In the example, pressing **Cancel** publishes the command's id to `Cancel`. A robot would then end the command and take it off the list.
+
 ## Commands v3
 
 `useScheduler()` reads the scheduler of WPILib 2027's commands v3. It's read only: robot code has to [publish it](/dashboards/commands/#publish-the-scheduler), and the dashboard can't start or cancel commands through it.
@@ -64,6 +97,23 @@ The package has [components](/dashboards/commands/) that show it. For your own, 
 
 - `mechanismUses(scheduler)` gives each mechanism and the command driving it.
 - `commandTree(commands)` gives the running commands, each with the commands it started inside it.
+
+<Live
+  topics={{
+    '/Telemetry/Scheduler': {
+      type: 'proto:wpi.proto.ProtobufScheduler',
+      value: {
+        queuedCommands: [],
+        runningCommands: [
+          { id: 1, name: 'Robot.AimAndShoot', priority: 0, requirements: [], lastTimeMs: 0.02, totalTimeMs: 1 },
+          { id: 2, parentId: 1, name: 'Shooter.SpinUp', priority: 0, requirements: [{ name: 'Shooter' }], lastTimeMs: 0.03, totalTimeMs: 1 },
+          { id: 3, name: 'Intake.Intake', priority: 0, requirements: [{ name: 'Intake' }], lastTimeMs: 0.02, totalTimeMs: 1 },
+        ],
+        lastTimeMs: 0.12,
+      },
+    },
+  }}
+>
 
 ```tsx
 import { mechanismUses, useScheduler } from '@frc-web-components/react';
@@ -81,3 +131,5 @@ export function Mechanisms() {
   );
 }
 ```
+
+</Live>

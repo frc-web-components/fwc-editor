@@ -9,6 +9,14 @@ These hooks change something on the robot as well as show it.
 
 `useSendableChooser(key)` reads a `SendableChooser`, or a WPILib 2027 `Selectable`.
 
+<Live
+  topics={{
+    '/SmartDashboard/Auto Chooser/options': ['Do Nothing', 'Leave', 'Two Piece'],
+    '/SmartDashboard/Auto Chooser/default': 'Leave',
+    '/SmartDashboard/Auto Chooser/active': 'Leave',
+  }}
+>
+
 ```tsx
 import { useSendableChooser } from '@frc-web-components/react';
 
@@ -28,6 +36,8 @@ export function AutoSelect() {
 }
 ```
 
+</Live>
+
 | Value | What it is |
 | --- | --- |
 | `options` | The choices. |
@@ -43,6 +53,17 @@ export function AutoSelect() {
 ## PID controllers
 
 `usePidController(key)` reads a `PIDController`. `setValues` changes the values you give it, and leaves the rest as they are.
+
+<Live
+  topics={{
+    '/SmartDashboard/Arm PID/p': 0.1,
+    '/SmartDashboard/Arm PID/i': 0,
+    '/SmartDashboard/Arm PID/d': 0,
+    '/SmartDashboard/Arm PID/setpoint': 90,
+    '/SmartDashboard/Arm PID/measurement': 72.5,
+    '/SmartDashboard/Arm PID/error': 17.5,
+  }}
+>
 
 ```tsx
 import { usePidController } from '@frc-web-components/react';
@@ -60,6 +81,8 @@ export function ArmTuner() {
   );
 }
 ```
+
+</Live>
 
 It returns `p`, `i`, `d`, `izone` and `setpoint`, which can be changed, and `measurement`, `error`, `errorDerivative` and `totalError`.
 
@@ -82,6 +105,15 @@ The boxes above send each change right away, so typing `12` sends `1` first. For
 ## Preferences
 
 WPILib's `Preferences` class saves values on the robot, so they're still there after a restart. `usePreferences()` reads them all:
+
+<Live
+  topics={{
+    '/Preferences/Slow Mode': false,
+    '/Preferences/Use Vision': true,
+    '/Preferences/Low Battery': 11.5,
+    '/Preferences/Robot Name': 'Practice',
+  }}
+>
 
 ```tsx
 import { usePreferences } from '@frc-web-components/react';
@@ -106,6 +138,8 @@ export function PreferenceSwitches() {
 }
 ```
 
+</Live>
+
 `usePreference(name)` is for one of them, and works like `useNTValue`:
 
 ```tsx
@@ -116,6 +150,19 @@ const [kP = 0, setKP] = usePreference<number>('Arm/kP');
 
 In WPILib 2027, `Tunables` publishes single values the dashboard can change. `useTunable(key)` works like `useNTValue`, and also handles robust tunables, whose value changes here only once the robot has taken it:
 
+<Live topics={{ '/Tunables/Shooter/kP': 0.5 }} sliders={{ '/Tunables/Shooter/kP': [0, 5, 0.1] }}>
+
 ```tsx
-const [kP = 0, setKP] = useTunable<number>('/Tunables/Shooter/kP');
+import { useTunable } from '@frc-web-components/react';
+
+export function ShooterGain() {
+  const [kP = 0, setKP] = useTunable<number>('/Tunables/Shooter/kP');
+  return (
+    <label>
+      kP <input type="range" min={0} max={5} step={0.1} value={kP} onChange={(ev) => setKP(ev.target.valueAsNumber)} /> {kP}
+    </label>
+  );
+}
 ```
+
+</Live>

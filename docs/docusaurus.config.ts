@@ -1,6 +1,7 @@
 import { themes as prismThemes } from 'prism-react-renderer';
 import type { Config } from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
+import liveExamples, { LIVE_STATIC_DIR } from './live/plugin';
 
 // Where the site is served from. Set DOCS_URL and DOCS_BASE_URL when building for a
 // sub-path, for example the editor's GitHub Pages site:
@@ -25,6 +26,10 @@ const config: Config = {
   markdown: {
     hooks: { onBrokenMarkdownLinks: 'throw' },
   },
+
+  // LIVE_STATIC_DIR has the sandbox the live examples run in. liveExamples makes it.
+  staticDirectories: ['static', LIVE_STATIC_DIR],
+  plugins: [liveExamples],
 
   i18n: { defaultLocale: 'en', locales: ['en'] },
 

@@ -21,7 +21,7 @@ const BUTTONS: { command: PracticeCommand; about: string }[] = [
 //     Robot.AimAndShoot is canceled, not just the step that used the intake.
 //   - Stow, then Intake: Intake's priority is lower, so it doesn't start.
 export function PracticeRobot({ options }: { options: ViewOptions }) {
-  const { scheduler, message, schedule, cancelAll } = usePracticeScheduler();
+  const { message, schedule, cancelAll } = usePracticeScheduler();
 
   return (
     <div>
@@ -35,7 +35,7 @@ export function PracticeRobot({ options }: { options: ViewOptions }) {
       </p>
       <p style={{ minHeight: '1.5em' }}>{message}</p>
 
-      <SchedulerView scheduler={scheduler} mechanisms={MECHANISMS} options={options} />
+      <SchedulerView mechanisms={MECHANISMS} options={options} />
     </div>
   );
 }

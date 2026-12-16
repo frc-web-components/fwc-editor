@@ -29,6 +29,23 @@ or with `Telemetry.log("Scheduler", Scheduler.getDefault())` in `robotPeriodic`.
 
 ## Show it
 
+<Live
+  topics={{
+    '/Telemetry/Scheduler': {
+      type: 'proto:wpi.proto.ProtobufScheduler',
+      value: {
+        queuedCommands: [],
+        runningCommands: [
+          { id: 1, name: 'Robot.AimAndShoot', priority: 0, requirements: [], lastTimeMs: 0.02, totalTimeMs: 1 },
+          { id: 2, parentId: 1, name: 'Shooter.SpinUp', priority: 0, requirements: [{ name: 'Shooter' }], lastTimeMs: 0.03, totalTimeMs: 1 },
+          { id: 3, name: 'Intake.Intake', priority: 0, requirements: [{ name: 'Intake' }], lastTimeMs: 0.02, totalTimeMs: 1 },
+        ],
+        lastTimeMs: 0.12,
+      },
+    },
+  }}
+>
+
 ```tsx
 import { CommandTimeline, CommandTree, MechanismStatus, useScheduler } from '@frc-web-components/react';
 
@@ -44,6 +61,8 @@ export function Commands() {
 }
 ```
 
+</Live>
+
 - `useScheduler()` with no topic reads the first scheduler topic it finds.
 - `MechanismStatus` shows the command driving each mechanism, and the group it's part of. Leave out `mechanisms` to show all of them.
 - `CommandTimeline` records which command each mechanism ran, from when it appears, and scrolls through the last `viewTime` seconds.
@@ -53,6 +72,6 @@ The scheduler only reports commands still running when it's logged, so a command
 
 ## Try it without a robot
 
-The **Commands** template runs a practice scheduler in the page, which follows WPILib's rules, with buttons to run commands and watch them take mechanisms from each other. `practice/commands.ts` has each command with the Java it stands for. Switch to **Your robot** to read your own.
+The **Commands** template runs a practice scheduler in the page and publishes it to [mock data](/dashboards/mock-data/). It follows WPILib's rules, with buttons to run commands and watch them take mechanisms from each other. `practice/commands.ts` has each command with the Java it stands for. Switch to **Your robot** to read your own.
 
 <Figure src="template-commands" alt="The Commands template's practice robot: buttons for Intake, FollowPath, Shoot, AimAndShoot and Stow; mechanisms; a timeline; running commands" caption="The practice robot, after running a few commands." />

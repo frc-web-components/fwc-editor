@@ -5,6 +5,11 @@ description: The FRC components in @frc-web-components/react, how to bind them t
 
 `@frc-web-components/react` has the components that are hard to make yourself: the field, drivetrains, mechanisms, a gyro and the commands timeline. Each one takes its data as **props**, so you pass it values from `useNTValue` or another hook.
 
+<Live
+  topics={{ '/SmartDashboard/Heading': 35 }}
+  sliders={{ '/SmartDashboard/Heading': [0, 360] }}
+>
+
 ```tsx
 import { Gyro, useNTValue } from '@frc-web-components/react';
 
@@ -13,6 +18,8 @@ export function Heading() {
   return <Gyro value={heading} precision={1} style={{ width: 240, height: 240 }} />;
 }
 ```
+
+</Live>
 
 For choosers, PID tuning, preferences, alerts, commands and match info there's a [hook](/dashboards/hooks/) instead: it has the data, and you draw it the way you like.
 
@@ -47,14 +54,49 @@ Some WPILib classes publish a whole table. These hooks read one into the props a
 | `useDifferentialDrive(key)`, `useMecanumDrive(key)` | a drive class | `DifferentialDrivebase`, `MecanumDrivebase` |
 | `useScheduler()` | the commands v3 scheduler | `MechanismStatus`, `CommandTimeline`, `CommandTree` |
 
+<Live
+  topics={{
+    '/Mechanisms/swerve/.type': 'SwerveDrive',
+    '/Mechanisms/swerve/rotation': { type: 'struct:Rotation2d', value: { value: 0.3 } },
+    '/Mechanisms/swerve/chassis/current': { type: 'struct:ChassisVelocities', value: { vx: 2, vy: 1, omega: 0.8 } },
+    '/Mechanisms/swerve/maxModuleVelocity': 4.5,
+    '/Mechanisms/swerve/states/current': {
+      type: 'struct:SwerveModuleVelocity[]',
+      value: [
+        { angle: { value: 0.6 }, velocity: 2.1 },
+        { angle: { value: 0.5 }, velocity: 2.5 },
+        { angle: { value: 0.4 }, velocity: 1.9 },
+        { angle: { value: 0.35 }, velocity: 2.3 },
+      ],
+    },
+    '/Mechanisms/swerve/states/desired': {
+      type: 'struct:SwerveModuleVelocity[]',
+      value: [
+        { angle: { value: 0.62 }, velocity: 2.2 },
+        { angle: { value: 0.47 }, velocity: 2.6 },
+        { angle: { value: 0.42 }, velocity: 2.0 },
+        { angle: { value: 0.3 }, velocity: 2.4 },
+      ],
+    },
+  }}
+  sliders={{
+    '/Mechanisms/swerve/rotation/value': [-3.14, 3.14],
+    '/Mechanisms/swerve/chassis/current/vx': [-4, 4],
+    '/Mechanisms/swerve/chassis/current/vy': [-4, 4],
+    '/Mechanisms/swerve/chassis/current/omega': [-6, 6],
+  }}
+>
+
 ```tsx
 import { SwerveDrivebase, useSwerveDrive } from '@frc-web-components/react';
 
 export function Swerve() {
   const drive = useSwerveDrive('/Mechanisms/swerve');
-  return <SwerveDrivebase {...drive} style={{ width: 360 }} />;
+  return <SwerveDrivebase {...drive} style={{ width: 220, margin: 50 }} />;
 }
 ```
+
+</Live>
 
 <Figure src="template-swerve" alt="SwerveDrivebase drawing a swerve robot with each module's speed and angle" width={520} caption="SwerveDrivebase, in the Swerve Drive template." />
 

@@ -1,6 +1,8 @@
 node_modules/
 build/
 .docusaurus/
+# The live examples' sandbox, bundled by live/plugin.ts.
+.live/
 .cache-loader/
 # Scratch files the capture scripts make (browser profiles, raw videos, robot copies).
 capture/.work/

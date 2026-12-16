@@ -9,13 +9,21 @@ Drawing a field, a swerve drive or a mechanism takes real work, so the package h
 
 `useField2d(key)` reads a WPILib `Field2d`. Poses are `[x, y, degrees]`, in meters from the blue alliance's corner, as the [`Field`](/dashboards/field/) component takes them:
 
+<Live
+  topics={{
+    '/SmartDashboard/Field/.type': 'Field2d',
+    '/SmartDashboard/Field/Robot': [4, 3, 30],
+    '/SmartDashboard/Field/Path': [4, 3, 0, 6, 4, 0, 8, 3, 0],
+  }}
+>
+
 ```tsx
 import { Field, FieldPath, FieldRobot, useField2d } from '@frc-web-components/react';
 
 export function FieldView() {
   const { robot, objects } = useField2d('/SmartDashboard/Field');
   return (
-    <Field game="Rebuilt" unit="m" rotationUnit="deg">
+    <Field game="Rebuilt" unit="m" rotationUnit="deg" style={{ width: '100%', height: 200 }}>
       {objects.map(({ name, poses }) => (
         <FieldPath key={name} poses={poses} />
       ))}
@@ -25,14 +33,38 @@ export function FieldView() {
 }
 ```
 
+</Live>
+
 `setRobot(pose)` and `setObject(name, poses)` move things on the field, such as to pick where the robot starts. Robot code reads them back from its `Field2d`.
 
 For a pose published by itself, use `usePose2d(key)` or `usePose3d(key)`, or `usePoses2d(key)` and `usePoses3d(key)` for a list. They take structs, struct arrays and arrays of numbers, and return `Pose2d` or `Pose3d` objects, with angles in radians:
 
+<Live
+  topics={{
+    '/Telemetry/Robot/pose': {
+      type: 'struct:Pose2d',
+      value: { translation: { x: 4, y: 3 }, rotation: { value: 0.5 } },
+    },
+  }}
+  sliders={{ '/Telemetry/Robot/pose/rotation/value': [-3.14, 3.14] }}
+>
+
 ```tsx
-const pose = usePose2d('/Telemetry/Robot/pose');
-<p>{pose ? `${pose.translation.x.toFixed(2)} m, ${pose.translation.y.toFixed(2)} m` : 'No pose'}</p>
+import { usePose2d } from '@frc-web-components/react';
+
+export function RobotPose() {
+  const pose = usePose2d('/Telemetry/Robot/pose');
+  if (!pose) return <p>No pose</p>;
+  const degrees = (pose.rotation.value * 180) / Math.PI;
+  return (
+    <p>
+      {pose.translation.x.toFixed(2)} m, {pose.translation.y.toFixed(2)} m, facing {degrees.toFixed(0)}°
+    </p>
+  );
+}
 ```
+
+</Live>
 
 `useField3dPoses(key)` returns the same topics as the poses `Field3dObject` takes.
 
@@ -47,6 +79,30 @@ Each of these returns what the component of the same kind takes, so spread the r
 | `useMecanumDrive('/SmartDashboard/Drive')` | a `MecanumDrive` | `MecanumDrivebase` |
 | `useMechanism2d('/SmartDashboard/Arm')` | a `Mechanism2d` | `Mechanism2d` |
 
+<Live
+  topics={{
+    '/SmartDashboard/Arm/.type': 'Mechanism2d',
+    '/SmartDashboard/Arm/dims': [3, 3],
+    '/SmartDashboard/Arm/backgroundColor': '#000020',
+    '/SmartDashboard/Arm/base/x': 1.5,
+    '/SmartDashboard/Arm/base/y': 0.5,
+    '/SmartDashboard/Arm/base/arm/.type': 'line',
+    '/SmartDashboard/Arm/base/arm/angle': 60,
+    '/SmartDashboard/Arm/base/arm/length': 1.4,
+    '/SmartDashboard/Arm/base/arm/color': '#4fc3f7',
+    '/SmartDashboard/Arm/base/arm/weight': 8,
+    '/SmartDashboard/Arm/base/arm/claw/.type': 'line',
+    '/SmartDashboard/Arm/base/arm/claw/angle': 45,
+    '/SmartDashboard/Arm/base/arm/claw/length': 0.6,
+    '/SmartDashboard/Arm/base/arm/claw/color': '#ffb74d',
+    '/SmartDashboard/Arm/base/arm/claw/weight': 6,
+  }}
+  sliders={{
+    '/SmartDashboard/Arm/base/arm/angle': [0, 180],
+    '/SmartDashboard/Arm/base/arm/claw/angle': [-90, 90],
+  }}
+>
+
 ```tsx
 import { Mechanism2d, useMechanism2d } from '@frc-web-components/react';
 
@@ -55,9 +111,18 @@ export function Arm() {
 }
 ```
 
+</Live>
+
 ## Cameras
 
 `useCameraStream(name)` finds a camera by its name in `CameraServer`, and tries each of the robot's addresses until one connects. Put `containerRef` on an empty element to show the picture there:
+
+<Live
+  topics={{
+    '/CameraPublisher/Front/connected': true,
+    '/CameraPublisher/Front/streams': ['mjpg:camera.svg'],
+  }}
+>
 
 ```tsx
 import { useCameraStream } from '@frc-web-components/react';
@@ -72,6 +137,8 @@ export function FrontCamera() {
   );
 }
 ```
+
+</Live>
 
 To put something on top of the picture, such as a line to aim with, position another element over it, as `CameraView.tsx` in the Custom Components template does. To draw on it, draw `front.image` on a canvas on every frame. Use that rather than an `<img>` with `front.src`, which would stream the camera a second time and use twice the bandwidth.
 
