@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { monaco, getModel, registerFileOpener, setActiveEditor } from '../editor/monaco';
 import { handleDrops } from '../editor/drop';
+import { registerHighlighting } from '../editor/highlight';
 import { registerPreviewLenses } from '../editor/codelens';
 import { registerPreviewAction } from '../editor/previewAction';
 import { useStore } from '../lib/store';
@@ -20,6 +21,7 @@ export function CodeEditor() {
   const isBinary = content instanceof Uint8Array;
 
   useEffect(() => {
+    const highlighting = registerHighlighting();
     const ed = monaco.editor.create(host.current!, {
       model: null,
       theme: 'vs-dark',
@@ -42,6 +44,7 @@ export function CodeEditor() {
     setActiveEditor(ed);
     return () => {
       setActiveEditor(undefined);
+      highlighting.dispose();
       drops.dispose();
       lenses.dispose();
       opener.dispose();

@@ -14,6 +14,7 @@ export interface Piece {
  * The lines of an example's code, in the same colors as the site's other code blocks. It
  * does what prism-react-renderer's <Highlight> does. That one only works in a React render,
  * and the full editor (live/editor) needs the colors as the reader types.
+ * The FWC editor has the same colors, from packages/editor/src/editor/highlight.ts.
  */
 export function highlight(code: string, theme: PrismTheme): Piece[][] {
   // Prism's support for JSX is partly in these hooks.
