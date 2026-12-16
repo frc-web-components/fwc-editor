@@ -9,8 +9,11 @@ import type { LoadContext, Plugin } from '@docusaurus/types';
 import { build } from 'esbuild';
 import { collectTypes } from './types';
 
-/** A folder of static files, next to static/. It's in .gitignore. */
-export const LIVE_STATIC_DIR = '.live';
+/**
+ * A folder of static files, next to static/. It's in .gitignore. Building has its own, as a
+ * dev server that's running meanwhile could be writing a file the build copies.
+ */
+export const LIVE_STATIC_DIR = `.live/${process.env.NODE_ENV === 'production' ? 'build' : 'dev'}`;
 
 export default function liveExamples({ siteDir }: LoadContext): Plugin {
   const repo = path.dirname(siteDir);
